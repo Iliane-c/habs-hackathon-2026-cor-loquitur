@@ -48,17 +48,27 @@ def code_version() -> str:
 
 
 def extract_session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, settings: list[dict],
-                    task: str = "emotion-video") -> tuple[pd.DataFrame, dict, np.ndarray]:
+                    task: str = "emotion-video", out_dir: Path | None = None,
+                    source: str = "bdf") -> tuple[pd.DataFrame, dict, np.ndarray]:
     """Trial rows, summary and beat times (float32 s from sample 0) of one session.
 
     `task` differs only in the sample check. `n_el_<region>` is the number of finite setting-0
     exponents in the video window (NaN when the trial has no EEG measures); per-setting and
-    per-window counts are not stored, to keep the table narrow.
+    per-window counts are not stored, to keep the table narrow. With `source="clean"` the
+    signals come from `<out_dir>/clean/<pid>_day-<day>.npz` (see cor.clean); a missing or
+    incomplete file raises, so the session is a failure. Metadata always comes from data_dir.
     """
+    if source not in ("bdf", "clean"):
+        raise ValueError(f"source must be 'bdf' or 'clean', got {source!r}")
+    if source == "clean" and out_dir is None:
+        raise ValueError("source='clean' requires out_dir (where <out_dir>/clean/ holds the .npz files)")
     t0 = time.time()
     folder = Path(data_dir) / "PREPROCESSED" / pid
     meta = json.loads((folder / f"{pid}_day-{day}_metadata.json").read_text(encoding="utf-8"))
-    sess = load_session(folder / f"{pid}_day-{day}_task-{task}_multimodal.bdf")
+    if source == "clean":
+        sess = load_session(Path(out_dir) / "clean" / f"{pid}_day-{day}.npz")
+    else:
+        sess = load_session(folder / f"{pid}_day-{day}_task-{task}_multimodal.bdf")
     trials = trial_table(meta, labels)
     if task != "emotion-video":     # the trial times belong to the emotion-video file only
         trials = trials.iloc[0:0]
@@ -136,10 +146,10 @@ def _job(args: tuple) -> tuple[str, str | None, str]:
     version), beats, then the csv, whose presence marks the session as done; a failure
     writes no csv, so the session is retried on the next run.
     """
-    data_dir, out, pid, day, labels, settings, task = args
+    data_dir, out, pid, day, labels, settings, task, out_dir, source = args
     stem = f"{pid}_day-{day}"
     try:
-        rows, summary, beats = extract_session(data_dir, pid, day, labels, settings, task)
+        rows, summary, beats = extract_session(data_dir, pid, day, labels, settings, task, out_dir, source)
         summary = {**summary, "settings": settings, "code_version": code_version()}
         _atomic(out / f"{stem}.json", lambda p: p.write_text(json.dumps(summary), encoding="utf-8"))
         _atomic(out / f"{stem}.beats.npy", lambda p: _save_npy(p, np.asarray(beats, np.float32)))
@@ -171,19 +181,21 @@ def _sessions(data_dir: Path, pids: list[str] | None) -> list[tuple[str, int]]:
 
 
 def run(data_dir: Path, out_dir: Path, pids: list[str] | None = None,
-        settings: list[dict] = CANDIDATES, workers: int = 4, task: str = "emotion-video") -> None:
+        settings: list[dict] = CANDIDATES, workers: int = 4, task: str = "emotion-video", source: str = "bdf") -> None:
     """Extract every session into out_dir/sessions/, skipping those already written.
+
+    `source="clean"` reads the cleaned .npz files and writes to out_dir/sessions_clean/.
 
     Failures go to out_dir/sessions/failed.tsv. If a worker process dies (BrokenProcessPool),
     the sessions not finished yet are run one at a time, each in a fresh process.
     """
-    data_dir, out = Path(data_dir), Path(out_dir) / "sessions"
+    data_dir, out = Path(data_dir), Path(out_dir) / ("sessions_clean" if source == "clean" else "sessions")
     out.mkdir(parents=True, exist_ok=True)
     labels_file = data_dir / "labels_train.csv"
     labels = (pd.read_csv(labels_file, na_values=["TESTSUBJECT"]) if labels_file.exists()
               else pd.DataFrame(columns=LABEL_COLUMNS))
     sessions = _sessions(data_dir, pids) if task == "emotion-video" else [("P001", 1)]
-    todo = [(data_dir, out, p, d, labels[labels.participant_id == p], settings, task)
+    todo = [(data_dir, out, p, d, labels[labels.participant_id == p], settings, task, Path(out_dir), source)
             for p, d in sessions if not (out / f"{p}_day-{d}.csv.gz").exists()]
     print(f"{len(sessions)} session(s), {len(sessions) - len(todo)} already done, {len(todo)} to do")
     results = []

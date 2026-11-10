@@ -114,3 +114,50 @@ def test_batch_is_skipped_after_three_retries_and_loop_continues(tmp_path, split
     failed = (tmp_path / "out" / "sessions" / "failed.tsv").read_text()
     assert "P001" in failed and "ConnectionError" in failed
     assert not list((tmp_path / "data").rglob("*.bdf"))
+
+
+def test_clean_subset_requires_settings(tmp_path, split_file):
+    sub = tmp_path / "sub.json"
+    sub.write_text(json.dumps({"participants": ["P001"]}))
+    with pytest.raises(SystemExit, match="settings"):
+        main(args(tmp_path, split_file, "--clean-subset", str(sub)))
+
+
+def test_subset_sessions_are_cleaned_then_extracted_before_deletion(tmp_path, split_file, monkeypatch):
+    sf, sub = tmp_path / "s.json", tmp_path / "sub.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    sub.write_text(json.dumps({"participants": ["P002", "P009"]}))
+    data, events = tmp_path / "data", []
+
+    def fake_clean(bdf, out_npz):
+        events.append(("clean", bdf.name, out_npz.name, bdf.exists()))
+        out_npz.write_text("x")
+
+    def fake_run(*a, **k):
+        events.append(("run", k.get("source", "bdf"), k["pids"], k["settings"],
+                       len(list(data.rglob("*.bdf")))))
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.clean_session", fake_clean)
+    monkeypatch.setattr("cor.batch.run", fake_run)
+    main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
+    cleans = [e for e in events if e[0] == "clean"]
+    assert [(e[2], e[3]) for e in cleans] == [("P002_day-1.npz", True), ("P002_day-2.npz", True)]
+    clean_runs = [e for e in events if e[0] == "run" and e[1] == "clean"]
+    assert [e[2] for e in clean_runs] == [["P002"]] and clean_runs[0][3] == [{"a": 1}]
+    assert clean_runs[0][4] > 0                                 # raw files still there during the run
+    assert events.index(cleans[-1]) < events.index(clean_runs[0])
+    assert not list(data.rglob("*.bdf"))                        # deleted afterwards
+
+
+def test_cleaning_failure_is_logged_and_skips_that_session(tmp_path, split_file, monkeypatch):
+    sf, sub = tmp_path / "s.json", tmp_path / "sub.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    sub.write_text(json.dumps({"participants": ["P001"]}))
+
+    def boom(bdf, out_npz):
+        raise ValueError("bad ecg")
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.clean_session", boom)
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
+    main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
+    assert "P001_day-1	clean ValueError" in (tmp_path / "out" / "sessions_clean" / "failed.tsv").read_text()

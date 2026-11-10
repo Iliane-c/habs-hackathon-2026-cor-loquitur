@@ -1,11 +1,3 @@
-"""Local batch loop: download a few participants, extract them, delete the raw files.
-
-The dataset (351 GB) does not fit on disk, so sessions are processed in batches.
-Only files that this batch downloaded are deleted; files already present
-(the pilot participants, labels_train.csv) are never touched. A download is retried
-after 10, 30 and 90 s; if it still fails, the batch is skipped (logged to
-<out>/sessions/failed.tsv) and the loop goes on.
-"""
 import argparse
 import json
 import shutil
@@ -13,6 +5,7 @@ import time
 from pathlib import Path
 
 from cor.aperiodic import CANDIDATES
+from cor.clean import clean_session
 from cor.extract import log_failure, run
 from cor.split import REPO
 
@@ -46,8 +39,22 @@ def _download(**kwargs) -> None:
     return snapshot_download(**kwargs)
 
 
-def _done(out: Path, pid: str, days: list[int]) -> bool:
-    return all((out / "sessions" / f"{pid}_day-{d}.csv.gz").exists() for d in days)
+def _done(out: Path, pid: str, days: list[int], folder: str = "sessions") -> bool:
+    return all((out / folder / f"{pid}_day-{d}.csv.gz").exists() for d in days)
+
+
+def _clean(data: Path, out: Path, pid: str, days: list[int]) -> None:
+    """Clean each session of `pid` to out/clean/ (skipping existing files); failures are logged."""
+    (out / "clean").mkdir(parents=True, exist_ok=True)
+    for d in days:
+        stem, npz = f"{pid}_day-{d}", out / "clean" / f"{pid}_day-{d}.npz"
+        bdf = data / "PREPROCESSED" / pid / f"{stem}_task-emotion-video_multimodal.bdf"
+        if npz.exists() or _done(out, pid, [d], "sessions_clean"):
+            continue
+        try:
+            clean_session(bdf, npz)
+        except Exception as err:   # one bad session must not stop the batch
+            log_failure(out / "sessions_clean", stem, f"clean {type(err).__name__}: {err}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -59,15 +66,20 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--data", default="data")
     p.add_argument("--settings", help="JSON file with a `settings` list (mandatory for confirmation)")
+    p.add_argument("--clean-subset", help="JSON file with `participants`: also run the cardiac-cleaned arm for them")
     p.add_argument("--workers", type=int, default=3)
     a = p.parse_args(argv)
     if a.subset == "confirmation" and not a.settings:
         raise SystemExit("confirmation requires --settings: a frozen settings file")
+    if a.clean_subset and not a.settings:
+        raise SystemExit("--clean-subset requires --settings: the cleaned arm computes the frozen setting only")
     settings = json.loads(Path(a.settings).read_text())["settings"] if a.settings else CANDIDATES
 
     split = json.loads(Path(a.split).read_text())
     out, data = Path(a.out), Path(a.data)
-    todo = [pid for pid in split[a.subset] if not _done(out, pid, split["sessions"][pid])]
+    cleaned = set(json.loads(Path(a.clean_subset).read_text())["participants"]) if a.clean_subset else set()
+    todo = [pid for pid in split[a.subset] if not _done(out, pid, split["sessions"][pid])
+            or (pid in cleaned and not _done(out, pid, split["sessions"][pid], "sessions_clean"))]
     print(f"{len(todo)} participant(s) to process out of {len(split[a.subset])}")
     for i in range(0, len(todo), a.batch):
         batch = todo[i:i + a.batch]
@@ -87,6 +99,11 @@ def main(argv: list[str] | None = None) -> None:
                 continue
             t1 = time.time()
             run(data, out, pids=batch, settings=settings, workers=a.workers)
+            sub = [pid for pid in batch if pid in cleaned]
+            for pid in sub:                           # raw files are still on disk here
+                _clean(data, out, pid, split["sessions"][pid])
+            if sub:
+                run(data, out, pids=sub, settings=settings, workers=a.workers, source="clean")
             t2 = time.time()
         finally:
             for f in fresh:                           # only what this batch downloaded

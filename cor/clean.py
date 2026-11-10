@@ -51,6 +51,7 @@ def clean_session(bdf: Path, out_npz: Path, n_neighbours: int = 30) -> dict:
             out[:, c + EPOCH[0]:c + EPOCH[1]] -= epochs[near].mean(axis=0)
     n_corrected = len(centres) if len(centres) > 1 else 0
 
+    Path(out_npz).parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(out_npz).with_name(Path(out_npz).name + ".tmp")
     try:
         with open(tmp, "wb") as f:                    # a file object: savez adds no suffix

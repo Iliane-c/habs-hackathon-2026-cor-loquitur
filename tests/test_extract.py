@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from cor.aperiodic import CANDIDATES
+from cor.clean import clean_session
 from cor.extract import extract_session, process, run
 from conftest import ROOT
 
@@ -33,6 +34,46 @@ def test_extract_session_columns_and_rows(pilot_dir, labels):
             "n_el_all", "emg_all_first_half"} <= set(rows.columns)
     assert summary["ecg_ok"] and len(summary["leak"]) == 62
     assert 0 <= summary["rr_rejected_fraction"] < 0.2 and beats.dtype == np.float32 and beats.size > 100
+
+
+SETTINGS = json.loads((ROOT / "config" / "settings_v1.json").read_text())["settings"]
+
+
+def pilot_bdf(pid, day):
+    return DATA / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+
+
+@needs_pilot
+def test_extract_from_clean_npz_matches_columns(tmp_path, pilot_dir, labels):
+    clean_session(pilot_bdf("P319", 1), tmp_path / "clean" / "P319_day-1.npz")
+    rows, _, _ = extract_session(pilot_dir, "P319", 1, labels, SETTINGS, out_dir=tmp_path, source="clean")
+    ref, _, _ = extract_session(pilot_dir, "P319", 1, labels, SETTINGS)
+    assert list(rows.columns) == list(ref.columns) and len(rows) == len(ref)
+    for col in ("keep_eeg", "keep_hr", "reason"):
+        assert rows[col].equals(ref[col]), col
+
+
+def test_source_is_validated(pilot_dir, labels):
+    with pytest.raises(ValueError, match="source"):
+        extract_session(pilot_dir, "P319", 1, labels, SETTINGS, source="cleaned")
+    with pytest.raises(ValueError, match="out_dir"):
+        extract_session(pilot_dir, "P319", 1, labels, SETTINGS, source="clean")
+
+
+@needs_pilot
+def test_missing_clean_npz_is_a_failure_not_a_done_session(tmp_path, pilot_dir):
+    run(pilot_dir, tmp_path, pids=["P319"], settings=SETTINGS, workers=1, source="clean")
+    assert not list((tmp_path / "sessions_clean").glob("*.csv.gz"))
+    assert "P319_day-1" in (tmp_path / "sessions_clean" / "failed.tsv").read_text()
+
+
+@needs_pilot
+def test_incomplete_clean_npz_is_a_failure(tmp_path, pilot_dir):
+    (tmp_path / "clean").mkdir()
+    np.savez(tmp_path / "clean" / "P319_day-1.npz", eeg=np.zeros((2, 10), np.float32))   # no ecg keys
+    run(pilot_dir, tmp_path, pids=["P319"], settings=SETTINGS, workers=1, source="clean")
+    assert not list((tmp_path / "sessions_clean").glob("*.csv.gz"))
+    assert "KeyError" in (tmp_path / "sessions_clean" / "failed.tsv").read_text()
 
 
 @needs_pilot
@@ -102,7 +143,7 @@ def fake_sessions(data, pids):
 
 def fake_extract(fail=()):
     """extract_session stand-in: one row, a summary and two beats; raises for `fail` pids."""
-    def fake(data_dir, pid, day, labels, settings, task="emotion-video"):
+    def fake(data_dir, pid, day, labels, settings, task="emotion-video", out_dir=None, source="bdf"):
         if pid in fail:
             raise FileNotFoundError("metadata missing")
         return pd.DataFrame({"a": [1]}), {"ecg_ok": True, "seconds": 0}, np.array([0.5, 1.3])
