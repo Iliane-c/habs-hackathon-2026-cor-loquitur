@@ -1,0 +1,20 @@
+{
+  "frozen_on": "2026-11-10",
+  "approved_by": "author",
+  "settings": [
+    {
+      "method": "censored",
+      "band": [
+        3,
+        30
+      ]
+    }
+  ],
+  "primary_region": "all",
+  "selection": "blind split-half reliability, residualised on EMG and order; exploration 63 participants, 105 sessions",
+  "exclusions": {
+    "eeg": "keep_eeg (onset>=5 s, onset+10 s within recording)",
+    "hr": "keep_hr (onset>=5 s, onset+20 s within recording); RR outside 30% of local median rejected"
+  },
+  "split": "config/split_v1.json"
+}
