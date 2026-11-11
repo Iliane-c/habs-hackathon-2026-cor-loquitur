@@ -53,8 +53,7 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art | Fait | `docs/ETAT_DE_L_ART.md` |
-| Second état de l'art : pistes après H1-H3 | Fait | `docs/PISTES_SUITE.md` |
+| État de l'art (initial, pistes après H1-H3, signaux du corps) | Fait | `docs/ETAT_DE_L_ART.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
@@ -137,7 +136,7 @@ Ajouter les mesures périphériques aux sessions déjà extraites : même comman
 
 ## 9. Où l'aide est la bienvenue
 
-Les pistes de suite sont classées et détaillées dans `docs/PISTES_SUITE.md`. Par ordre de priorité :
+Les pistes de suite sont classées et détaillées dans la partie 2 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
 
 1. **Respiration** comme facteur de confusion de H1 à H3 (l'exposant EEG suit le cycle respiratoire) : environ 3 jours. Les mesures par essai sont déjà extraites.
 2. **Modèle multimodal** : l'exposant EEG apporte-t-il quelque chose au-delà de la pupille, de la conductance de la peau, du rythme cardiaque et de la respiration ? Environ 5 jours.
