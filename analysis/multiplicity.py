@@ -30,7 +30,7 @@ import pandas as pd
 from scipy.stats import norm
 
 CONFIRMATORY = "results"
-FILES = (CONFIRMATORY, "respiration", "multimodal", "levels", "checks")
+FILES = (CONFIRMATORY, "respiration", "multimodal", "levels", "checks", "counter")
 FAMILY_DEPTH = {"multimodal": 3}
 FRACTIONS = {"estimate": 1.0, "half the estimate": 0.5, "a quarter of the estimate": 0.25}
 BORAH = 0.016
