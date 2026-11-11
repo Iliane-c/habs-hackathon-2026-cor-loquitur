@@ -54,11 +54,13 @@ le lancement doit être présentée comme exploratoire.
 | Étape | État | Où |
 |---|---|---|
 | État de l'art | Fait | `docs/ETAT_DE_L_ART.md` |
+| Second état de l'art : pistes après H1-H3 | Fait | `docs/PISTES_SUITE.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
 | Code de confirmation (H1 à H3) | Fait, testé sur simulations | `analysis/confirm.py` |
-| Extraction de la confirmation | En cours (environ 160 sessions sur 425 le 11/11) | lancée en local |
+| Extraction de la confirmation | En cours (235 sessions sur 425, dont 26 nettoyées, le 11/11) | lancée en local |
+| Règles de décision et d'exclusion | Figées le 11/11, avant tout résultat | `analysis/confirm.py` |
 | Lancement unique des tests | À faire, après l'extraction | |
 | Figures, article, présentation | À faire | |
 
@@ -131,6 +133,12 @@ python -m cor.batch --split config/split_v1.json --subset confirmation --setting
 
 ## 9. Où l'aide est la bienvenue
 
-- H4 : 1/f cardiaque (DFA alpha1) sur les regroupements d'essais par niveau d'arousal ; les instants des
-  battements sont déjà sauvegardés par session (`*.beats.npy`).
-- Figures et rédaction de l'article (2 à 5 pages, au moins 2 figures) et de la présentation.
+Les pistes de suite sont classées et détaillées dans `docs/PISTES_SUITE.md`. Par ordre de priorité :
+
+1. **Respiration** comme facteur de confusion de H1 à H3 (l'exposant EEG suit le cycle respiratoire) : environ 3 jours.
+2. **Modèle multimodal** : l'exposant EEG apporte-t-il quelque chose au-delà de la pupille, de la conductance de la peau, du rythme cardiaque et de la respiration ? Environ 5 jours.
+3. **Décodage sans fuite** de l'arousal : apériodique contre puissance par bande, validé sur personnes et vidéos gardées à part. Environ 3 jours.
+4. **Dynamique au cours de la vidéo** (début, plateau, fin), à partir des colonnes déjà extraites : environ 2 jours.
+
+Ces pistes sont exploratoires : elles se font après le lancement unique de H1 à H3, et se présentent comme telles.
+Autres besoins : mise en commun avec l'analyse d'Iliane, figures, article (2 à 5 pages, au moins 2 figures) et présentation.
