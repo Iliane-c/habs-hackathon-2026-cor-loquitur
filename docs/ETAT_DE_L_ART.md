@@ -864,3 +864,174 @@ donnons la même mesure sur 240, avec et sans fuite, et nous montrons d'où vien
   une forme comparable.
 - Aucune étude n'a été trouvée sur la prédiction de l'arousal à partir de l'exposant apériodique entre
   personnes, ni sur des vidéos choisies par chaque participant comme dans ce jeu de données.
+
+---
+
+# Partie 6 — Quels modèles pour prédire l'arousal noté ?
+
+Ajout du 11 novembre 2026. La partie 5 dit comment évaluer une prédiction. Celle-ci passe en revue les
+familles de modèles qui pourraient faire mieux que nos deux modèles actuels (régression logistique et
+arbres boostés sur des mesures par essai), et ce que chacune demanderait. Elle ne contient aucun résultat
+du projet. Chaque chiffre est suivi de la façon dont il a été lu : tableau de l'article, résumé, ou
+extrait non vérifié.
+
+### 1. Ce qu'il faut retenir
+
+- **Aucune famille de modèles ne sort nettement du hasard** pour l'arousal noté entre personnes, quand
+  l'évaluation est propre. Dix modèles multimodaux récents donnent 43 à 55 % sur DEAP.
+- **Les gros modèles ne battent pas les petits.** Les modèles de fondation EEG et les petits réseaux
+  entraînés de zéro sont au coude à coude sur la reconnaissance d'émotions entre personnes.
+- **Ce qui aide le plus n'est pas l'architecture, mais l'alignement entre personnes** : recentrer les
+  données de chaque personne, sans ses notes. Nous le faisons déjà pour nos mesures par essai.
+- **Deux pistes ont un coût faible chez nous** : la calibration avec quelques essais notés de la
+  personne, et les matrices de covariance (géométrie riemannienne). La seconde demande une nouvelle
+  extraction.
+- **Nos tables ne contiennent que des moyennes par région.** Tout modèle qui lit le signal brut ou les
+  électrodes une à une demande de retélécharger les enregistrements.
+
+### 2. Les familles de modèles
+
+**a. Modèles simples sur des mesures par essai (ce que nous avons).**
+- Sur des tableaux de taille moyenne (environ 10 000 lignes), les arbres boostés restent au niveau de
+  l'état de l'art face aux réseaux de neurones, sur 45 jeux de données
+  ([Grinsztajn, Oyallon et Varoquaux 2022](https://arxiv.org/abs/2207.08815), NeurIPS, résumé). Nos
+  tables ont environ 20 000 lignes : c'est le bon outil pour elles.
+- Dans un banc d'essai sur plus de 2 500 personnes (prédiction de l'âge, pas de l'émotion), des variables
+  calculées à la main avec une forêt aléatoire donnent une référence robuste, « même là où d'autres
+  approches échouent » ([Engemann et al. 2022](https://www.biorxiv.org/content/10.1101/2021.12.14.472691.full.pdf),
+  NeuroImage, résumé).
+
+**b. Matrices de covariance et géométrie riemannienne.**
+- Idée : résumer chaque essai par la covariance entre électrodes, dans plusieurs bandes de fréquence,
+  puis projeter ces matrices dans un espace où un modèle linéaire suffit. Cela garde l'information
+  spatiale que nos moyennes par région perdent.
+- Cette approche approche les performances d'une chaîne avec localisation de sources, sans IRM
+  ([Sabbagh et al. 2019](https://arxiv.org/abs/1906.02687v2), NeurIPS, résumé).
+- Dans le banc d'essai d'Engemann et al. 2022, les meilleurs résultats viennent des représentations qui
+  tiennent compte de l'espace, classiques ou profondes (R² de 0,60 à 0,74, résumé). Cible : l'âge.
+- Pour les émotions, il manque des comparaisons propres sur plusieurs jeux de données ; les chiffres
+  trouvés (66 à 68 % sur DEAP pour une méthode riemannienne avec adaptation) n'ont pas pu être vérifiés
+  ([extraits](https://www.preprints.org/manuscript/202508.0813)).
+
+**c. Alignement entre personnes (s'ajoute à b, d et e).**
+- Recentrer les covariances de chaque personne sur l'identité, sans aucune note : proposé par Zanini et
+  al. 2018 en version riemannienne et par He et Wu en version euclidienne, plus rapide
+  ([He et Wu](https://arxiv.org/pdf/1808.05464), lu en extrait).
+- Avec des réseaux profonds, l'alignement euclidien améliore le décodage chez une personne nouvelle de
+  4,3 points et réduit le temps d'apprentissage de plus de 70 %. Les auteurs le recommandent comme étape
+  standard ([Junqueira et al. 2024](https://arxiv.org/abs/2401.10746v4), Journal of Neural Engineering,
+  résumé). Tâches testées : imagerie motrice, pas émotions.
+- C'est l'équivalent, pour le signal brut, du centrage par personne déjà fait dans `analysis/decode.py`.
+
+**d. Petits réseaux entraînés de zéro (EEGNet, ShallowNet, Conformer).**
+- Sur SEED, trois classes, personnes laissées dehors : 50 à 53 % d'exactitude équilibrée pour quatre
+  réseaux, contre 33 % au hasard
+  ([AdaBrain-Bench 2025](https://arxiv.org/html/2507.09882v2), tableau 2 lu). La cible est l'émotion
+  prévue par la vidéo, pas la note de la personne.
+- Demandent le signal brut et, en pratique, une carte graphique.
+
+**e. Modèles de fondation EEG (LaBraM, CBraMod, EEGPT, BIOT).**
+- Même tableau, même tâche : LaBraM 55,8 %, CBraMod 51,1 %, EEGPT 49,9 %, BIOT 47,9 %. Un seul des quatre
+  dépasse les petits réseaux, de 2,5 points.
+- Revue de 55 modèles avec essai de 12 d'entre eux sur 13 jeux de données : les modèles spécialisés
+  entraînés de zéro « restent compétitifs sur de nombreuses tâches », l'usage du modèle gelé avec une
+  simple couche de sortie est « souvent insuffisant », et les plus gros modèles ne généralisent pas mieux
+  ([Liu et al. 2026, EEG-FM-Compass](https://arxiv.org/abs/2601.17883), prépublication, résumé).
+- Une prépublication annonce 66,5 % sur SEED entre personnes avec un transformeur spectral
+  ([Qing et Li 2026](https://arxiv.org/abs/2606.00884), résumé) ; non relue par des pairs.
+- Les réseaux profonds s'appuient eux-mêmes sur le fond apériodique, de façon variable selon la tâche :
+  retirer ce fond fait perdre plus de 0,42 point d'exactitude équilibrée pour le sommeil, 0,07 à 0,13
+  pour l'EEG clinique, presque rien pour l'imagerie motrice
+  ([Bindra et Panwar 2026](https://arxiv.org/abs/2606.08583), prépublication, résumé). Rien sur les
+  émotions : c'est une question ouverte que notre sujet touche directement.
+
+**f. Alignement par le stimulus (apprentissage contrastif, synchronie entre spectateurs).**
+- CLISA rapproche les signaux de personnes différentes qui regardent la même vidéo
+  ([Shen et al. 2022](https://arxiv.org/abs/2109.09559v2), IEEE Trans. Affective Computing, résumé).
+- Sur FACED (123 personnes, 28 extraits), neuf catégories, personnes laissées dehors : 35,2 % avec des
+  variables classiques, 42,4 % avec CLISA, contre 11 % au hasard. En deux classes (plaisant ou
+  déplaisant), les variables classiques donnent 69,3 %
+  ([Chen et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10600242/), Scientific Data, chiffres lus).
+- Attention à ce que ces chiffres mesurent : la cible est la catégorie de l'extrait, et les mêmes
+  extraits sont dans l'apprentissage et dans le test. Le modèle peut reconnaître la vidéo. C'est la fuite
+  « entre vidéos » de la partie 5.
+- La synchronie entre spectateurs marque les moments d'engagement
+  ([Dmochowski et al. 2012](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2012.00112/pdf),
+  extrait) et augmente avec l'arousal sur DEAP et MAHNOB
+  ([Hajlaoui et al. 2018](https://arxiv.org/abs/1809.08273), prépublication, résumé). Ces analyses sont
+  faites au niveau de la vidéo, pas de l'écart de chaque personne.
+- Chez nous : ces méthodes exigent que plusieurs personnes voient la même vidéo. Nos vidéos sont
+  personnalisées (13 à 200 spectateurs par vidéo), et la méthode ne peut pas s'appliquer à une vidéo
+  nouvelle.
+
+**g. Fusion du cerveau et du corps.**
+- Banc d'essai LibEMER, DEAP, arousal, personnes laissées dehors : dix modèles multimodaux donnent de
+  42,9 à 54,6 % d'exactitude, avec des scores F1 de 33 à 50 %
+  ([LibEMER 2025](https://arxiv.org/html/2509.19330v2), tableau 4 lu, prépublication). Aucune
+  comparaison avec l'EEG seul ni avec une réponse triviale dans ce tableau.
+- Les auteurs concluent que la façon de fusionner compte plus que l'architecture, et que les modèles
+  peinent sur des données aussi peu nombreuses.
+- Un cas où la fusion fait moins bien que chaque signal seul entre personnes a été vu en extrait
+  seulement ([prépublication](https://arxiv.org/pdf/1809.04777)), sur une autre tâche ; non vérifié.
+
+**h. Calibration avec quelques essais notés de la personne.**
+- Quand on donne au modèle de 0 à 10 essais notés de la personne testée, l'exactitude monte avec le
+  nombre d'essais, surtout pour les émotions ; sans aucun essai, elle est faible
+  ([prépublication](https://arxiv.org/pdf/2209.03785), extrait).
+- Une étude rapporte un gain de 0,6 point pour l'arousal sans calibration
+  ([extrait](https://vufind-test.katalog.k.utb.cz/SummonRecord/FETCH-LOGICAL-c300t-90dd4a60baaf66ce9aa81c9bfe2c9fa444f275d20bc9f91ef5f86639f91fc33c3),
+  non vérifié).
+- C'est le scénario le plus proche d'un usage réel cité par le règlement (modèles déployables) : une
+  personne note quelques vidéos, puis le modèle prédit les suivantes.
+
+### 3. Tableau de synthèse
+
+| Famille | Meilleure preuve trouvée | Cible de cette preuve | Faisable avec nos tables ? |
+|---|---|---|---|
+| a. Modèles simples, mesures par essai | Référence robuste (Engemann 2022) | Âge | Oui, déjà fait |
+| b. Covariances, géométrie riemannienne | Parmi les meilleurs (Engemann 2022) | Âge | Non : extraire les covariances par essai |
+| c. Alignement par personne | +4,3 points (Junqueira 2024) | Imagerie motrice | Oui pour nos mesures ; sinon comme b ou d |
+| d. Petits réseaux | 50 à 53 %, hasard 33 % (AdaBrain-Bench) | Émotion prévue | Non : signal brut, carte graphique |
+| e. Modèles de fondation | 48 à 56 %, hasard 33 % (AdaBrain-Bench) | Émotion prévue | Non : signal brut, carte graphique |
+| f. Alignement par le stimulus | 35 → 42 %, hasard 11 % (FACED) | Catégorie de l'extrait | Non, et inadapté à nos vidéos |
+| g. Fusion cerveau et corps | 43 à 55 % (LibEMER) | Arousal noté | Oui, déjà fait en version simple |
+| h. Calibration par personne | Gain croissant de 0 à 10 essais | Émotions | Oui |
+
+Une seule ligne porte sur notre cible, l'arousal noté entre personnes : la fusion, et elle est au hasard.
+
+### 4. Ce que cela suggère pour le projet
+
+Par ordre de rapport entre l'intérêt et le coût :
+
+1. **Courbe d'apprentissage** avec les modèles actuels (50 à 200 personnes). Coût nul. Dit si la limite
+   vient du signal ou de la quantité de données.
+2. **Calibration par personne** : ajouter k essais notés de la personne testée (k = 0, 5, 10, 20), les
+   autres servant de test. Coût faible, tables actuelles. Répond au critère de déploiement du règlement.
+   Attention : c'est un autre protocole, à présenter à part du protocole « personnes laissées dehors ».
+3. **Covariances par bande, recentrées par personne, espace tangent, modèle linéaire.** C'est la seule
+   famille plus riche que la nôtre qui reste légère et interprétable. Elle demande une nouvelle passe
+   d'extraction (plusieurs heures) pour écrire une matrice par essai et par bande.
+4. **Petit réseau (EEGNet) avec alignement euclidien.** Demande le signal brut par essai et une carte
+   graphique. La littérature ne laisse pas espérer plus que la piste 3.
+5. **Modèle de fondation (LaBraM).** Le plus coûteux, le moins interprétable, gain attendu de quelques
+   points au mieux. À ne tenter que s'il reste du temps.
+
+Non recommandé : l'alignement par le stimulus (inadapté à des vidéos personnalisées et inutilisable sur
+une vidéo nouvelle), et les architectures de fusion complexes (aucune preuve de gain pour notre cible).
+
+Message possible pour le jury : nous avons comparé des familles de modèles de complexité croissante sous
+le même protocole sans fuite, et montré laquelle apporte quelque chose. Un tel tableau n'existe pas dans
+la littérature pour l'arousal noté.
+
+### 5. Limites de cette recherche
+
+- Chiffres lus dans le tableau de l'article : AdaBrain-Bench (tableau 2), LibEMER (tableau 4), FACED.
+  Tout le reste vient de résumés ou d'extraits.
+- AdaBrain-Bench, LibEMER, EEG-FM-Compass, Qing et Li, Bindra et Panwar sont des prépublications.
+- Presque toutes les preuves portent sur une autre cible que la nôtre : âge, imagerie motrice, ou
+  émotion prévue par la vidéo. Le transfert à l'arousal noté est une hypothèse.
+- Les chiffres de CLISA sur SEED et sur son propre jeu de données n'ont pas pu être lus.
+- Aucune comparaison propre n'a été trouvée entre la géométrie riemannienne et les autres familles pour
+  les émotions entre personnes.
+- Les modèles qui prédisent l'émotion à partir du contenu de la vidéo (image et son) n'ont pas été
+  étudiés : nous n'avons pas vérifié si les vidéos elles-mêmes sont fournies.
