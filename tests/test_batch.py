@@ -1,0 +1,163 @@
+"""Tests for the local batch download/extract loop (no network: download and run are faked)."""
+import json
+
+import pytest
+
+from cor.batch import main, session_files
+
+
+@pytest.fixture
+def split_file(tmp_path):
+    split = {"exploration": ["P001", "P002", "P003"], "confirmation": ["P009"],
+             "sessions": {"P001": [1], "P002": [1, 2], "P003": [1], "P009": [1]}}
+    f = tmp_path / "split.json"
+    f.write_text(json.dumps(split))
+    return f
+
+
+def fake_download(calls=None):
+    """snapshot_download stand-in: writes every requested file under local_dir."""
+    def download(repo_id, repo_type, local_dir, allow_patterns, max_workers=4):
+        if calls is not None:
+            calls.append(list(allow_patterns))
+        for p in allow_patterns:
+            f = local_dir / p
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("x")
+    return download
+
+
+def args(tmp_path, split_file, *extra):
+    return ["--split", str(split_file), "--subset", "exploration", "--batch", "2",
+            "--out", str(tmp_path / "out"), "--data", str(tmp_path / "data"), *extra]
+
+
+def test_session_files_lists_the_emotion_video_files_and_metadata():
+    f = session_files("P001", 1)
+    assert len(f) == 3 and f[-1] == "PREPROCESSED/P001/P001_day-1_metadata.json"
+    assert not any("resting-state" in p for p in f)
+
+
+def test_confirmation_requires_frozen_settings(tmp_path, split_file):
+    with pytest.raises(SystemExit, match="settings"):
+        main(["--split", str(split_file), "--subset", "confirmation", "--out", str(tmp_path)])
+
+
+def test_batch_deletes_raw_files_after_extraction(tmp_path, split_file, monkeypatch):
+    runs = []
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(a))
+    main(args(tmp_path, split_file))
+    assert not list((tmp_path / "data").rglob("*.bdf"))
+    assert len(runs) == 2                                  # 3 participants, batches of 2
+    assert (tmp_path / "data" / "labels_train.csv").exists()   # kept
+    assert not (tmp_path / "data" / "PREPROCESSED" / "P001").exists()
+
+
+def test_preexisting_files_survive_and_done_sessions_skipped(tmp_path, split_file, monkeypatch):
+    data = tmp_path / "data"
+    keep = data / "PREPROCESSED" / "P001" / session_files("P001", 1)[0].split("/")[-1]
+    keep.parent.mkdir(parents=True)
+    keep.write_text("pilot")
+    (data / "labels_train.csv").write_text("x")
+    done = tmp_path / "out" / "sessions"
+    done.mkdir(parents=True)
+    (done / "P003_day-1.csv.gz").write_text("x")           # P003 fully done
+    calls = []
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download(calls))
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
+    main(args(tmp_path, split_file))
+    assert keep.read_text() == "pilot"                     # pre-existing file never deleted
+    assert not any("P003" in p for c in calls for p in c)
+    assert not any("labels_train.csv" in p for c in calls for p in c)   # already present
+
+
+def test_settings_file_is_passed_to_run(tmp_path, split_file, monkeypatch):
+    sf = tmp_path / "s.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    seen = []
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: seen.append(k))
+    main(args(tmp_path, split_file, "--settings", str(sf), "--workers", "2"))
+    assert seen[0]["settings"] == [{"a": 1}] and seen[0]["workers"] == 2
+
+
+def flaky_download(failures):
+    """Fails `failures[0]` times, then writes the files like fake_download."""
+    ok = fake_download()
+
+    def download(**kwargs):
+        if failures[0] > 0:
+            failures[0] -= 1
+            raise ConnectionError("hub unreachable")
+        ok(**kwargs)
+    return download
+
+
+def test_download_is_retried_with_backoff(tmp_path, split_file, monkeypatch):
+    sleeps, runs = [], []
+    monkeypatch.setattr("cor.batch.time.sleep", sleeps.append)
+    monkeypatch.setattr("cor.batch.snapshot_download", flaky_download([2]))
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(k["pids"]))
+    main(args(tmp_path, split_file))
+    assert sleeps == [10, 30] and runs == [["P001", "P002"], ["P003"]]
+
+
+def test_batch_is_skipped_after_three_retries_and_loop_continues(tmp_path, split_file, monkeypatch, capsys):
+    sleeps, runs = [], []
+    monkeypatch.setattr("cor.batch.time.sleep", sleeps.append)
+    monkeypatch.setattr("cor.batch.snapshot_download", flaky_download([4]))   # first batch: 4 failures
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(k["pids"]))
+    main(args(tmp_path, split_file))
+    assert sleeps == [10, 30, 90] and runs == [["P003"]]
+    assert "skipped" in capsys.readouterr().out
+    failed = (tmp_path / "out" / "sessions" / "failed.tsv").read_text()
+    assert "P001" in failed and "ConnectionError" in failed
+    assert not list((tmp_path / "data").rglob("*.bdf"))
+
+
+def test_clean_subset_requires_settings(tmp_path, split_file):
+    sub = tmp_path / "sub.json"
+    sub.write_text(json.dumps({"participants": ["P001"]}))
+    with pytest.raises(SystemExit, match="settings"):
+        main(args(tmp_path, split_file, "--clean-subset", str(sub)))
+
+
+def test_subset_sessions_are_cleaned_then_extracted_before_deletion(tmp_path, split_file, monkeypatch):
+    sf, sub = tmp_path / "s.json", tmp_path / "sub.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    sub.write_text(json.dumps({"participants": ["P002", "P009"]}))
+    data, events = tmp_path / "data", []
+
+    def fake_clean(bdf, out_npz):
+        events.append(("clean", bdf.name, out_npz.name, bdf.exists()))
+        out_npz.write_text("x")
+
+    def fake_run(*a, **k):
+        events.append(("run", k.get("source", "bdf"), k["pids"], k["settings"],
+                       len(list(data.rglob("*.bdf")))))
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.clean_session", fake_clean)
+    monkeypatch.setattr("cor.batch.run", fake_run)
+    main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
+    cleans = [e for e in events if e[0] == "clean"]
+    assert [(e[2], e[3]) for e in cleans] == [("P002_day-1.npz", True), ("P002_day-2.npz", True)]
+    clean_runs = [e for e in events if e[0] == "run" and e[1] == "clean"]
+    assert [e[2] for e in clean_runs] == [["P002"]] and clean_runs[0][3] == [{"a": 1}]
+    assert clean_runs[0][4] > 0                                 # raw files still there during the run
+    assert events.index(cleans[-1]) < events.index(clean_runs[0])
+    assert not list(data.rglob("*.bdf"))                        # deleted afterwards
+
+
+def test_cleaning_failure_is_logged_and_skips_that_session(tmp_path, split_file, monkeypatch):
+    sf, sub = tmp_path / "s.json", tmp_path / "sub.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    sub.write_text(json.dumps({"participants": ["P001"]}))
+
+    def boom(bdf, out_npz):
+        raise ValueError("bad ecg")
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("cor.batch.clean_session", boom)
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
+    main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
+    assert "P001_day-1	clean ValueError" in (tmp_path / "out" / "sessions_clean" / "failed.tsv").read_text()
