@@ -89,22 +89,26 @@ def coverage(folder: Path, expected: set) -> dict:
     """Expected session stems found as tables in `folder`, failed (in failed.tsv, not found) and missing.
 
     A failed download is logged as "batch:P1,P2": it counts for every expected session of those
-    participants.
+    participants. "periph ..." lines (exploratory peripheral file; the session keeps its table) are
+    not failures: they are counted apart as `periph_failed`.
     """
     folder = Path(folder)
     found = {f.name.removesuffix(".csv.gz") for f in folder.glob("*.csv.gz")} & expected
-    failed = set()
+    failed, periph = set(), set()
     log = folder / "failed.tsv"
     if log.exists():
         for line in log.read_text(encoding="utf-8").splitlines()[1:]:
-            stem = line.split("\t")[0]
-            if stem.startswith("batch:"):
+            stem, _, rest = line.partition("\t")
+            if rest.startswith("periph"):
+                periph.add(stem)
+            elif stem.startswith("batch:"):
                 pids = set(stem.removeprefix("batch:").split(","))
                 failed |= {e for e in expected if e.split("_day-")[0] in pids}
             else:
                 failed.add(stem)
     failed = (failed & expected) - found
     return {"expected": len(expected), "found": len(found), "failed": len(failed),
+            "periph_failed": len(periph & expected),
             "missing": sorted(expected - found - failed)}
 
 

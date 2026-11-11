@@ -415,8 +415,10 @@ def test_cli_writes_one_json_safe_result(tmp_path):
     for m in (r["h1"], r["h3"], r["h2"]["b"]):
         assert {"formula", "re_formula", "variance"} <= set(m)
     assert len(r["deviations"]) >= 3 and set(r["sha256"]) == {"split", "settings", "clean_subset"}
-    assert r["coverage"]["sessions"] == {"expected": 12, "found": 12, "failed": 0, "missing": []}
-    assert r["coverage"]["sessions_clean"] == {"expected": 4, "found": 4, "failed": 0, "missing": []}
+    assert r["coverage"]["sessions"] == {"expected": 12, "found": 12, "failed": 0, "periph_failed": 0,
+                                            "missing": []}
+    assert r["coverage"]["sessions_clean"] == {"expected": 4, "found": 4, "failed": 0, "periph_failed": 0,
+                                               "missing": []}
     assert set(r["hr_plausibility"]) == {"rules", "excluded"}
     assert r["hr_plausibility"]["excluded"]["trials_any"] == 0
 
@@ -427,8 +429,18 @@ def test_coverage_counts_failures_and_download_batches(tmp_path):
     (tmp_path / "failed.tsv").write_text("stem\terror\ttime\nP001_day-1\tValueError: x\tt\n"
                                          "batch:P002,P003\tdownload OSError: y\tt\nP001_day-1\tagain\tt\n")
     expected = {"P000_day-1", "P000_day-2", "P001_day-1", "P001_day-2", "P002_day-1", "P003_day-1", "P004_day-1"}
-    assert coverage(tmp_path, expected) == {"expected": 7, "found": 2, "failed": 3,
+    assert coverage(tmp_path, expected) == {"expected": 7, "found": 2, "failed": 3, "periph_failed": 0,
                                             "missing": ["P001_day-2", "P004_day-1"]}
+
+
+def test_coverage_ignores_peripheral_failures_and_counts_stems_once(tmp_path):
+    (tmp_path / "P000_day-1.csv.gz").write_bytes(b"")
+    (tmp_path / "failed.tsv").write_text(
+        "stem\terror\ttime\nP000_day-1\tperiph ValueError: x\tt\nP001_day-1\tperiph OSError: y\tt\n"
+        "P002_day-1\tValueError: z\tt\nP002_day-1\tperiph OSError: w\tt\nP000_day-1\tValueError: late\tt\n")
+    expected = {"P000_day-1", "P001_day-1", "P002_day-1", "P003_day-1"}
+    assert coverage(tmp_path, expected) == {"expected": 4, "found": 1, "failed": 1, "periph_failed": 3,
+                                            "missing": ["P001_day-1", "P003_day-1"]}
 
 
 def test_cli_refuses_partial_tables_unless_allowed(tmp_path):
