@@ -732,3 +732,135 @@ relecteur), puis le test placebo, puis la mesure directe des yeux si le temps le
 - Aucune étude n'a été trouvée sur : l'exposant et le vagabondage de l'esprit par sondes de pensée ;
   la fiabilité de l'exposant par essai ; l'effet des saccades sur l'exposant pendant des vidéos
   émotionnelles.
+
+---
+
+# Partie 5 — Prédire l'arousal noté : ce que la littérature permet d'attendre
+
+Ajout du 11 novembre 2026, avant d'écrire le volet prédictif. Le règlement du hackathon cite la
+« performance des prédictions » parmi ses critères. Cette partie cherche ce qu'un décodage honnête de
+l'arousal peut donner, et comment l'évaluer. Elle ne contient aucun résultat du projet. Sauf mention
+contraire, les sources ont été lues en résumé ou en extrait.
+
+### 1. Ce qu'il faut retenir
+
+- **Les scores élevés publiés viennent surtout de la façon de découper les données.** Sur la base DEAP,
+  87 % de 101 articles ont au moins un défaut de méthode, et ces défauts peuvent gonfler l'exactitude
+  jusqu'à 46 points.
+- **Évalué correctement, le décodage de l'arousal entre personnes est proche du hasard.** Dans un banc
+  d'essai de 2025, aucun des quatre réseaux testés ne dépasse la réponse triviale « toujours la classe la
+  plus fréquente » sur DEAP.
+- **Trois fuites sont à fermer** : entre essais d'une même vidéo, entre sessions d'une même personne,
+  entre vidéos identiques vues par des personnes différentes.
+- **Un score proche du hasard, bien établi, est un résultat publiable** et c'est celui que la littérature
+  la plus rigoureuse rapporte. Un score élevé sur nos données serait d'abord un signal de fuite.
+
+### 2. Les scores publiés sont gonflés
+
+- Khan et al. (2025) ont relu 101 études sur DEAP : près de 87 % contiennent au moins une erreur parmi
+  la fuite par découpage en segments, la sélection de variables biaisée, le réglage des paramètres sur
+  les données de test, l'oubli du déséquilibre des classes et un compte rendu insuffisant. Ces erreurs
+  peuvent gonfler l'exactitude jusqu'à 46 %
+  ([résumé](https://arxiv.org/abs/2508.02417), prépublication).
+- Kukhilava et al. (2025) ont relu 216 articles de 2018 à 2023 : 45 % évaluent entre personnes, 36 % à
+  l'intérieur des personnes, et 19 % ne disent pas comment ils découpent
+  ([article](https://arxiv.org/html/2505.18175v1), résultats lus).
+- Le mécanisme le plus courant : une vidéo est découpée en segments d'une seconde, répartis au hasard
+  entre apprentissage et test. Le modèle a donc déjà vu la vidéo qu'on lui demande de classer
+  ([tutoriel](https://arxiv.org/pdf/2203.11279) ; [LibEER](https://arxiv.org/html/2410.09767v2)).
+- Moreno-Alcayde, Traver et Leiva (2024), « Sneaky emotions » : selon le découpage, les mêmes données et
+  le même modèle donnent de 50 % à 90 % d'exactitude. Sans aucune donnée de la personne testée dans
+  l'apprentissage, il est difficile de dépasser le hasard
+  ([article](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10769959/), Biomedical Engineering Letters).
+
+### 3. Ce que donne une évaluation honnête
+
+| Étude | Données | Validation | Arousal |
+|---|---|---|---|
+| [Kukhilava et al. 2025](https://arxiv.org/html/2505.18175v1) | DEAP, 32 personnes | une personne laissée dehors | 53 à 57 % pour quatre réseaux ; **59 % pour la réponse triviale** |
+| [Li et al. 2018](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5867345/) | DEAP | une personne laissée dehors, variables choisies dans l'apprentissage | 59 %, AUC 0,61 (contre 91 % à l'intérieur des personnes) |
+| [Moreno-Alcayde et al. 2024](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10769959/) | vidéos, EEG | personnes laissées dehors | proche du hasard |
+
+- Le banc d'essai de Kukhilava conclut que, pour beaucoup de jeux de données, l'évaluation entre
+  personnes ne fait pas mieux que les réponses triviales.
+- Dans le tableau de Li, le chiffre de 59 % n'est pas comparé à une réponse triviale : avec un seuil fixe
+  sur la note, les classes sont déséquilibrées et 59 % peut ne rien valoir.
+- Un grand jeu de données (FACED, 123 personnes) rend l'évaluation entre personnes plus difficile, pas
+  plus facile, à cause de la variabilité entre individus
+  ([extrait](https://arxiv.org/pdf/2605.22379)).
+
+**Signaux du corps.** Les résultats sont contradictoires et rarement comparables. Sur K-EmoCon, aucun
+signal pris seul (pouls, conductance, fréquence cardiaque, température) ne sépare les classes
+([CinC 2022](https://cinc.org/2022/Program/accepted/328.html)). Des méthodes spécialisées annoncent
+74 à 76 % entre personnes sur CASE ([CorrNet](https://pmc.ncbi.nlm.nih.gov/articles/PMC7795677)), mais
+avec des cibles et des découpages différents. Aucune comparaison propre de l'EEG, du corps et de leur
+fusion pour l'arousal entre personnes n'a été trouvée ; le banc d'essai
+[LibEMER](https://arxiv.org/html/2509.19330v2) fixe des règles mais ses chiffres n'ont pas été lus.
+
+### 4. Les trois fuites à fermer
+
+- **Entre essais.** Réglée chez nous : une vidéo donne une seule observation, pas des segments.
+- **Entre personnes.** Les traits apériodiques identifient la personne : l'exposant et l'offset
+  distinguent les individus pendant le visionnage de films, sur DREAMER et DEAP
+  ([« EEG fingerprints »](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7698321/), 2020). Un modèle qui
+  reconnaît la personne retrouve sa tendance à noter haut ou bas. Deux parades : laisser des personnes
+  entières dehors, et centrer chaque variable par personne. Le centrage par personne est une pratique
+  établie, qui se calcule sans les notes
+  ([revue](https://arxiv.org/pdf/2212.08744) ; [étude sur la normalisation](https://arxiv.org/html/2210.01081v3)).
+- **Entre vidéos.** Si la même vidéo est dans l'apprentissage et dans le test, le modèle peut apprendre
+  la vidéo et non l'émotion. Une étude sur le décodage de vidéos montre que les mêmes signaux EEG portent
+  le contenu visuel et l'émotion, et que l'objectif d'apprentissage décide lequel domine
+  ([prépublication 2025](https://arxiv.org/pdf/2505.21385)). Les organisateurs du hackathon le disent
+  aussi dans leur documentation. La parade est de laisser dehors des vidéos entières, en plus des
+  personnes ([Li et al. 2021](https://bcmi.sjtu.edu.cn/~blu/papers/2021/2021-18.pdf), cité en partie 2).
+
+### 5. La cible : ce que la personne dit, pas ce que la vidéo est censée produire
+
+- Prédire la note de la personne est plus difficile que prédire l'émotion prévue par l'expérimentateur ou
+  celle que voit un observateur : environ 10 points de moins pour l'arousal
+  ([Yang et al. 2019](https://biic.ee.nthu.edu.tw/archive/doc/research/Annotation%20Matters%20A%20Comprehensive%20Study%20on%20Recognizing%20Intended,%20Self-reported,%20and%20Observed%20Emotion%20Labels%20using%20Physiology.pdf), ACII, extrait).
+- Les notes moyennes d'un stimulus cachent une variation individuelle importante, qui n'est pas que du
+  bruit ([Westlin et al. 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12221224), extrait).
+- Conséquence : il faut une référence « vidéo seule », c'est-à-dire la note moyenne que les autres
+  donnent à la vidéo. Elle dit ce qu'on prédit sans aucun signal du corps ni du cerveau.
+- Couper la note à la médiane de chaque personne équilibre les classes et retire la tendance de chacun à
+  noter haut ou bas. C'est la cible du carnet de départ des organisateurs. Elle a un prix : elle jette
+  l'information sur l'ampleur des écarts. Aucune étude sur ce choix précis n'a été trouvée ; nous
+  donnerons aussi une mesure continue.
+
+### 6. Comment rapporter un score
+
+- Le « hasard à 50 % » ne vaut que pour un nombre infini d'essais. Avec peu d'essais, un classifieur
+  sans information dépasse souvent 50 % ; il faut un seuil qui dépend de la taille de l'échantillon ou un
+  test par permutation ([Combrisson et Jerbi 2015](https://etiennecmb.github.io/pdf/combrisson2015exceeding.pdf)).
+- L'incertitude d'une validation croisée est plus grande qu'elle n'en a l'air : de l'ordre de ±10 points
+  pour 100 observations, et l'écart-type entre plis la sous-estime
+  ([Varoquaux 2018](https://arxiv.org/pdf/1706.07581), NeuroImage).
+- Toujours comparer à la réponse triviale, avec la même métrique (Kukhilava et al. 2025).
+- Tout prétraitement qui apprend quelque chose des données (centrage, choix de variables, réglages) doit
+  se faire dans les plis d'apprentissage (Khan et al. 2025).
+
+### 7. Ce que cela change pour notre volet prédictif
+
+| Point du plan | Décision |
+|---|---|
+| Cible | Au-dessus ou en dessous de la médiane de la personne, comme le carnet de départ ; classes équilibrées par construction |
+| Validation | Trois côte à côte : essais mélangés (pour mesurer le gonflement), personnes laissées dehors, personnes et vidéos laissées dehors |
+| Variables | Centrées par personne, sans utiliser ses notes ; aucun choix de variables, aucun réglage |
+| Références | Réponse triviale, et « vidéo seule » (note moyenne des autres) |
+| Mesures | Exactitude équilibrée et AUC ; intervalle par rééchantillonnage des participants, pas des plis ; test par permutation des notes dans chaque personne |
+| Attendu | Entre 50 et 58 % pour la physiologie. Au-delà, chercher une fuite avant de se réjouir |
+| Apport | Aucune comparaison propre exposant, puissance par bande et signaux du corps n'existe pour l'arousal entre personnes ; environ 240 personnes contre 32 pour DEAP |
+
+Message possible pour le jury : notre point de départ, le carnet fourni, évalue sur 6 personnes ; nous
+donnons la même mesure sur 240, avec et sans fuite, et nous montrons d'où viendrait un score flatteur.
+
+### 8. Limites de cette recherche
+
+- Presque tout a été lu en résumé ou en extrait. Seuls les résultats de Kukhilava et al. ont été lus dans
+  leur tableau.
+- Khan et al. 2025 et Kukhilava et al. 2025 sont des prépublications.
+- Les chiffres par modalité (EEG, corps, fusion) en validation entre personnes n'ont pas été trouvés sous
+  une forme comparable.
+- Aucune étude n'a été trouvée sur la prédiction de l'arousal à partir de l'exposant apériodique entre
+  personnes, ni sur des vidéos choisies par chaque participant comme dans ce jeu de données.
