@@ -204,6 +204,15 @@ def test_load_trials_keeps_subset_and_centres(tmp_path, split):
     assert session_leak(tmp_path).to_dict() == {"P000_day-1": pytest.approx(0.2), "P001_day-1": pytest.approx(0.2)}
 
 
+def test_load_trials_ignores_peripheral_tables(tmp_path, split):
+    t = simulate_trials(1, 5, seed=6)
+    write_session(tmp_path, t, "P000")
+    pd.DataFrame({"participant_id": "P000", "day": 1, "marker": range(5), "resp_rate_video": 15.0}).to_csv(
+        tmp_path / "P000_day-1.periph.csv.gz", index=False, compression="gzip")
+    out = load_trials(tmp_path, split, "confirmation")
+    assert len(out) == 5 and set(out.session) == {"P000_day-1"}
+
+
 def test_bf01_from_real_fits_follows_the_planted_effect():
     no_effect = fit_h1(simulate_trials(60, 40, beta_arousal_w=0.0, seed=1), covariates=())
     effect = fit_h1(simulate_trials(60, 40, beta_arousal_w=0.03, seed=0), covariates=())

@@ -71,7 +71,7 @@ def load_trials(sessions_dir: Path, split: dict, subset: str,
     Raises ValueError if any participant is not in split[subset]: confirmation and exploration
     tables must never be mixed.
     """
-    files = sorted(Path(sessions_dir).glob("*.csv.gz"))
+    files = sorted(f for f in Path(sessions_dir).glob("*.csv.gz") if not f.name.endswith(".periph.csv.gz"))
     if not files:
         raise ValueError(f"no session tables in {sessions_dir}")
     t = pd.concat([pd.read_csv(f, na_values=["TESTSUBJECT"]).assign(session=f.name.removesuffix(".csv.gz"))
