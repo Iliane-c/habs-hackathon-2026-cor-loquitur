@@ -7,7 +7,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
-from multiplicity import collect, design, holm, table, type_sm  # noqa: E402
+from multiplicity import FILES, collect, design, holm, load, table, type_sm  # noqa: E402
 
 
 def test_holm_matches_a_worked_example_and_keeps_the_order():
@@ -76,3 +76,30 @@ def test_table_uses_three_levels_for_the_multimodal_families():
     nested = {"multimodal": {"arousal": {"single": {"x": {"beta": 1.0, "p": 0.01}}},
                              "valence": {"single": {"x": {"beta": 1.0, "p": 0.01}}}}}
     assert set(table(nested).family) == {"multimodal/arousal/single", "multimodal/valence/single"}
+
+
+def test_collect_counts_a_permutation_p_value_as_a_test():
+    rows = collect({"own": {"body": {"participants": {"logistic": {"auc": 0.53, "p_perm": 0.02, "n_trials": 9}}}}},
+                   "decode")
+    assert rows == [{"path": "decode/own/body/participants/logistic", "effect": "auc", "beta": 0.53, "ci": None,
+                     "p": 0.02, "n_trials": 9}]
+
+
+def test_load_requires_the_planned_files_and_adds_the_later_ones_when_they_exist(tmp_path):
+    import json
+    for f in FILES:
+        (tmp_path / f"{f}.json").write_text(json.dumps({"status": "complete"}), encoding="utf-8")
+    files, missing = load(tmp_path)
+    assert set(files) == set(FILES) and missing == ["extras", "decode", "learning"]
+    (tmp_path / "decode.json").write_text(json.dumps({"status": "complete"}), encoding="utf-8")
+    faced = tmp_path / "elsewhere.json"
+    files, missing = load(tmp_path, faced)
+    assert "decode" in files and missing == ["extras", "learning", "faced"]
+    faced.write_text(json.dumps({"status": "complete", "citation": "Chen et al. 2023"}), encoding="utf-8")
+    assert "faced" in load(tmp_path, faced)[0]
+    (tmp_path / "extras.json").write_text(json.dumps({"status": "partial"}), encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        load(tmp_path)
+    (tmp_path / "counter.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        load(tmp_path)

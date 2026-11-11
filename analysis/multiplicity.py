@@ -6,7 +6,11 @@ looked at.
 1. `table`: one row per stored test (every coefficient with a p-value in the result files).
    - results.json holds the confirmatory tests (H1 to H3, planned and frozen before the data
      were opened): they are listed as they are, without correction.
-   - every other file is exploratory. Two Holm corrections are given side by side:
+   - every other file is exploratory: the files of FILES must exist; those of OPTIONAL (written
+     by later analyses) and the FACED replication (--faced; Chen et al. 2023, Scientific Data 10,
+     740, doi:10.1038/s41597-023-02650-w) are added when they exist, and listed as missing
+     otherwise. A permutation p-value (`p_perm`, analysis/decode.py) counts as a test.
+     Two Holm corrections are given side by side:
        p_holm_family  within the family, i.e. the tests answering one question (file/section;
                       file/rating/section for the multimodal models);
        p_holm_all     across all exploratory tests at once (the most severe reading).
@@ -19,6 +23,7 @@ looked at.
    Borah et al. 2025 (+0.016 per rating point) is added.
 
     python analysis/multiplicity.py --folder out/confirmation --out out/confirmation/multiplicity.json
+        --faced out/faced/faced.json
 """
 import argparse
 import json
@@ -31,6 +36,8 @@ from scipy.stats import norm
 
 CONFIRMATORY = "results"
 FILES = (CONFIRMATORY, "respiration", "multimodal", "levels", "checks", "counter")
+OPTIONAL = ("extras", "decode", "learning")
+FACED = "faced"
 FAMILY_DEPTH = {"multimodal": 3}
 FRACTIONS = {"estimate": 1.0, "half the estimate": 0.5, "a quarter of the estimate": 0.25}
 BORAH = 0.016
@@ -80,6 +87,9 @@ def collect(results: dict, source: str) -> list:
                 rows.append({"path": "/".join(path), "effect": e, "beta": pick(beta) if beta is not None else None,
                              "ci": tuple(interval) if interval is not None else None, "p": pick(p),
                              "n_trials": node.get("n_trials")})
+        if "p_perm" in node:
+            rows.append({"path": "/".join(path), "effect": "auc", "beta": node.get("auc"), "ci": None,
+                         "p": node["p_perm"], "n_trials": node.get("n_trials")})
         for k, v in node.items():
             walk(v, [*path, k])
 
@@ -115,18 +125,32 @@ def summary(t: pd.DataFrame, alpha: float = 0.05) -> dict:
     return out
 
 
+def load(folder: Path, faced: Path | None = None) -> tuple[dict, list]:
+    """The result files by name, and the names of the optional ones that do not exist.
+
+    A file of FILES that is missing raises FileNotFoundError; any file that is not complete raises."""
+    paths = {f: Path(folder) / f"{f}.json" for f in (*FILES, *OPTIONAL)}
+    if faced is not None:
+        paths[FACED] = Path(faced)
+    missing = [f for f, path in paths.items() if f not in FILES and not path.exists()]
+    files = {f: json.loads(path.read_text(encoding="utf-8")) for f, path in paths.items() if f not in missing}
+    incomplete = [f for f, c in files.items() if c.get("status") != "complete"]
+    if incomplete:
+        raise RuntimeError(f"result files not complete: {incomplete}")
+    return files, missing
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--folder", required=True, help="folder holding the result files")
     p.add_argument("--out", required=True)
+    p.add_argument("--faced", help="result file of the FACED replication (analysis/faced.py fit)")
     a = p.parse_args(argv)
-    files = {f: json.loads((Path(a.folder) / f"{f}.json").read_text(encoding="utf-8")) for f in FILES}
-    incomplete = [f for f, c in files.items() if c.get("status") != "complete"]
-    if incomplete:
-        raise RuntimeError(f"result files not complete: {incomplete}")
+    files, missing = load(Path(a.folder), a.faced and Path(a.faced))
     t = table(files)
     h1, h3 = files[CONFIRMATORY]["h1"], files[CONFIRMATORY]["h3"]
     results = {"exploratory": True, "code_versions": {f: c.get("code_version") for f, c in files.items()},
+               "missing": missing, "citations": {FACED: files[FACED]["citation"]} if FACED in files else {},
                "summary": summary(t),
                "design": {"h1": design(h1["beta"]["arousal_w"], h1["ci"]["arousal_w"], {"Borah et al. 2025": BORAH}),
                           "h3": design(h3["beta"], h3["ci"])},
