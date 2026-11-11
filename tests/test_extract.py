@@ -9,11 +9,20 @@ import pytest
 from cor.aperiodic import CANDIDATES
 from cor.clean import clean_session
 from cor.extract import extract_session, process, run
+from cor.peripheral import peripheral_session as real_peripheral_session
 from conftest import ROOT
 
 DATA = ROOT / "data"
 needs_pilot = pytest.mark.skipif(
     not (DATA / "PREPROCESSED" / "P319").exists(), reason="pilot P319 not in data/")
+
+
+@pytest.fixture(autouse=True)
+def fake_peripheral(monkeypatch):
+    """Peripheral stand-in (one row), so the other tests do not read the BDF a second time."""
+    import cor.extract as ex
+    monkeypatch.setattr(ex.peripheral, "peripheral_session",
+                        lambda data_dir, pid, day, labels: pd.DataFrame({"participant_id": [pid], "day": [day]}))
 
 
 @pytest.fixture
@@ -162,7 +171,7 @@ def test_beats_and_provenance_are_saved(tmp_path, monkeypatch):
     assert summary["settings"] == [{"method": "censored", "band": [2, 40]}]
     assert isinstance(summary["code_version"], str) and summary["code_version"]
     assert sorted(p.name for p in folder.iterdir()) == ["PB_day-1.beats.npy", "PB_day-1.csv.gz",
-                                                        "PB_day-1.json"]
+                                                        "PB_day-1.json", "PB_day-1.periph.csv.gz"]
 
 
 def test_failed_beats_write_leaves_no_csv(tmp_path, monkeypatch):
@@ -262,3 +271,55 @@ def test_process_defaults_without_config(tmp_path, monkeypatch):
     monkeypatch.delenv("COR_SLICE", raising=False)
     process(data, tmp_path / "out")
     assert seen[0]["settings"] == CANDIDATES and seen[0]["pids"] is None
+
+
+@needs_pilot
+def test_peripheral_file_is_written_and_main_csv_is_unchanged(tmp_path, monkeypatch, pilot_dir, labels):
+    import cor.extract as ex
+    monkeypatch.setattr(ex.peripheral, "peripheral_session", real_peripheral_session)
+    frozen = json.loads((ROOT / "config" / "settings_v1.json").read_text())["settings"]
+    run(pilot_dir, tmp_path, pids=["P319"], settings=frozen, workers=1)
+    folder = tmp_path / "sessions"
+    periph = pd.read_csv(folder / "P319_day-1.periph.csv.gz")
+    rows, _, _ = extract_session(pilot_dir, "P319", 1, labels[labels.participant_id == "P319"], frozen)
+    rows.to_csv(tmp_path / "reference.csv.gz", index=False, compression="gzip")   # pre-integration output
+    main = pd.read_csv(folder / "P319_day-1.csv.gz")
+    pd.testing.assert_frame_equal(main, pd.read_csv(tmp_path / "reference.csv.gz"))
+    assert list(main.columns) == list(rows.columns) and not any("periph" in c for c in main.columns)
+    assert len(periph) == len(main) and {"resp_rate_video", "eda_tonic_video", "pupil_video"} <= set(periph.columns)
+    assert not (folder / "failed.tsv").exists()
+
+
+def test_peripheral_failure_is_logged_and_session_still_done(tmp_path, monkeypatch):
+    import cor.extract as ex
+    fake_sessions(tmp_path / "data", ["PB"])
+    monkeypatch.setattr(ex, "extract_session", fake_extract())
+
+    def boom(*a, **k):
+        raise ValueError("no gaze")
+    monkeypatch.setattr(ex.peripheral, "peripheral_session", boom)
+    run(tmp_path / "data", tmp_path / "out", workers=1)
+    folder = tmp_path / "out" / "sessions"
+    assert (folder / "PB_day-1.csv.gz").exists() and not (folder / "PB_day-1.periph.csv.gz").exists()
+    assert not list(folder.glob("*.tmp"))
+    assert "PB_day-1\tperiph ValueError: no gaze" in (folder / "failed.tsv").read_text()
+
+
+def test_clean_arm_writes_no_peripheral_file(tmp_path, monkeypatch):
+    import cor.extract as ex
+    fake_sessions(tmp_path / "data", ["PB"])
+    monkeypatch.setattr(ex, "extract_session", fake_extract())
+    run(tmp_path / "data", tmp_path / "out", workers=1, source="clean")
+    assert not list((tmp_path / "out").rglob("*.periph.csv.gz"))
+
+
+def test_session_with_csv_but_no_peripheral_file_is_not_requeued(tmp_path, monkeypatch, capsys):
+    import cor.extract as ex
+    fake_sessions(tmp_path / "data", ["PB"])
+    folder = tmp_path / "out" / "sessions"
+    folder.mkdir(parents=True)
+    (folder / "PB_day-1.csv.gz").write_text("x")
+    monkeypatch.setattr(ex, "extract_session", fake_extract(fail={"PB"}))
+    run(tmp_path / "data", tmp_path / "out", workers=1)
+    assert "1 already done, 0 to do" in capsys.readouterr().out
+    assert sorted(p.name for p in folder.iterdir()) == ["PB_day-1.csv.gz"]

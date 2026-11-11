@@ -6,7 +6,7 @@ from pathlib import Path
 
 from cor.aperiodic import CANDIDATES
 from cor.clean import clean_session
-from cor.extract import log_failure, run
+from cor.extract import log_failure, read_labels, run, write_peripheral
 from cor.split import REPO
 
 LABELS = "labels_train.csv"
@@ -43,6 +43,12 @@ def _done(out: Path, pid: str, days: list[int], folder: str = "sessions") -> boo
     return all((out / folder / f"{pid}_day-{d}.csv.gz").exists() for d in days)
 
 
+def _periph_days(out: Path, pid: str, days: list[int]) -> list[int]:
+    """Days whose main csv exists but whose peripheral file is missing."""
+    return [d for d in days if (out / "sessions" / f"{pid}_day-{d}.csv.gz").exists()
+            and not (out / "sessions" / f"{pid}_day-{d}.periph.csv.gz").exists()]
+
+
 def _clean(data: Path, out: Path, pid: str, days: list[int]) -> None:
     """Clean each session of `pid` to out/clean/ (skipping existing files); failures are logged."""
     (out / "clean").mkdir(parents=True, exist_ok=True)
@@ -67,23 +73,34 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--data", default="data")
     p.add_argument("--settings", help="JSON file with a `settings` list (mandatory for confirmation)")
     p.add_argument("--clean-subset", help="JSON file with `participants`: also run the cardiac-cleaned arm for them")
+    p.add_argument("--peripheral-only", action="store_true",
+                   help="only write the missing .periph.csv.gz of sessions whose main csv exists")
     p.add_argument("--workers", type=int, default=3)
     a = p.parse_args(argv)
     if a.subset == "confirmation" and not a.settings:
         raise SystemExit("confirmation requires --settings: a frozen settings file")
     if a.clean_subset and not a.settings:
         raise SystemExit("--clean-subset requires --settings: the cleaned arm computes the frozen setting only")
+    if a.peripheral_only and not a.settings:
+        raise SystemExit("--peripheral-only requires --settings, like confirmation")
+    if a.peripheral_only and a.clean_subset:
+        raise SystemExit("--peripheral-only never touches the cleaned arm: drop --clean-subset")
     settings = json.loads(Path(a.settings).read_text())["settings"] if a.settings else CANDIDATES
 
     split = json.loads(Path(a.split).read_text())
     out, data = Path(a.out), Path(a.data)
     cleaned = set(json.loads(Path(a.clean_subset).read_text())["participants"]) if a.clean_subset else set()
-    todo = [pid for pid in split[a.subset] if not _done(out, pid, split["sessions"][pid])
-            or (pid in cleaned and not _done(out, pid, split["sessions"][pid], "sessions_clean"))]
+    if a.peripheral_only:
+        days = {pid: _periph_days(out, pid, split["sessions"][pid]) for pid in split[a.subset]}
+        todo = [pid for pid in split[a.subset] if days[pid]]
+    else:
+        days = split["sessions"]
+        todo = [pid for pid in split[a.subset] if not _done(out, pid, split["sessions"][pid])
+                or (pid in cleaned and not _done(out, pid, split["sessions"][pid], "sessions_clean"))]
     print(f"{len(todo)} participant(s) to process out of {len(split[a.subset])}")
     for i in range(0, len(todo), a.batch):
         batch = todo[i:i + a.batch]
-        wanted = [f for pid in batch for d in split["sessions"][pid] for f in session_files(pid, d)]
+        wanted = [f for pid in batch for d in days[pid] for f in session_files(pid, d)]
         if not (data / LABELS).exists():
             wanted.append(LABELS)                     # kept after the batch
         fresh = [f for f in wanted if not (data / f).exists()]
@@ -98,6 +115,15 @@ def main(argv: list[str] | None = None) -> None:
                 log_failure(out / "sessions", "batch:" + ",".join(batch), "download " + error)
                 continue
             t1 = time.time()
+            if a.peripheral_only:                     # never touches main csvs, clean arm or beats
+                labels = read_labels(data)
+                for pid in batch:
+                    for d in days[pid]:
+                        ok = write_peripheral(data, out / "sessions", pid, d, labels[labels.participant_id == pid])
+                        print(f"{pid}_day-{d}: periph {'ok' if ok else 'FAILED'}", flush=True)
+                t2 = time.time()
+                print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, peripheral {t2 - t1:.0f} s", flush=True)
+                continue
             run(data, out, pids=batch, settings=settings, workers=a.workers)
             sub = [pid for pid in batch if pid in cleaned]
             for pid in sub:                           # raw files are still on disk here

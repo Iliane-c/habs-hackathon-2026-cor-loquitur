@@ -161,3 +161,63 @@ def test_cleaning_failure_is_logged_and_skips_that_session(tmp_path, split_file,
     monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
     main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
     assert "P001_day-1	clean ValueError" in (tmp_path / "out" / "sessions_clean" / "failed.tsv").read_text()
+
+
+def periph_setup(tmp_path, monkeypatch):
+    """P002 has days 1 (csv + periph) and 2 (csv only); P001 has no csv; P003 has csv only."""
+    sf = tmp_path / "s.json"
+    sf.write_text(json.dumps({"settings": [{"a": 1}]}))
+    done = tmp_path / "out" / "sessions"
+    done.mkdir(parents=True)
+    for stem in ("P002_day-1", "P002_day-2", "P003_day-1"):
+        (done / f"{stem}.csv.gz").write_text("main")
+    (done / "P002_day-1.periph.csv.gz").write_text("periph")
+    data, calls, written = tmp_path / "data", [], []
+    pilot = data / "PREPROCESSED" / "P003" / "keep.txt"            # pre-existing file survives
+    pilot.parent.mkdir(parents=True)
+    pilot.write_text("pilot")
+    (data / "labels_train.csv").write_text("participant_id\nP002\n")
+
+    def fake_write(data_dir, out, pid, day, labels):
+        written.append((pid, day))
+        (out / f"{pid}_day-{day}.periph.csv.gz").write_text("new")
+        return True
+    monkeypatch.setattr("cor.batch.snapshot_download", fake_download(calls))
+    monkeypatch.setattr("cor.batch.run", lambda *a, **k: pytest.fail("main run must not happen"))
+    monkeypatch.setattr("cor.batch.clean_session", lambda *a, **k: pytest.fail("no cleaning"))
+    monkeypatch.setattr("cor.batch.write_peripheral", fake_write)
+    return sf, calls, written, done
+
+
+def test_peripheral_only_requires_settings(tmp_path, split_file):
+    with pytest.raises(SystemExit, match="settings"):
+        main(args(tmp_path, split_file, "--peripheral-only"))
+
+
+def test_peripheral_only_processes_missing_sessions_and_deletes_only_its_downloads(tmp_path, split_file, monkeypatch):
+    sf, calls, written, done = periph_setup(tmp_path, monkeypatch)
+    main(args(tmp_path, split_file, "--settings", str(sf), "--peripheral-only"))
+    assert written == [("P002", 2), ("P003", 1)]            # P001: no csv; P002 day 1: has periph
+    requested = [p for c in calls for p in c]
+    assert not any("P001" in p or "P002_day-1" in p for p in requested)
+    assert any("P002_day-2_task-emotion-video_multimodal.bdf" in p for p in requested)
+    assert all("resting-state" not in p for p in requested)
+    data = tmp_path / "data"
+    assert not list(data.rglob("*.bdf")) and not list(data.rglob("*.record_map"))
+    assert not list(data.rglob("*metadata.json"))
+    assert (data / "PREPROCESSED" / "P003" / "keep.txt").read_text() == "pilot"
+    assert not (data / "PREPROCESSED" / "P002").exists()
+    assert (done / "P002_day-1.periph.csv.gz").read_text() == "periph"      # untouched
+    assert all((done / f"{s}.csv.gz").read_text() == "main" for s in ("P002_day-1", "P002_day-2", "P003_day-1"))
+    assert sorted(p.name for p in done.iterdir()) == sorted(
+        ["P002_day-1.csv.gz", "P002_day-2.csv.gz", "P003_day-1.csv.gz", "P002_day-1.periph.csv.gz",
+         "P002_day-2.periph.csv.gz", "P003_day-1.periph.csv.gz"])
+    assert not (tmp_path / "out" / "clean").exists() and not list((tmp_path / "out").rglob("*.beats.npy"))
+
+
+def test_peripheral_only_does_nothing_when_all_files_exist(tmp_path, split_file, monkeypatch, capsys):
+    sf, calls, written, done = periph_setup(tmp_path, monkeypatch)
+    for stem in ("P002_day-2", "P003_day-1"):
+        (done / f"{stem}.periph.csv.gz").write_text("p")
+    main(args(tmp_path, split_file, "--settings", str(sf), "--peripheral-only"))
+    assert calls == [] and written == [] and "0 participant(s)" in capsys.readouterr().out

@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from cor import peripheral
 from cor.aperiodic import CANDIDATES, aperiodic, cardiac_leak, emg_proxy, region_means
 from cor.signals import FS, accepted_rr, heart_rate, load_session, rr_count
 from cor.trials import trial_table
@@ -139,12 +140,25 @@ def log_failure(folder: Path, stem: str, error: str) -> None:
         f.write(f"{stem}\t{' '.join(error.split())}\t{time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
 
 
+def write_peripheral(data_dir: Path, out: Path, pid: str, day: int, labels: pd.DataFrame) -> bool:
+    """Write `<stem>.periph.csv.gz` atomically; a failure is logged as "periph <Error>" and returns False."""
+    stem = f"{pid}_day-{day}"
+    try:
+        res = peripheral.peripheral_session(data_dir, pid, day, labels)
+        _atomic(Path(out) / f"{stem}.periph.csv.gz", lambda p: res.to_csv(p, index=False, compression="gzip"))
+    except Exception as err:   # exploratory file: never fails the session
+        log_failure(out, stem, f"periph {type(err).__name__}: {err}")
+        return False
+    return True
+
+
 def _job(args: tuple) -> tuple[str, str | None, str]:
     """Process one session and write its files; (stem, error or None, log line).
 
     Top-level so it can be pickled. Written in order: json (with the settings and code
-    version), beats, then the csv, whose presence marks the session as done; a failure
-    writes no csv, so the session is retried on the next run.
+    version), beats, the peripheral file (bdf source only; its failure is logged as
+    "periph <Error>" and does not fail the session), then the csv, whose presence marks the
+    session as done; a failure writes no csv, so the session is retried on the next run.
     """
     data_dir, out, pid, day, labels, settings, task, out_dir, source = args
     stem = f"{pid}_day-{day}"
@@ -153,6 +167,8 @@ def _job(args: tuple) -> tuple[str, str | None, str]:
         summary = {**summary, "settings": settings, "code_version": code_version()}
         _atomic(out / f"{stem}.json", lambda p: p.write_text(json.dumps(summary), encoding="utf-8"))
         _atomic(out / f"{stem}.beats.npy", lambda p: _save_npy(p, np.asarray(beats, np.float32)))
+        if source == "bdf" and task == "emotion-video":
+            write_peripheral(data_dir, out, pid, day, labels)
         _atomic(out / f"{stem}.csv.gz", lambda p: rows.to_csv(p, index=False, compression="gzip"))
     except Exception as err:   # one bad session must not abort the batch
         error = f"{type(err).__name__}: {err}"
@@ -180,6 +196,12 @@ def _sessions(data_dir: Path, pids: list[str] | None) -> list[tuple[str, int]]:
     return found
 
 
+def read_labels(data_dir: Path) -> pd.DataFrame:
+    labels_file = Path(data_dir) / "labels_train.csv"
+    return (pd.read_csv(labels_file, na_values=["TESTSUBJECT"]) if labels_file.exists()
+            else pd.DataFrame(columns=LABEL_COLUMNS))
+
+
 def run(data_dir: Path, out_dir: Path, pids: list[str] | None = None,
         settings: list[dict] = CANDIDATES, workers: int = 4, task: str = "emotion-video", source: str = "bdf") -> None:
     """Extract every session into out_dir/sessions/, skipping those already written.
@@ -191,9 +213,7 @@ def run(data_dir: Path, out_dir: Path, pids: list[str] | None = None,
     """
     data_dir, out = Path(data_dir), Path(out_dir) / ("sessions_clean" if source == "clean" else "sessions")
     out.mkdir(parents=True, exist_ok=True)
-    labels_file = data_dir / "labels_train.csv"
-    labels = (pd.read_csv(labels_file, na_values=["TESTSUBJECT"]) if labels_file.exists()
-              else pd.DataFrame(columns=LABEL_COLUMNS))
+    labels = read_labels(data_dir)
     sessions = _sessions(data_dir, pids) if task == "emotion-video" else [("P001", 1)]
     todo = [(data_dir, out, p, d, labels[labels.participant_id == p], settings, task, Path(out_dir), source)
             for p, d in sessions if not (out / f"{p}_day-{d}.csv.gz").exists()]
