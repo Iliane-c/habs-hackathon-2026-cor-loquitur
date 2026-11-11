@@ -53,7 +53,7 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art (initial, pistes après H1-H3, signaux du corps, limites) | Fait, en quatre parties | `docs/ETAT_DE_L_ART.md` |
+| État de l'art (initial, pistes après H1-H3, signaux du corps, limites, prédiction, modèles) | Fait, en six parties | `docs/ETAT_DE_L_ART.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
@@ -64,6 +64,8 @@ le lancement doit être présentée comme exploratoire.
 | Lancement unique des tests | Fait le 11/11, code figé au commit `faa3815` | résultats en local, non commités |
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
 | Mesures d'oscillations et de mouvements des yeux par essai | Extraction en cours le 11/11, dans des fichiers à part | `cor/extra.py` |
+| Prédiction de l'arousal noté, sans fuite | Scripts écrits ; premier passage fait en local, passage complet après l'extraction | `analysis/decode.py`, `analysis/learning.py` |
+| Réplication de H1 sur un jeu de données indépendant (FACED) | Script écrit et testé ; téléchargement en cours le 11/11 ; modèle pas encore lancé | `analysis/faced.py` |
 | Figures, article, présentation | À faire | |
 
 ### Résultats de l'exploration (aucune note regardée pour le choix)
@@ -92,6 +94,9 @@ regarder le résultat, et écrit un fichier JSON dans `out/confirmation/` (jamai
 | Le lien existe-t-il déjà avant la vidéo ? Vient-il des clignements ? Existe-t-il entre vidéos pour le cœur ? Suit-il la note des essais voisins (test placebo) ? | `analysis/checks.py` | `checks.json` |
 | H3 vient-il de l'artefact cardiaque (effet dose avec la fuite, sessions nettoyées) ? H1 est-il linéaire, lié à la valence extrême, présent pour les vidéos plaisantes et déplaisantes ? Les effets reposent-ils sur une personne, une cohorte, un jour ? | `analysis/counter.py` | `counter.json` |
 | Les oscillations ou les mouvements des yeux expliquent-ils H1, H3 ou l'apport de l'exposant ? H1 dépend-il de la méthode d'ajustement ? | `analysis/extras.py` (à lancer quand l'extraction est finie) | `extras.json` |
+| Peut-on prédire l'arousal noté d'une personne et d'une vidéo jamais vues ? Avec quels signaux, et de combien un protocole négligent gonfle-t-il le score ? | `analysis/decode.py` | `decode.json` |
+| Plus de participants, ou quelques essais notés de la personne testée, améliorent-ils la prédiction ? | `analysis/learning.py` | `learning.json` |
+| H1 se retrouve-t-il dans un jeu de données indépendant (FACED, 123 personnes, mêmes 28 extraits de films) ? | `analysis/faced.py` | `out/faced/faced.json` |
 | Combien de tests au total, et lesquels résistent à une correction de Holm ? Un petit effet significatif est-il surestimé (erreurs de type M et S) ? | `analysis/multiplicity.py` | `multiplicity.json`, `multiplicity.csv` |
 
 Chaque script se lance de la même façon, par exemple :
@@ -102,6 +107,18 @@ python analysis/counter.py --sessions out/confirmation --split config/split_v1.j
 
 `analysis/multiplicity.py` ne refait aucun modèle : il relit les fichiers de résultats, et doit être
 relancé après tout nouveau test (`--folder out/confirmation --out out/confirmation/multiplicity.json`).
+
+La réplication sur FACED se lance en deux temps, et son modèle une seule fois, quand les 123
+participants sont extraits :
+
+```bash
+python analysis/faced.py extract --data D:/FACED --out out/faced
+python analysis/faced.py fit --out out/faced --habs out/confirmation --split config/split_v1.json
+```
+
+FACED vient de Chen et al. 2023 (Scientific Data 10, 740, doi:10.1038/s41597-023-02650-w ; données :
+Synapse syn50614194, lues dans leur copie BIDS sur NEMAR, nm000112, licence CC-BY-4.0). Le script
+applique la mesure figée et le modèle de H1 sans changement ; ses règles sont dans son en-tête.
 
 ## 6. Le code
 
@@ -124,6 +141,9 @@ analysis/
   confirm.py     modèles mixtes de H1, H2, H3 et témoin des paires croisées
   respiration.py, multimodal.py, levels.py, checks.py, counter.py, extras.py, multiplicity.py
                  analyses exploratoires (section 5 bis)
+  decode.py, learning.py
+                 prédiction de l'arousal noté sans fuite, courbe d'apprentissage, calibration par personne
+  faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
 process.py     point d'entrée de la plateforme HABS (extraction)
 ```
@@ -155,6 +175,9 @@ n'écrivent que leurs propres fichiers et ne touchent pas aux tables du lancemen
   ils sont figés.
 - Ne pas modifier `cor/` pendant une extraction en cours : les tables seraient produites par deux versions
   du code.
+- **FACED doit être cité à chaque usage** (script, résultat, figure, article, diapositive) : Chen et al.
+  2023 et le dépôt Synapse syn50614194. Ses fichiers restent hors du dépôt, ne sont jamais commités, et
+  ne sont jamais mélangés aux enregistrements de HABS : c'est une réplication à part.
 - La clé d'équipe est dans `.github/workflows/submit.yml` ; le lien de résultats Azure, lui, est un
   secret et ne doit jamais être commité.
 
@@ -199,7 +222,7 @@ Les pistes de suite sont classées et détaillées dans la partie 2 de `docs/ETA
 
 1. **Respiration** comme facteur de confusion de H1 à H3 : faite (section 5 bis).
 2. **Modèle multimodal** : fait (section 5 bis).
-3. **Décodage sans fuite** de l'arousal : apériodique contre puissance par bande, validé sur personnes et vidéos gardées à part. Environ 3 jours. Pas commencé.
+3. **Décodage sans fuite** de l'arousal : scripts écrits (section 5 bis). Reste le passage complet avec la puissance par bande et les mouvements des yeux, après l'extraction.
 4. **Dynamique au cours de la vidéo** (début, plateau, fin), à partir des colonnes déjà extraites : environ 2 jours. Pas commencé.
 
 Ces pistes sont exploratoires : le lancement unique de H1 à H3 est fait, elles peuvent commencer, et se présentent comme telles.
