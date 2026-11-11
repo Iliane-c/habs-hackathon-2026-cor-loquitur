@@ -274,6 +274,27 @@ def run(trials: pd.DataFrame, n_perm: int = 0, n_boot: int = 2000, seed: int = 0
     return results
 
 
+def prepare(sessions: str, split_file: str, participants: str, no_extra: bool = False
+            ) -> tuple[pd.DataFrame, dict | None]:
+    """The confirmation trials with every signal and the target, and the counts of the cor.extra merge."""
+    folder = Path(sessions) / "sessions"
+    split = json.loads(Path(split_file).read_text(encoding="utf-8"))
+    trials = load_trials(folder, split, "confirmation", participants)
+    trials["ecg_ok"] = trials.session.map(confirm.session_ecg_ok(folder)).fillna(False).astype(bool)
+    trials["rr_rejected_fraction"] = trials.session.map(confirm.session_rr_rejected(folder))
+    trials, _ = add_signals(trials, load_peripheral(folder))
+    counts = None
+    if not no_extra:
+        extra = load_extra(folder)
+        trials, counts = add_extra(trials.drop(columns="trial_ix"), extra)
+        regional = [c for c in (*BAND, *BAND_CORRECTED) if c in extra]
+        trials = trials.merge(extra[["session", "trial_ix", *regional]], on=["session", "trial_ix"], how="left",
+                              validate="one_to_one")
+    eeg = [c for c in (*APERIODIC, *BAND, *BAND_CORRECTED) if c in trials]
+    trials[eeg] = trials[eeg].where(trials.keep_eeg.astype(bool), np.nan)
+    return add_target(trials), counts
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True, help="folder holding sessions/")
@@ -284,22 +305,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--no-extra", action="store_true", help="skip the cor.extra tables (sets marked [cor.extra])")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
-    folder = Path(a.sessions) / "sessions"
-    split = json.loads(Path(a.split).read_text(encoding="utf-8"))
-    trials = load_trials(folder, split, "confirmation", a.participants)
-    trials["ecg_ok"] = trials.session.map(confirm.session_ecg_ok(folder)).fillna(False).astype(bool)
-    trials["rr_rejected_fraction"] = trials.session.map(confirm.session_rr_rejected(folder))
-    trials, _ = add_signals(trials, load_peripheral(folder))
-    counts = None
-    if not a.no_extra:
-        extra = load_extra(folder)
-        trials, counts = add_extra(trials.drop(columns="trial_ix"), extra)
-        regional = [c for c in (*BAND, *BAND_CORRECTED) if c in extra]
-        trials = trials.merge(extra[["session", "trial_ix", *regional]], on=["session", "trial_ix"], how="left",
-                              validate="one_to_one")
-    eeg = [c for c in (*APERIODIC, *BAND, *BAND_CORRECTED) if c in trials]
-    trials[eeg] = trials[eeg].where(trials.keep_eeg.astype(bool), np.nan)
-    trials = add_target(trials)
+    trials, counts = prepare(a.sessions, a.split, a.participants, a.no_extra)
     head = {"status": "partial", "exploratory": True, "code_version": confirm.code_version(), "k": K,
             "n_perm": a.n_perm, "seed": a.seed, "extra_counts": counts, "no_extra": a.no_extra}
     out = Path(a.out)
