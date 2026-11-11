@@ -221,3 +221,37 @@ def test_peripheral_only_does_nothing_when_all_files_exist(tmp_path, split_file,
         (done / f"{stem}.periph.csv.gz").write_text("p")
     main(args(tmp_path, split_file, "--settings", str(sf), "--peripheral-only"))
     assert calls == [] and written == [] and "0 participant(s)" in capsys.readouterr().out
+
+
+def extra_setup(tmp_path, monkeypatch):
+    sf, calls, _, done = periph_setup(tmp_path, monkeypatch)
+    written = []
+
+    def fake_extra(data_dir, out, pid, day, labels, setting):
+        written.append((pid, day, setting))
+        (out / f"{pid}_day-{day}.extra.csv.gz").write_text("new")
+        return True
+    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("cor.batch.write_extra", fake_extra)
+    return sf, calls, written, done
+
+
+def test_extras_only_requires_settings_and_excludes_the_other_passes(tmp_path, split_file):
+    with pytest.raises(SystemExit, match="settings"):
+        main(args(tmp_path, split_file, "--extras-only"))
+    with pytest.raises(SystemExit, match="separate"):
+        main(args(tmp_path, split_file, "--extras-only", "--peripheral-only", "--settings", "x"))
+
+
+def test_extras_only_processes_sessions_with_a_main_table_and_deletes_its_downloads(tmp_path, split_file, monkeypatch):
+    sf, calls, written, done = extra_setup(tmp_path, monkeypatch)
+    (done / "P003_day-1.extra.csv.gz").write_text("old")
+    main(args(tmp_path, split_file, "--settings", str(sf), "--extras-only", "--workers", "1"))
+    assert written == [("P002", 1, {"a": 1}), ("P002", 2, {"a": 1})]      # P001: no csv; P003: already done
+    data = tmp_path / "data"
+    assert not list(data.rglob("*.bdf")) and not list(data.rglob("*metadata.json"))
+    assert (data / "PREPROCESSED" / "P003" / "keep.txt").read_text() == "pilot"
+    assert (done / "P003_day-1.extra.csv.gz").read_text() == "old"
+    assert (done / "P002_day-1.periph.csv.gz").read_text() == "periph"
+    assert all((done / f"{s}.csv.gz").read_text() == "main" for s in ("P002_day-1", "P002_day-2", "P003_day-1"))
+    assert not list((tmp_path / "out").rglob("*.beats.npy")) and not (tmp_path / "out" / "clean").exists()

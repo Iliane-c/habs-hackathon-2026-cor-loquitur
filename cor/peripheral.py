@@ -29,6 +29,7 @@ PUPIL_MAD_N = 16             # speed threshold: median + 16 MAD
 PUPIL_WIDEN_S = 0.1          # invalid runs also invalidate their 100 ms neighbourhood
 PUPIL_SPEED_RUN = 4          # speed flags are widened only in runs of at least this many samples
 PUPIL_NAMES = ("pupildiameter_left", "pupildiameter_right")
+GAZE_NAMES = ("gaze_x", "gaze_y")
 
 
 def _indices(spec: dict) -> list[int]:
@@ -45,7 +46,8 @@ def read_peripheral(bdf: Path) -> dict:
     (effective rate, OnsetSeconds, TotalSamples trim) and are NaN elsewhere; the mean of both
     eyes skips a missing eye. A channel that is absent (or, for gaze, has no record map) is
     all-NaN and named in `missing`. `gaze_rows` holds the master-timeline rows of the gaze
-    samples and `gaze_fs` their effective rate (NaN without gaze).
+    samples and `gaze_fs` their effective rate (NaN without gaze); `gaze_xy` the gaze position
+    (2 x gaze rows) when the file has gaze_x and gaze_y, else None.
     """
     bdf = Path(bdf)
     map_path = bdf.with_suffix(".record_map")
@@ -79,7 +81,7 @@ def read_peripheral(bdf: Path) -> dict:
         gsr = channel("gsr", "GSR")
         sig["gsr_uS"] = None if gsr is None else uV_to_uS(gsr)
 
-        sig["pupil"], sig["gaze_rows"], sig["gaze_fs"] = None, np.empty(0, int), np.nan
+        sig["pupil"], sig["gaze_rows"], sig["gaze_fs"], sig["gaze_xy"] = None, np.empty(0, int), np.nan, None
         gaze = group("oculometry")
         if gaze:
             corr = gaze[0]["correction"]
@@ -107,6 +109,14 @@ def read_peripheral(bdf: Path) -> dict:
                 with np.errstate(invalid="ignore"):
                     pupil[rows] = total_v / count             # 0/0 -> NaN when both eyes are missing
                 sig["pupil"], sig["gaze_rows"], sig["gaze_fs"] = pupil, rows, rate
+                if all(name in idx for name in GAZE_NAMES):   # gaze position, one value per gaze row
+                    xy = np.full((2, rows.size), np.nan)
+                    for k, name in enumerate(GAZE_NAMES):
+                        packed = np.full(native, np.nan)
+                        m = min(native, int(counts[idx[name]]))
+                        packed[:m] = r.readSignal(idx[name], 0, m)
+                        xy[k] = packed[filler:]
+                    sig["gaze_xy"] = xy
 
     for key in ("resp", "gsr_uS", "pupil"):
         if sig[key] is None:

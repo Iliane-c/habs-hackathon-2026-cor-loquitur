@@ -2,10 +2,12 @@ import argparse
 import json
 import shutil
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from cor.aperiodic import CANDIDATES
 from cor.clean import clean_session
+from cor.extra import write_extra
 from cor.extract import log_failure, read_labels, run, write_peripheral
 from cor.split import REPO
 
@@ -43,10 +45,16 @@ def _done(out: Path, pid: str, days: list[int], folder: str = "sessions") -> boo
     return all((out / folder / f"{pid}_day-{d}.csv.gz").exists() for d in days)
 
 
-def _periph_days(out: Path, pid: str, days: list[int]) -> list[int]:
-    """Days whose main csv exists but whose peripheral file is missing."""
+def _periph_days(out: Path, pid: str, days: list[int], kind: str = "periph") -> list[int]:
+    """Days whose main csv exists but whose side file (`periph` or `extra`) is missing."""
     return [d for d in days if (out / "sessions" / f"{pid}_day-{d}.csv.gz").exists()
-            and not (out / "sessions" / f"{pid}_day-{d}.periph.csv.gz").exists()]
+            and not (out / "sessions" / f"{pid}_day-{d}.{kind}.csv.gz").exists()]
+
+
+def _extra_job(args: tuple) -> tuple[str, bool]:
+    """Top-level (picklable) wrapper of write_extra for one session."""
+    data, out, pid, day, labels, setting = args
+    return f"{pid}_day-{day}", write_extra(data, out, pid, day, labels, setting)
 
 
 def _clean(data: Path, out: Path, pid: str, days: list[int]) -> None:
@@ -75,23 +83,29 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--clean-subset", help="JSON file with `participants`: also run the cardiac-cleaned arm for them")
     p.add_argument("--peripheral-only", action="store_true",
                    help="only write the missing .periph.csv.gz of sessions whose main csv exists")
+    p.add_argument("--extras-only", action="store_true",
+                   help="only write the missing .extra.csv.gz (oscillations, eye movements) of sessions "
+                        "whose main csv exists")
     p.add_argument("--workers", type=int, default=3)
     a = p.parse_args(argv)
     if a.subset == "confirmation" and not a.settings:
         raise SystemExit("confirmation requires --settings: a frozen settings file")
     if a.clean_subset and not a.settings:
         raise SystemExit("--clean-subset requires --settings: the cleaned arm computes the frozen setting only")
-    if a.peripheral_only and not a.settings:
-        raise SystemExit("--peripheral-only requires --settings, like confirmation")
-    if a.peripheral_only and a.clean_subset:
-        raise SystemExit("--peripheral-only never touches the cleaned arm: drop --clean-subset")
+    side = "periph" if a.peripheral_only else "extra" if a.extras_only else None
+    if a.peripheral_only and a.extras_only:
+        raise SystemExit("--peripheral-only and --extras-only are two separate passes")
+    if side and not a.settings:
+        raise SystemExit("--peripheral-only and --extras-only require --settings, like confirmation")
+    if side and a.clean_subset:
+        raise SystemExit("--peripheral-only and --extras-only never touch the cleaned arm: drop --clean-subset")
     settings = json.loads(Path(a.settings).read_text())["settings"] if a.settings else CANDIDATES
 
     split = json.loads(Path(a.split).read_text())
     out, data = Path(a.out), Path(a.data)
     cleaned = set(json.loads(Path(a.clean_subset).read_text())["participants"]) if a.clean_subset else set()
-    if a.peripheral_only:
-        days = {pid: _periph_days(out, pid, split["sessions"][pid]) for pid in split[a.subset]}
+    if side:
+        days = {pid: _periph_days(out, pid, split["sessions"][pid], side) for pid in split[a.subset]}
         todo = [pid for pid in split[a.subset] if days[pid]]
     else:
         days = split["sessions"]
@@ -123,6 +137,20 @@ def main(argv: list[str] | None = None) -> None:
                         print(f"{pid}_day-{d}: periph {'ok' if ok else 'FAILED'}", flush=True)
                 t2 = time.time()
                 print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, peripheral {t2 - t1:.0f} s", flush=True)
+                continue
+            if a.extras_only:                         # never touches main csvs, clean arm or beats
+                labels = read_labels(data)
+                jobs = [(data, out / "sessions", pid, d, labels[labels.participant_id == pid], settings[0])
+                        for pid in batch for d in days[pid]]
+                if a.workers > 1:
+                    with ProcessPoolExecutor(a.workers) as pool:
+                        done = list(pool.map(_extra_job, jobs))
+                else:
+                    done = [_extra_job(j) for j in jobs]
+                for stem, ok in done:
+                    print(f"{stem}: extra {'ok' if ok else 'FAILED'}", flush=True)
+                t2 = time.time()
+                print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, extras {t2 - t1:.0f} s", flush=True)
                 continue
             run(data, out, pids=batch, settings=settings, workers=a.workers)
             sub = [pid for pid in batch if pid in cleaned]
