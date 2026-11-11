@@ -30,7 +30,7 @@ l'artefact cardiaque et environ 300 participants.
 | | Hypothèse | Règle de décision (figée le 11/11) |
 |---|---|---|
 | H1 | L'exposant EEG d'une vidéo varie avec l'arousal noté, à l'intérieur de chaque personne | IC 95 % de l'effet intra-personne excluant 0 |
-| H1b | …davantage qu'avec la valence | Différence des tailles d'effet (|β arousal| − |β valence|), IC 95 % au-dessus de 0 |
+| H1b | …davantage qu'avec la valence | L'effet de l'arousal est plus grand que celui de la valence, signes mis à part : la différence des deux tailles d'effet a un IC 95 % au-dessus de 0 |
 | H2 | L'effet de H1 survit au contrôle de l'artefact cardiaque | Même sens et IC excluant 0 dans les deux contrôles (nettoyage de 30 participants ; covariables fuite et fréquence cardiaque) |
 | H3 | Exposant EEG et réponse cardiaque covarient au-delà de la vidéo regardée | IC excluant 0 **et** dépassement du témoin « même vidéo, autre personne » (p < 0,05) |
 
@@ -53,7 +53,7 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art (initial, pistes après H1-H3, signaux du corps) | Fait | `docs/ETAT_DE_L_ART.md` |
+| État de l'art (initial, pistes après H1-H3, signaux du corps, limites) | Fait, en quatre parties | `docs/ETAT_DE_L_ART.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
@@ -62,6 +62,8 @@ le lancement doit être présentée comme exploratoire.
 | Mesures périphériques par essai (respiration, conductance de la peau, pupille) | Faites pour les 418 sessions, dans des fichiers à part | `cor/peripheral.py` |
 | Règles de décision et d'exclusion | Figées le 11/11, avant tout résultat | `analysis/confirm.py` |
 | Lancement unique des tests | Fait le 11/11, code figé au commit `faa3815` | résultats en local, non commités |
+| Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
+| Mesures d'oscillations et de mouvements des yeux par essai | Extraction en cours le 11/11, dans des fichiers à part | `cor/extra.py` |
 | Figures, article, présentation | À faire | |
 
 ### Résultats de l'exploration (aucune note regardée pour le choix)
@@ -76,6 +78,31 @@ le lancement doit être présentée comme exploratoire.
 - L'ICA prévue au départ ne retirait pas la fuite ; elle a été remplacée par la soustraction d'un modèle
   de battement (décision du 9/11).
 
+## 5 bis. Analyses exploratoires faites après le lancement unique
+
+Toutes portent sur l'ensemble de confirmation, après le lancement unique : elles sont **exploratoires**
+et doivent être présentées ainsi. Chaque script énonce ses règles dans son en-tête, écrites avant de
+regarder le résultat, et écrit un fichier JSON dans `out/confirmation/` (jamais commité).
+
+| Question | Script | Sortie |
+|---|---|---|
+| La respiration explique-t-elle H1 ou H3 ? | `analysis/respiration.py` | `respiration.json` |
+| L'exposant apporte-t-il quelque chose au-delà des signaux du corps (pupille, conductance, cœur, respiration) ? | `analysis/multimodal.py` | `multimodal.json` |
+| Les signaux suivent-ils ce que la vidéo fait à tout le monde, ou l'écart de chaque personne ? Part de la note due à la vidéo ; effet par région | `analysis/levels.py` | `levels.json` |
+| Le lien existe-t-il déjà avant la vidéo ? Vient-il des clignements ? Existe-t-il entre vidéos pour le cœur ? Suit-il la note des essais voisins (test placebo) ? | `analysis/checks.py` | `checks.json` |
+| H3 vient-il de l'artefact cardiaque (effet dose avec la fuite, sessions nettoyées) ? H1 est-il linéaire, lié à la valence extrême, présent pour les vidéos plaisantes et déplaisantes ? Les effets reposent-ils sur une personne, une cohorte, un jour ? | `analysis/counter.py` | `counter.json` |
+| Les oscillations ou les mouvements des yeux expliquent-ils H1, H3 ou l'apport de l'exposant ? H1 dépend-il de la méthode d'ajustement ? | `analysis/extras.py` (à lancer quand l'extraction est finie) | `extras.json` |
+| Combien de tests au total, et lesquels résistent à une correction de Holm ? Un petit effet significatif est-il surestimé (erreurs de type M et S) ? | `analysis/multiplicity.py` | `multiplicity.json`, `multiplicity.csv` |
+
+Chaque script se lance de la même façon, par exemple :
+
+```bash
+python analysis/counter.py --sessions out/confirmation --split config/split_v1.json --out out/confirmation/counter.json
+```
+
+`analysis/multiplicity.py` ne refait aucun modèle : il relit les fichiers de résultats, et doit être
+relancé après tout nouveau test (`--folder out/confirmation --out out/confirmation/multiplicity.json`).
+
 ## 6. Le code
 
 ```
@@ -87,12 +114,16 @@ cor/
   extract.py   mesures par session, écrites de façon atomique, reprise automatique
   batch.py     téléchargement par lots depuis Hugging Face, extraction, puis suppression des fichiers bruts
   peripheral.py respiration, conductance de la peau et pupille par essai (fichiers <session>.periph.csv.gz)
+  extra.py     puissance d'oscillation au-dessus du fond 1/f, second exposant (fooof), clignements, saccades
+               et dispersion du regard par essai (fichiers <session>.extra.csv.gz)
   clean.py     soustraction du modèle de battement (30 battements voisins, sans le battement corrigé)
   subset.py    tirage des 30 participants nettoyés
 analysis/
   explore.py     choix du réglage, sans lire les notes
   clean_check.py vérification du nettoyage
   confirm.py     modèles mixtes de H1, H2, H3 et témoin des paires croisées
+  respiration.py, multimodal.py, levels.py, checks.py, counter.py, extras.py, multiplicity.py
+                 analyses exploratoires (section 5 bis)
 config/        découpage, réglages figés, sous-ensemble nettoyé
 process.py     point d'entrée de la plateforme HABS (extraction)
 ```
@@ -110,7 +141,10 @@ Extraire l'ensemble de confirmation en local (il faut l'accès Hugging Face) :
 python -m cor.batch --split config/split_v1.json --subset confirmation --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json --batch 6 --out out/confirmation --data data --workers 3
 ```
 
-Ajouter les mesures périphériques aux sessions déjà extraites : même commande, avec `--peripheral-only`.
+Ajouter les mesures périphériques aux sessions déjà extraites : même commande, sans `--clean-subset`,
+avec `--peripheral-only`. Ajouter les mesures d'oscillations et de mouvements des yeux : de même, avec
+`--extras-only` (plusieurs heures : tout est retéléchargé, puis supprimé lot par lot). Ces deux passes
+n'écrivent que leurs propres fichiers et ne touchent pas aux tables du lancement unique.
 
 ## 7. Règles d'équipe
 
@@ -134,14 +168,39 @@ Ajouter les mesures périphériques aux sessions déjà extraites : même comman
 - Exclusions cardiaques ajoutées avant le lancement : sessions avec plus de 10 % de battements rejetés,
   essais avec une variation de plus de 20 bpm ou trop peu de battements.
 
+- Les mesures des yeux viennent de l'oculomètre (regard à environ 150-200 Hz selon la session, en pixels
+  d'écran) : les saccades ordinaires sont détectées, pas les microsaccades, et il n'y a pas
+  d'électro-oculogramme. Les clignements sont des « événements de type clignement » (la pupille rétrécit
+  brusquement, sans perte d'échantillon), probablement sous-comptés.
+- Le contrôle (c) de H2, les 20 électrodes les moins contaminées, n'a pas pu être fait : les tables ne
+  contiennent que des moyennes par région.
+- Erratum à signaler dans l'article : le champ `n_sessions_ecg_not_ok` du fichier de résultats du
+  lancement unique est faux, parce que les fichiers périphériques avaient été lus comme des sessions. Les
+  essais utilisés, les estimations et les décisions n'en sont pas affectés ; la lecture est corrigée
+  depuis le commit `8fb2afc`.
+- **Les vidéos sont personnalisées** (briefing technique des organisateurs) : avant l'enregistrement,
+  chaque participant associe des thèmes à des émotions, et ses vidéos sont choisies d'après ces
+  associations (99 vidéos personnalisées et 9 neutres communes, 108 au plus). Les spectateurs d'une vidéo
+  ne sont donc pas tirés au hasard : ce sont surtout des personnes qui associaient déjà ce thème à une
+  émotion. Dans l'ensemble de confirmation, une vidéo est vue par 13 à 200 participants (médiane 76, soit
+  30 %), et 6 vidéos par moins de 20. Conséquences : l'effet fixe vidéo compare une personne à des
+  spectateurs présélectionnés comme elle, et les analyses « au niveau de la vidéo » moyennent des groupes
+  de spectateurs différents d'une vidéo à l'autre.
+- Le format des notes dépend de la cohorte (nombres entiers dans la cohorte 1, échelle continue ensuite).
+  Les notes sont centrées par personne, mais c'est une raison de regarder les cohortes séparément.
+- Les organisateurs préviennent que l'alignement entre signaux n'est pas garanti à l'échantillon près.
+  Nos mesures portent sur des fenêtres de 5 à 10 s et n'en dépendent pas.
+- Hors de portée de ces données : une inattention brève limitée à une seule vidéo, et le sens de la
+  causalité entre l'exposant et la note.
+
 ## 9. Où l'aide est la bienvenue
 
 Les pistes de suite sont classées et détaillées dans la partie 2 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
 
-1. **Respiration** comme facteur de confusion de H1 à H3 (l'exposant EEG suit le cycle respiratoire) : environ 3 jours. Les mesures par essai sont déjà extraites.
-2. **Modèle multimodal** : l'exposant EEG apporte-t-il quelque chose au-delà de la pupille, de la conductance de la peau, du rythme cardiaque et de la respiration ? Environ 5 jours.
-3. **Décodage sans fuite** de l'arousal : apériodique contre puissance par bande, validé sur personnes et vidéos gardées à part. Environ 3 jours.
-4. **Dynamique au cours de la vidéo** (début, plateau, fin), à partir des colonnes déjà extraites : environ 2 jours.
+1. **Respiration** comme facteur de confusion de H1 à H3 : faite (section 5 bis).
+2. **Modèle multimodal** : fait (section 5 bis).
+3. **Décodage sans fuite** de l'arousal : apériodique contre puissance par bande, validé sur personnes et vidéos gardées à part. Environ 3 jours. Pas commencé.
+4. **Dynamique au cours de la vidéo** (début, plateau, fin), à partir des colonnes déjà extraites : environ 2 jours. Pas commencé.
 
 Ces pistes sont exploratoires : le lancement unique de H1 à H3 est fait, elles peuvent commencer, et se présentent comme telles.
 Autres besoins : mise en commun avec l'analyse d'Iliane, figures, article (2 à 5 pages, au moins 2 figures) et présentation.
