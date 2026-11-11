@@ -6,7 +6,7 @@ import numpy as np
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
-from checks import baseline, eyes, video_link  # noqa: E402
+from checks import baseline, eyes, placebo, video_link  # noqa: E402
 from confirm import add_centred  # noqa: E402
 from test_confirm import simulate_trials  # noqa: E402
 
@@ -61,3 +61,24 @@ def test_video_link_finds_what_videos_do_to_both_signals():
     assert plain["n_videos"] == 60 and plain["p"] > 0.001
     r = video_link(t.assign(exp_0_all_video=t.exp_0_all_video + 0.3 * push), min_viewers=10)
     assert r["p"] < 0.001 and r["beta"] > 0 and r["r"] > 0.5
+
+
+def test_placebo_finds_no_link_with_neighbouring_trials_for_a_reaction():
+    r = placebo(simulate_trials(40, 30, beta_arousal_w=0.05, seed=6))
+    assert r["own"]["n_trials"] == r["previous"]["n_trials"] == r["next"]["n_trials"] == r["both"]["n_trials"] == 40 * 28
+    assert r["own"]["p"]["arousal_w"] < 0.001 and r["both"]["p"]["arousal_w"] < 0.001
+    assert abs(r["previous"]["beta"]["arousal_w"]) < 0.015 and abs(r["next"]["beta"]["arousal_w"]) < 0.015
+    assert abs(r["both"]["previous"]["beta"]["arousal_prev_w"]) < 0.015
+    assert set(r["both"]["previous"]["p"]) == {"arousal_prev_w", "valence_prev_w"}
+
+
+def test_placebo_shows_a_slow_state_shared_by_neighbouring_trials():
+    t = simulate_trials(40, 30, beta_arousal_w=0.0, seed=7)
+    rng = np.random.default_rng(12)
+    state = np.concatenate([np.convolve(rng.normal(0, 1, 34), np.ones(5) / np.sqrt(5), "valid") for _ in range(40)])
+    t["arousal"] = t.arousal + 2 * state
+    t["exp_0_all_video"] = t.exp_0_all_video + 0.1 * state
+    r = placebo(t)
+    assert r["own"]["p"]["arousal_w"] < 0.001
+    assert r["previous"]["p"]["arousal_w"] < 0.001 and r["next"]["p"]["arousal_w"] < 0.001
+    assert r["previous"]["beta"]["arousal_w"] > 0 and r["both"]["previous"]["p"]["arousal_prev_w"] < 0.01

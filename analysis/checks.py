@@ -15,6 +15,15 @@ exploratory. The rules below were written before any result was looked at.
 3. `video_link`: is the EEG-heart link of H3 also there at the video level? One point per video:
    mean person-centred exponent against mean person-centred heart-rate change (weighted least
    squares, mean person-centred EMG as a covariate, videos with at least MIN_VIEWERS H3 trials).
+4. `placebo`: does the exponent follow a rating it cannot have caused or been caused by? The
+   rating is given after the video, so a slow state unrelated to the video (fatigue, inattention)
+   could move both. Such a state would also tie the exponent to the ratings of the neighbouring
+   trials. Four H1 models on the same trials (those with a rated trial just before and just
+   after in the session):
+     own       the rating of the trial itself (H1 on these trials)
+     previous  the rating of the trial just before, in place of the trial's own rating
+     next      the rating of the trial just after
+     both      the trial's own rating, with the person-centred previous rating as a covariate
 
     python analysis/checks.py --sessions out/confirmation --split config/split_v1.json
         --out out/confirmation/checks.json
@@ -34,7 +43,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import COVARIATES, fit_h1, load_trials  # noqa: E402
 from levels import MIN_VIEWERS, _centred  # noqa: E402
-from multimodal import add_signals  # noqa: E402
+from multimodal import RATINGS, add_signals  # noqa: E402
 from respiration import load_peripheral  # noqa: E402
 
 VIDEO, PRE = "exp_0_all_video", "exp_0_all_pre"
@@ -83,6 +92,33 @@ def video_link(trials: pd.DataFrame, min_viewers: int = MIN_VIEWERS) -> dict:
             "r": float(np.corrcoef(v.exponent, v.dhr)[0, 1])}
 
 
+def placebo(trials: pd.DataFrame) -> dict:
+    """H1 with the trial's own ratings, those of the trial before, of the trial after, and both."""
+    t = trials.sort_values(["session", "order"])
+    by_session = t.groupby("session")
+    for r in RATINGS:
+        t[f"{r}_prev"], t[f"{r}_next"] = by_session[r].shift(1), by_session[r].shift(-1)
+    lagged = [f"{r}_{side}" for r in RATINGS for side in ("prev", "next")]
+    data = t[t.keep_eeg.astype(bool)].dropna(subset=[VIDEO, *RATINGS, *lagged, "video",
+                                                     *map(confirm._variable, COVARIATES)])
+    prev_w = [f"{r}_prev_w" for r in RATINGS]
+    for r in RATINGS:
+        data[f"{r}_prev_w"] = data[f"{r}_prev"] - data.groupby("participant_id")[f"{r}_prev"].transform("mean")
+    out = {"own": fit_h1(data),
+           "previous": fit_h1(data.assign(**{r: data[f"{r}_prev"] for r in RATINGS})),
+           "next": fit_h1(data.assign(**{r: data[f"{r}_next"] for r in RATINGS})),
+           "both": fit_h1(data, covariates=(*COVARIATES, *prev_w))}
+    if len({m["n_trials"] for m in out.values()}) != 1:
+        raise RuntimeError("the placebo models do not use the same trials")
+    res = out["both"]["result"]
+    if res is not None:
+        ci = res.conf_int()
+        out["both"]["previous"] = {"beta": {c: float(res.fe_params[c]) for c in prev_w},
+                                   "ci": {c: (float(ci.loc[c, 0]), float(ci.loc[c, 1])) for c in prev_w},
+                                   "p": {c: float(res.pvalues[c]) for c in prev_w}}
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True, help="folder holding sessions/")
@@ -107,7 +143,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     def save():
         out.write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
 
-    for name, fn in (("video_link", video_link), ("baseline", baseline), ("eyes", eyes)):
+    for name, fn in (("video_link", video_link), ("baseline", baseline), ("eyes", eyes), ("placebo", placebo)):
         results[name] = fn(trials)
         save()
     results["status"] = "complete"
