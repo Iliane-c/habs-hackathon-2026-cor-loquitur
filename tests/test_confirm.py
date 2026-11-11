@@ -209,6 +209,8 @@ def test_load_trials_ignores_peripheral_tables(tmp_path, split):
     write_session(tmp_path, t, "P000")
     pd.DataFrame({"participant_id": "P000", "day": 1, "marker": range(5), "resp_rate_video": 15.0}).to_csv(
         tmp_path / "P000_day-1.periph.csv.gz", index=False, compression="gzip")
+    pd.DataFrame({"participant_id": "P000", "day": 1, "marker": range(5), "sacc_n_video": 20.0}).to_csv(
+        tmp_path / "P000_day-1.extra.csv.gz", index=False, compression="gzip")
     out = load_trials(tmp_path, split, "confirmation")
     assert len(out) == 5 and set(out.session) == {"P000_day-1"}
 

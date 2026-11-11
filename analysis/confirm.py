@@ -29,6 +29,7 @@ from cor.extract import code_version  # noqa: E402
 Z = 1.959963984540054                      # two-sided 95 % normal quantile
 COVARIATES = ("emg_all_video", "order", "C(cohort)")
 EFFECTS = ("arousal_w", "valence_w")
+SIDE_TABLES = (".periph.csv.gz", ".extra.csv.gz")   # exploratory tables written next to the session tables
 # Heart-rate plausibility (pre-launch amendment), for H3 and H2(b)'s hr_video covariate.
 MAX_RR_REJECTED = 0.10      # session excluded when the json rr_rejected_fraction is above this
 MAX_DHR = 20.0              # trial excluded when |hr_video - hr_pre| is above this (bpm)
@@ -71,7 +72,7 @@ def load_trials(sessions_dir: Path, split: dict, subset: str,
     Raises ValueError if any participant is not in split[subset]: confirmation and exploration
     tables must never be mixed.
     """
-    files = sorted(f for f in Path(sessions_dir).glob("*.csv.gz") if not f.name.endswith(".periph.csv.gz"))
+    files = sorted(f for f in Path(sessions_dir).glob("*.csv.gz") if not f.name.endswith(SIDE_TABLES))
     if not files:
         raise ValueError(f"no session tables in {sessions_dir}")
     t = pd.concat([pd.read_csv(f, na_values=["TESTSUBJECT"]).assign(session=f.name.removesuffix(".csv.gz"))
@@ -99,7 +100,7 @@ def coverage(folder: Path, expected: set) -> dict:
     if log.exists():
         for line in log.read_text(encoding="utf-8").splitlines()[1:]:
             stem, _, rest = line.partition("\t")
-            if rest.startswith("periph"):
+            if rest.startswith(("periph", "extra")):      # exploratory side files: the session keeps its table
                 periph.add(stem)
             elif stem.startswith("batch:"):
                 pids = set(stem.removeprefix("batch:").split(","))
