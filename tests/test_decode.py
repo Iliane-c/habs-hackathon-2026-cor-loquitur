@@ -8,8 +8,8 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
-from decode import (K, SETS, VIDEO, add_target, available, centre, evaluate, permutation_p, predict, run, score,  # noqa: E402
-                    splits)
+from decode import (K, SETS, VIDEO, add_target, available, centre, evaluate, fold_auc, fold_ids, permutation_p,  # noqa: E402
+                    predict, run, score, splits)
 
 
 def crossed(seed=0, n_participants=40, n_videos=60, seen=30, person_slope=0.0, video_sd=0.0):
@@ -92,6 +92,7 @@ def test_video_reference_knows_the_video_and_nothing_when_it_is_left_out():
     r = evaluate(t, [VIDEO], models=("logistic",), n_boot=200)
     assert r["participants"]["logistic"]["balanced_accuracy"] > 0.65
     assert r["participants_videos"]["logistic"]["balanced_accuracy"] == pytest.approx(0.5, abs=0.02)
+    assert r["participants_videos"]["logistic"]["auc"] == pytest.approx(0.5, abs=1e-9)   # nothing known: exactly chance
     both = evaluate(t, [VIDEO, "noise"], schemes=("participants",), models=("logistic",), n_boot=200)
     assert both["participants"]["logistic"]["balanced_accuracy"] > 0.65
 
@@ -132,3 +133,26 @@ def test_run_skips_missing_sets_and_reports_every_block():
     assert r["skipped"] == sorted(set(SETS) - {"heart_eda"}) and set(r["own"]) == set(r["common"]) == {"heart_eda"}
     assert set(r["naive"]["heart_eda"]) == {"mixed", "participants"} and set(r["video"]) == {"video", "video+heart_eda"}
     assert r["own"]["heart_eda"]["participants_videos"]["logistic"]["balanced_accuracy"] > 0.6 and saved[0] == 1
+
+
+def test_fold_wise_auc_ignores_what_differs_between_the_models_of_the_folds():
+    y = np.r_[np.tile([1.0, 1, 1, 1, 0], 20), np.tile([0.0, 0, 0, 0, 1], 20)]
+    fold = np.repeat([0, 1], 100)
+    proba = np.where(fold == 0, 0.9, 0.1)              # each model answers one value: no information
+    who = np.tile(np.arange(20), 10)
+    s = score(y, proba, who, y - 0.5, n_boot=50, fold=fold)
+    assert s["auc"] == pytest.approx(0.5) and s["auc_pooled"] > 0.75
+    assert score(y, proba, who, y - 0.5, n_boot=50)["auc"] == s["auc_pooled"]        # no fold given: pooled
+    informed = np.where(y == 1, 0.7, 0.3) + np.where(fold == 0, 0.2, -0.2)
+    assert fold_auc(y, informed, fold) == pytest.approx(1.0)
+    assert fold_auc(y, proba, np.where(y == 1, 0, 1)) != fold_auc(y, proba, np.where(y == 1, 0, 1))   # NaN: one class per fold
+
+
+def test_fold_ids_follow_the_splits():
+    t = crossed()
+    who, what, y = t.participant_id.to_numpy(), t.video.to_numpy(), t.y.to_numpy()
+    for scheme in ("mixed", "participants", "participants_videos"):
+        ids = fold_ids(scheme, who, what, y)
+        for i, (_, test) in enumerate(splits(scheme, who, what, y)):
+            assert (ids[test] == i).all()
+        assert (ids >= 0).all()

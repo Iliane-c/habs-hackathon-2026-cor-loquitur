@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 import decode  # noqa: E402
-from decode import APERIODIC, K, MODELS, _model, centre, score, splits  # noqa: E402
+from decode import APERIODIC, K, MODELS, _model, centre, fold_ids, score, splits  # noqa: E402
 from multimodal import BODY  # noqa: E402
 
 SIZES = (25, 50, 100, 150)
@@ -94,12 +94,13 @@ def curve(trials: pd.DataFrame, features: Sequence[str], schemes: Sequence[str] 
            "n_train_participants": int(n_train)}
     for scheme in schemes:
         out[scheme] = {}
+        fold = fold_ids(scheme, who, data.video.to_numpy(), y, seed)
         for model in models:
             rows = {}
             for n in sizes:
                 if n >= n_train:
                     continue
-                draws = [score(y, _curve_predict(data, features, scheme, n, model, seed, d), who, rating, 1, seed)
+                draws = [score(y, _curve_predict(data, features, scheme, n, model, seed, d), who, rating, 1, seed, fold)
                          for d in range(n_repeat)]
                 ba = [d["balanced_accuracy"] for d in draws]
                 rows[str(n)] = {"balanced_accuracy": float(np.mean(ba)), "range": (float(min(ba)), float(max(ba))),
@@ -107,7 +108,7 @@ def curve(trials: pd.DataFrame, features: Sequence[str], schemes: Sequence[str] 
                                 "auc_per_participant": float(np.mean([d["auc_per_participant"]["mean"] for d in draws])),
                                 "n_repeat": n_repeat}
             rows["all"] = score(y, _curve_predict(data, features, scheme, None, model, seed, 0), who, rating,
-                                n_boot, seed)
+                                n_boot, seed, fold)
             out[scheme][model] = rows
     return out
 
@@ -183,13 +184,14 @@ def calibrate(trials: pd.DataFrame, features: Sequence[str], ks: Sequence[int] =
                     c, i = adapt(x[cal], yk, c0, b0)
                     proba[name, k][te] = expit(x[te] @ c + i)
     m = rank >= K_MAX
+    fold = fold_ids("participants", who, videos, y, seed)[m]
     out = {"n_participants": int(pd.unique(who).size), "n_participants_dropped": dropped,
            "n_trials_test": int(m.sum()),
-           "population": score(y[m], proba["population"][m], who[m], rating[m], n_boot, seed),
+           "population": score(y[m], proba["population"][m], who[m], rating[m], n_boot, seed, fold),
            "adapted": {}, "personal": {}}
     for name in ("adapted", "personal"):
         for k in later:
-            res = score(y[m], proba[name, k][m], who[m], rating[m], n_boot, seed)
+            res = score(y[m], proba[name, k][m], who[m], rating[m], n_boot, seed, fold)
             res["gain"] = paired(y[m], proba[name, k][m], proba["population"][m], who[m], n_boot, seed)
             out[name][str(k)] = res
     return out

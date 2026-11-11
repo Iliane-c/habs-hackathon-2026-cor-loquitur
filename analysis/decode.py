@@ -35,6 +35,10 @@ empty when the video is left out), alone and added to `all`.
 Reported: balanced accuracy with a 95 % interval from resampling participants, AUC, the mean
 per-participant AUC, the correlation with the person-centred rating, and for the logistic model
 under `personal` a permutation p-value on the AUC (ratings shuffled within each participant).
+The AUC is computed inside each test fold and averaged (weighted by the size of the fold): each
+fold has its own model, and ranking the probabilities of different models together gives an AUC
+away from 0.5 even without any information (seen on the first pass, where the video reference
+scored 0.52 on videos it had never seen). The pooled value is kept as `auc_pooled`.
 Expected from the literature (docs/ETAT_DE_L_ART.md, part 5): 0.50 to 0.58 for physiology. A
 higher score is to be treated as a suspected leak first.
 
@@ -130,6 +134,24 @@ def splits(scheme: str, participants: np.ndarray, videos: np.ndarray, y: np.ndar
                 yield rows[(pg != i) & (vg != j)], rows[test]
 
 
+def fold_ids(scheme: str, participants: np.ndarray, videos: np.ndarray, y: np.ndarray, seed: int = 0) -> np.ndarray:
+    """The index of the test fold of every row, for the same arguments as `splits`."""
+    out = np.full(len(y), -1)
+    for i, (_, test) in enumerate(splits(scheme, participants, videos, y, seed)):
+        out[test] = i
+    return out
+
+
+def fold_auc(y: np.ndarray, proba: np.ndarray, fold: np.ndarray) -> float:
+    """Mean of the AUC of each fold, weighted by its size; folds with a single class are left out."""
+    total, weight = 0.0, 0
+    for f in np.unique(fold):
+        m = fold == f
+        if 0 < y[m].sum() < m.sum():
+            total, weight = total + m.sum() * roc_auc_score(y[m], proba[m]), weight + m.sum()
+    return float(total / weight) if weight else float("nan")
+
+
 def _model(name: str):
     if name == "logistic":
         return make_pipeline(StandardScaler(), LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced"))
@@ -173,9 +195,10 @@ def _balanced(y: np.ndarray, hit: np.ndarray, weights: np.ndarray | None = None)
 
 
 def score(y: np.ndarray, proba: np.ndarray, participants: np.ndarray, rating: np.ndarray,
-          n_boot: int = 2000, seed: int = 0) -> dict:
+          n_boot: int = 2000, seed: int = 0, fold: np.ndarray | None = None) -> dict:
     """Balanced accuracy (interval from resampling participants), AUC, per-participant AUC,
-    correlation of the score with the person-centred rating, accuracy of the majority class."""
+    correlation of the score with the person-centred rating, accuracy of the majority class.
+    With `fold` (the test fold of every row), `auc` is the fold-wise AUC; without it, the pooled one."""
     hit = (proba > 0.5) == (y == 1)
     codes, ids = pd.factorize(participants)
     stats = np.stack([np.bincount(codes, (y == c) * w, len(ids)) for c in (1, 0) for w in (hit, 1.0)])
@@ -190,10 +213,11 @@ def score(y: np.ndarray, proba: np.ndarray, participants: np.ndarray, rating: np
         if m.sum() >= MIN_TRIALS_AUC and 0 < y[m].sum() < m.sum():
             per.append(roc_auc_score(y[m], proba[m]))
     per = np.asarray(per)
+    pooled = float(roc_auc_score(y, proba)) if 0 < y.sum() < len(y) else float("nan")
     return {"n_trials": int(len(y)), "n_participants": int(len(ids)), "share_high": float(y.mean()),
             "balanced_accuracy": _balanced(y, hit),
             "ci": tuple(float(v) for v in np.nanpercentile(boot, [2.5, 97.5])),
-            "auc": float(roc_auc_score(y, proba)) if 0 < y.sum() < len(y) else float("nan"),
+            "auc": pooled if fold is None else fold_auc(y, proba, fold), "auc_pooled": pooled,
             "auc_per_participant": {"mean": float(per.mean()) if per.size else float("nan"), "n": int(per.size),
                                     "share_above_half": float((per > 0.5).mean()) if per.size else float("nan")},
             "r_rating": float(np.corrcoef(proba, rating)[0, 1]) if np.ptp(proba) > 0 else 0.0,
@@ -202,8 +226,8 @@ def score(y: np.ndarray, proba: np.ndarray, participants: np.ndarray, rating: np
 
 def permutation_p(data: pd.DataFrame, features: Sequence[str], scheme: str, observed: float, n_perm: int,
                   seed: int = 0) -> float:
-    """Share of permutations (ratings shuffled within each participant) reaching the observed AUC,
-    with the logistic model: (1 + count) / (n_perm + 1).
+    """Share of permutations (ratings shuffled within each participant) reaching the observed
+    fold-wise AUC, with the logistic model: (1 + count) / (n_perm + 1).
 
     The AUC is used because it does not depend on a threshold: under permutation the model answers
     almost the same probability everywhere, and the balanced accuracy is then stuck at 0.5 exactly.
@@ -212,13 +236,14 @@ def permutation_p(data: pd.DataFrame, features: Sequence[str], scheme: str, obse
     y, rating = data.y.to_numpy(float), data.arousal_c.to_numpy(float)
     codes = pd.factorize(data.participant_id)[0]
     index = [np.flatnonzero(codes == c) for c in range(codes.max() + 1)]
+    fold = fold_ids(scheme, data.participant_id.to_numpy(), data.video.to_numpy(), y, seed)
     count = 0
     for _ in range(n_perm):
         order = np.arange(len(y))
         for rows in index:
             order[rows] = rng.permutation(rows)
         proba = predict(data, features, scheme, "logistic", seed=seed, y=y[order], rating=rating[order])
-        count += roc_auc_score(y[order], proba) >= observed
+        count += fold_auc(y[order], proba, fold) >= observed
     return float((1 + count) / (n_perm + 1))
 
 
@@ -237,9 +262,10 @@ def evaluate(trials: pd.DataFrame, features: Sequence[str], protocol: str = "per
     out = {}
     for scheme in schemes:
         out[scheme] = {}
+        fold = fold_ids(scheme, who, data.video.to_numpy(), y, seed)
         for model in models:
             proba = predict(data, features, scheme, model, target, seed)
-            res = score(y, proba, who, rating, n_boot, seed)
+            res = score(y, proba, who, rating, n_boot, seed, fold)
             if n_perm and protocol == "personal" and model == "logistic" and scheme != "mixed":
                 res["p_perm"] = permutation_p(data, features, scheme, res["auc"], n_perm, seed)
             out[scheme][model] = res
