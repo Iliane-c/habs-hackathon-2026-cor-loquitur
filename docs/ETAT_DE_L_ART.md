@@ -545,3 +545,190 @@ automatique (c'est la piste 3).
 - Aucune méta-analyse de la cohérence intra-personne entre note d'arousal et conductance ou fréquence
   cardiaque n'a été trouvée.
 - La prépublication Pansara 2025 n'est pas relue par des pairs.
+
+---
+
+# Partie 4 — Les limites de nos résultats, vues par la littérature
+
+Ajout du 11 novembre 2026. Cette partie reprend les trois limites qui restent après les analyses
+exploratoires, et cherche ce que la littérature dit de chacune. Elle ne contient aucun résultat du
+projet. Sauf mention contraire, les sources ont été lues en résumé ou en extrait.
+
+### 1. Ce qu'il faut retenir
+
+- **Limite 1, la note vient après la vidéo.** La littérature confirme que c'est une vraie limite : une
+  note donnée après coup résume surtout le moment le plus fort et la fin, et elle est en partie
+  reconstruite. Mais pour l'arousal, l'écart avec une note continue semble faible. Le vrai risque est
+  ailleurs : l'exposant suit aussi l'attention et la stimulation sensorielle, dans des sens qui ne
+  sont pas les mêmes d'une étude à l'autre.
+- **Limite 2, les yeux.** C'est la limite la plus sérieuse. Une prépublication de 2026 montre que les
+  artefacts oculaires *augmentent* l'exposant, que le prétraitement courant ne les retire qu'en partie,
+  et qu'une correction par régression les retire mieux. Notre indicateur (pupille non mesurable)
+  repère bien les clignements, mais pas les saccades.
+- **Limite 3, petits effets et nombre de tests.** Un petit effet n'est pas un effet négligeable, mais
+  un effet petit et tout juste significatif est probablement surestimé. Les analyses exploratoires
+  n'ont pas besoin d'une correction globale, à condition d'être étiquetées, comptées et toutes
+  rapportées.
+
+### 2. Limite 1 : la note est donnée après la vidéo
+
+**Ce qu'une note après coup mesure.**
+- Fredrickson et Kahneman (1993) ont fait noter des extraits de film en continu, puis globalement.
+  La note globale est bien prédite par le moment le plus intense et par la fin ; la durée compte peu
+  ([article](https://bear.warrington.ufl.edu/brenner/mar7588/Papers/fredr-kahneman-jpsp1993.pdf)).
+- Ce biais de fin augmente avec la durée de la séquence
+  ([Li et Lapate](https://lapatelab.psych.ucsb.edu/s/Li_Lapate_SAS2021.pdf), extrait). Nos vidéos sont
+  courtes, ce qui limite ce biais sans le supprimer.
+- Selon le modèle d'accessibilité de Robinson et Clore (2002), plus on s'éloigne du moment vécu, plus
+  la note s'appuie sur des croyances générales (« ce genre de scène me fait cet effet ») et moins sur
+  le ressenti ([synthèse de Robinson et Barrett](https://www.affective-science.org/pubs/2009/Robinson_Barrett_2009.pdf)).
+- La seule comparaison directe trouvée est petite : 20 participants, extraits de 60 s en réalité
+  virtuelle. Les notes d'arousal continues et après coup ne diffèrent pas significativement (écart de
+  0,4 à 0,9 point sur 9), alors que les notes de valence diffèrent dans trois cas sur quatre
+  ([Warsinke et Kojić 2024](https://arxiv.org/html/2404.16487v2), prépublication, résultats lus).
+  Avec 20 personnes, l'absence de différence ne prouve pas grand-chose.
+
+**Ce que la note après coup ne peut pas séparer.** Notre modèle isole l'écart d'une personne aux autres
+spectateurs de la même vidéo. Trois choses peuvent produire cet écart en même temps que l'exposant :
+
+- *L'attention.* L'attention portée à une modalité aplatit le spectre dans le cortex correspondant
+  ([Waschke et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8585481), eLife). À l'inverse, une
+  tâche engageante (jeu vidéo contre repos) rend le spectre plus pentu
+  ([étude de fiabilité](https://profiles.wustl.edu/en/publications/exploring-the-reliability-and-sensitivity-of-the-eeg-power-spectr/)),
+  et l'exposant change avec l'état cognitif dans une tâche de mémoire de travail
+  ([Frelih et al.](https://elifesciences.org/articles/101071), 57 participants). Le sens du lien entre
+  attention et exposant n'est donc pas fixé.
+- *La stimulation elle-même.* L'apparition d'un stimulus augmente l'exposant et l'offset, d'une façon
+  qui dépend du contexte sensoriel et attentionnel
+  ([Vanneau et al. 2026](https://www.jneurosci.org/content/jneuro/early/2026/10/08/JNEUROSCI.1194-26.2026.full.pdf),
+  J. Neurosci.). Un enregistrement intracrânien trouve le sens inverse
+  ([extrait](https://pmc.ncbi.nlm.nih.gov/articles/PMC12005367)). Notre effet fixe vidéo retire ce que
+  la vidéo fait à tout le monde, mais pas une différence d'engagement entre personnes.
+- *Le vagabondage de l'esprit.* Aucune étude reliant directement l'exposant à des sondes de pensée
+  n'a été trouvée. Une étude sur la méditation note seulement que les effets alpha décrits pendant le
+  vagabondage peuvent venir en partie de la pente 1/f.
+
+**Ce qu'il faut en attendre.** La cohérence entre le ressenti rapporté et la physiologie est modeste,
+même avec des notes continues ([Mauss et al. 2005](https://pubmed.ncbi.nlm.nih.gov/15982083/), Emotion).
+Un petit effet intra-personne est donc ce que la littérature prévoit, pas un signe d'échec.
+
+**Une mesure indépendante de l'engagement existe.** La corrélation inter-sujets de l'EEG mesure à quel
+point une personne suit la vidéo comme les autres ; elle baisse quand l'attention est détournée et
+prédit le souvenir
+([Dmochowski et al. 2012](https://www.frontiersin.org/journals/human-neuroscience/articles/10.3389/fnhum.2012.00112/pdf) ;
+[prépublication 2021 du même groupe](https://www.biorxiv.org/content/10.1101/2021.09.16.460722v1.full.pdf)).
+C'est le contrôle le plus direct de l'explication par l'inattention, mais il demande de repartir des
+signaux bruts.
+
+### 3. Limite 2 : les clignements et les mouvements des yeux
+
+**Les artefacts oculaires déplacent l'exposant.**
+- Tröndle et Langer (2026, prépublication, deux jeux de données de 99 et 103 personnes) : les artefacts
+  oculaires et une mauvaise qualité de signal augmentent l'exposant et l'offset ; les artefacts
+  musculaires font l'inverse ; l'artefact cardiaque ne touche que l'offset. Le prétraitement courant ne
+  retire ces biais qu'en partie ; une correction statistique par régression les retire mieux. Les biais
+  atteignent la taille de différences de groupe jugées intéressantes
+  ([résumé](https://www.ant-neuro.com/blog/publication-7/the-impact-of-non-neural-sources-on-aperiodic-eeg-activity-2614),
+  texte intégral non ouvert, plage de fréquences non connue).
+- Deux mécanismes distincts. Les clignements et les mouvements lents ajoutent de la puissance aux
+  basses fréquences, surtout à l'avant de la tête (connaissance générale, non vérifiée ici sur une
+  source précise). Les saccades produisent un pic bref qui ajoute de la puissance large bande de 20 à
+  200 Hz
+  ([Yuval-Greenberg et al. 2008](https://cris.huji.ac.il/en/publications/transient-induced-gamma-band-response-in-eeg-as-a-manifestation-o/) ;
+  [Kovach et al. 2011](https://www.healthcare.uiowa.edu/Labs/hbrl-neurosurgery/pub_pdf/2011_Kovach_Neuroimage.pdf)).
+  Notre ajustement va de 3 à 30 Hz : il touche les deux zones par leurs bords.
+- En vision libre, comme devant une vidéo, la correction par ICA avec les réglages habituels laisse des
+  résidus et peut déformer le signal du cerveau
+  ([Dimigen 2020](https://www.biorxiv.org/content/10.1101/446955v1.full-text), NeuroImage).
+
+**Les yeux changent avec l'émotion.**
+- Maffei et Angrilli (2019, 38 participants, extraits de 2 minutes, électro-oculogramme) : le
+  clignement baisse quand l'extrait capte l'attention ; la valence explique mieux le taux de clignement
+  que l'arousal ; il est lié à l'intérêt déclaré (r < −0,40)
+  ([prépublication](https://research.unipd.it/bitstream/11577/3303305/1/Revision_Pre-print%20BlinkEmotion_PhysBehav.pdf)).
+- Une peur soutenue devant un film d'horreur s'accompagne de moins de clignements
+  ([Seppälä et al. 2025](https://emotion.utu.fi/wp-content/uploads/2025/11/Seppala_et_al_25.pdf), extrait).
+- Conséquence pour nous, à dire avec prudence : si une personne plus activée cligne *moins*, et si les
+  clignements *augmentent* l'exposant, cet artefact irait contre notre effet et non dans son sens. Cela
+  ne vaut pas pour les saccades, dont on ne sait rien ici.
+
+**Que vaut notre indicateur ?**
+- Repérer les clignements par la perte du signal de pupille marche bien : accord presque parfait avec
+  une mesure de l'ouverture de l'œil quand la tête est au centre du champ (F1 = 0,98), un peu moins au
+  bord (0,94) ; la durée des clignements est sous-estimée d'environ 60 ms
+  ([Nyström et al. 2024](https://pubmed.ncbi.nlm.nih.gov/38424292/), Behavior Research Methods).
+- Mais la perte de signal mélange les clignements et les pertes de suivi, et traiter toute perte
+  comme un clignement introduit un biais quand les pertes ne sont pas réparties au hasard
+  ([prépublication 2025](https://www.biorxiv.org/content/10.1101/2025.04.21.649751.full.pdf)).
+- Elle ne dit rien des saccades ni de la direction du regard.
+
+**Bilan.** Notre contrôle couvre les clignements, pas les saccades. La littérature indique le contrôle
+qui manque : régresser l'exposant sur une vraie mesure des yeux (nombre de clignements et de saccades
+par essai, tirés de l'oculomètre ou des électrodes frontales). Un argument indirect est aussi
+possible : un artefact oculaire devrait être plus fort à l'avant de la tête qu'à l'arrière.
+
+### 4. Limite 3 : petits effets et nombre de tests
+
+**Un petit effet peut compter.**
+- Funder et Ozer (2019) : un effet se juge par rapport à d'autres effets et à son usage, pas par les
+  seuils de Cohen ; les très grands effets en psychologie sont rares et souvent surestimés
+  ([article](https://uopsych.github.io/psy611/readings/Ozer_Funder_2019.pdf)).
+- La cohérence modeste entre ressenti et physiologie (Mauss 2005) fixe l'ordre de grandeur attendu.
+
+**Un petit effet significatif est probablement surestimé.**
+- Gelman et Carlin (2014) : quand la puissance est faible, une estimation significative exagère l'effet
+  réel (erreur de type M) et peut même avoir le mauvais signe (type S). Ils proposent un calcul simple
+  à partir de l'erreur standard et d'un effet plausible
+  ([article](https://sites.stat.columbia.edu/gelman/research/published/PPS551642_REV2.pdf)).
+- Loken et Gelman (2017) : une mesure bruitée ne garantit pas qu'un effet significatif soit
+  sous-estimé. Ce point est discuté : dans la population, le bruit atténue toujours ; c'est la sélection
+  des résultats significatifs qui gonfle
+  ([discussion](https://replicationindex.com/2023/11/04/random-measurement-error-and-the-replication-crisis/),
+  article d'origine non ouvert).
+- Conséquence pour l'approfondissement D de la partie 3 : corriger notre effet de la faible fiabilité
+  de l'exposant donne une borne haute, pas une estimation. Les deux biais vont en sens opposés.
+
+**La fiabilité de l'exposant est connue entre sessions, pas par essai.**
+- Entre sessions, l'exposant est stable : ICC > 0,70 chez 49 adultes
+  ([McKeown et al. 2024](https://pubmed.ncbi.nlm.nih.gov/38100367/), Cerebral Cortex) ; 0,77 à 0,88 en
+  MEG, avec 2 à 3 minutes d'enregistrement
+  ([Pauls et al. 2024](https://acris.aalto.fi/ws/portalfiles/portal/147886665/Human_sensorimotor_resting_state_beta_events_and_aperiodic_activity_show_good_test_retest_reliability.pdf)).
+- Aucune étude de la fiabilité essai par essai sur des fenêtres de quelques secondes n'a été trouvée.
+  Notre mesure par demi-vidéo comble ce manque et mérite d'être rapportée telle quelle.
+
+**Combien de tests, et faut-il corriger ?**
+- Wagenmakers et al. (2012) et Nosek et al. (2018) : le problème n'est pas d'explorer, c'est de
+  présenter une exploration comme une confirmation. Les deux doivent être séparées dans le texte
+  ([Nosek et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC5856500)).
+- Bender et Lange (1999, 2001) : la correction est obligatoire quand plusieurs tests mènent à une seule
+  conclusion confirmatoire. Dans une étude exploratoire sans hypothèses fixées à l'avance, une
+  correction adaptée est difficile ou impossible ; ils préfèrent ne pas corriger et étiqueter les
+  résultats comme exploratoires ([lettre](https://pmc.ncbi.nlm.nih.gov/articles/PMC1115040)).
+- Rubin (2017) : la famille de tests se définit par l'hypothèse testée, pas par l'étude entière. On
+  corrige quand plusieurs tests portent sur la même hypothèse
+  ([article](https://philarchive.org/archive/RUBDPV)).
+- Steegen et al. (2016), analyse en multivers : rapporter le résultat sous tous les choix d'analyse
+  raisonnables plutôt qu'un seul (source non ouverte, connue par des synthèses).
+
+### 5. Ce que cela change pour l'article
+
+| Limite | À écrire | Analyse possible sans réextraction | Analyse qui demande les signaux bruts |
+|---|---|---|---|
+| Note après coup | La note résume le pic et la fin ; l'attention est une explication concurrente | Test placebo : la note de l'essai précédent ne doit pas prédire l'exposant de l'essai | Corrélation inter-sujets comme mesure d'engagement ; exposant par moitié de vidéo |
+| Yeux | Clignements contrôlés, saccades non ; sens attendu de l'artefact | Comparer l'effet de l'avant vers l'arrière de la tête | Nombre de clignements et de saccades par essai, puis régression ; borne basse de l'ajustement relevée |
+| Petits effets | Effet petit, attendu petit, probablement surestimé | Calcul des erreurs de type M et S pour H1 ; borne corrigée de la fiabilité | Aucune |
+| Nombre de tests | Tableau de tous les tests, confirmatoires et exploratoires séparés | Correction de Holm à l'intérieur de chaque famille (même hypothèse) ; résultats sous chaque choix d'analyse côte à côte | Aucune |
+
+Priorités proposées : le tableau des tests et le calcul de type M d'abord (rapides, attendus par un
+relecteur), puis le test placebo, puis la mesure directe des yeux si le temps le permet.
+
+### 6. Limites de cette recherche
+
+- Presque tout a été lu en résumé ou en extrait. Seuls les résultats de Warsinke et Kojić ont été lus
+  directement.
+- Tröndle et Langer 2026 est une prépublication dont le texte intégral n'a pas été ouvert : la plage
+  de fréquences de l'ajustement, décisive pour nous, n'est pas connue.
+- Waschke 2021, Maffei et Angrilli 2019 et Nyström 2024 n'ont pas pu être ouverts en texte intégral.
+- Aucune étude n'a été trouvée sur : l'exposant et le vagabondage de l'esprit par sondes de pensée ;
+  la fiabilité de l'exposant par essai ; l'effet des saccades sur l'exposant pendant des vidéos
+  émotionnelles.
