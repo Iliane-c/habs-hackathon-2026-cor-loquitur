@@ -98,3 +98,18 @@ def test_add_sdg_reads_the_series_and_beats_and_gives_normal_scores_per_session(
     cols = [f"{p}_{c}_{b}" for p in ("sdg", "sdgs") for c in COEFS for b in BANDS]
     assert len(out) == 20 and set(cols) <= set(out.columns)
     assert out[cols].notna().all().all() and np.allclose(out[cols].mean(), 0, atol=1e-9)
+
+
+def test_run_tests_the_real_minus_shifted_difference_with_holm():
+    t = trials(seed=5, effect=0.0)
+    rng = np.random.default_rng(5)
+    a_w = t.arousal - t.groupby("participant_id").arousal.transform("mean")
+    level = 0.5 * a_w                                            # shared by real and shifted: EEG level
+    for c in COEFS:
+        t[f"sdg_{c}_alpha"] = level + rng.normal(0, 1, len(t))
+        t[f"sdgs_{c}_alpha"] = level + rng.normal(0, 1, len(t))
+    t["sdg_cvi2b_alpha"] += 0.5 * a_w                            # true coupling on one coefficient only
+    r = run(t, bands=("alpha",))
+    d = r["difference"]
+    assert d["cvi2b_alpha"]["ci"]["arousal_w"][0] > 0 and d["cvi2b_alpha"]["p_holm"] < 0.05
+    assert all(d[f"{c}_alpha"]["p"]["arousal_w"] > 0.001 for c in COEFS if c != "cvi2b")

@@ -25,7 +25,10 @@ have heavy tails and session-specific scales); only within-person effects are re
 Every model is the H1 model of analysis/confirm.py (fit_h1, EMG as a covariate), one per
 coefficient and band (Holm over the 20), and the same on `shifted`: the cardiac series
 circularly shifted by at least 60 s within the session, which keeps both signals but breaks
-their alignment in time. A coupling effect must be absent there.
+their alignment in time. A coupling effect must be absent there. `difference` tests it directly:
+the H1 model on the real minus the shifted value of each trial (Holm over the 20). An effect of
+arousal on the EEG level alone is shared by both and cancels; only an effect tied to the timing
+of the two signals remains.
 """
 import argparse
 import json
@@ -204,13 +207,16 @@ def run(trials: pd.DataFrame, bands: Sequence[str] = BANDS) -> dict:
     names = [f"{c}_{b}" for b in bands for c in COEFS]
     models = {n: _brief(fit_h1(trials.dropna(subset=[f"sdg_{n}"]), f"sdg_{n}")) for n in names}
     shifted = {n: _brief(fit_h1(trials.dropna(subset=[f"sdgs_{n}"]), f"sdgs_{n}")) for n in names}
-    holm = _holm({n: m["p"]["arousal_w"] for n, m in models.items()})
-    for n in names:
-        models[n]["p_holm"] = holm[n]
+    trials = trials.assign(**{f"sdgd_{n}": trials[f"sdg_{n}"] - trials[f"sdgs_{n}"] for n in names})
+    difference = {n: _brief(fit_h1(trials.dropna(subset=[f"sdgd_{n}"]), f"sdgd_{n}")) for n in names}
+    for family in (models, difference):
+        holm = _holm({n: m["p"]["arousal_w"] for n, m in family.items()})
+        for n in names:
+            family[n]["p_holm"] = holm[n]
     used = trials.dropna(subset=[f"sdg_{n}" for n in names], how="all")
     return {"status": "complete", "exploratory": True, "n_tests": len(names),
             "n_trials": int(len(used)), "n_participants": int(used.participant_id.nunique()),
-            "models": models, "shifted": shifted}
+            "models": models, "shifted": shifted, "difference": difference}
 
 
 def main(argv: Sequence[str] | None = None) -> None:
