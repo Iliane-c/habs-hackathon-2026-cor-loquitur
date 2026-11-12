@@ -90,11 +90,11 @@ def test_load_requires_the_planned_files_and_adds_the_later_ones_when_they_exist
     for f in FILES:
         (tmp_path / f"{f}.json").write_text(json.dumps({"status": "complete"}), encoding="utf-8")
     files, missing = load(tmp_path)
-    assert set(files) == set(FILES) and missing == ["extras", "decode", "learning"]
+    assert set(files) == set(FILES) and missing == ["extras", "decode", "learning", "coupling", "hep", "sdg", "exponents"]
     (tmp_path / "decode.json").write_text(json.dumps({"status": "complete"}), encoding="utf-8")
     faced = tmp_path / "elsewhere.json"
     files, missing = load(tmp_path, faced)
-    assert "decode" in files and missing == ["extras", "learning", "faced"]
+    assert "decode" in files and missing == ["extras", "learning", "coupling", "hep", "sdg", "exponents", "faced"]
     faced.write_text(json.dumps({"status": "complete", "citation": "Chen et al. 2023"}), encoding="utf-8")
     assert "faced" in load(tmp_path, faced)[0]
     (tmp_path / "extras.json").write_text(json.dumps({"status": "partial"}), encoding="utf-8")

@@ -36,7 +36,7 @@ from scipy.stats import norm
 
 CONFIRMATORY = "results"
 FILES = (CONFIRMATORY, "respiration", "multimodal", "levels", "checks", "counter")
-OPTIONAL = ("extras", "decode", "learning")
+OPTIONAL = ("extras", "decode", "learning", "coupling", "hep", "sdg", "exponents")
 FACED = "faced"
 FAMILY_DEPTH = {"multimodal": 3}
 FRACTIONS = {"estimate": 1.0, "half the estimate": 0.5, "a quarter of the estimate": 0.25}
