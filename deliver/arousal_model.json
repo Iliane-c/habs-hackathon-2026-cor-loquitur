@@ -1,0 +1,72 @@
+{
+ "features": [
+  "dhr",
+  "eda"
+ ],
+ "scaler_mean": [
+  -1.2906052779222599e-18,
+  4.51711847272791e-18
+ ],
+ "scaler_scale": [
+  0.9900971845419466,
+  0.9900513201674209
+ ],
+ "coef": [
+  -0.06322064053329905,
+  0.11768304586556061
+ ],
+ "intercept": -0.0001936485564605971,
+ "n_trials": 11011,
+ "n_participants": 217,
+ "set": "heart_eda",
+ "target": "video rated above the participant's own median arousal",
+ "uses_video": false,
+ "choice": {
+  "set": "heart_eda",
+  "features": [
+   "dhr",
+   "eda"
+  ],
+  "best": "heart_eda",
+  "scheme": "participants",
+  "tie": 0.005,
+  "scores": {
+   "heart_eda": 0.524483313443883,
+   "body": 0.520010264754522,
+   "aperiodic": 0.5078887911545442
+  },
+  "ci": [
+   0.5139963417137022,
+   0.533933996929503
+  ]
+ },
+ "expected": {
+  "balanced_accuracy": 0.524483313443883,
+  "ci": [
+   0.5139963417137022,
+   0.533933996929503
+  ],
+  "scheme": "participants",
+  "source": "decode_first.json"
+ },
+ "rehearsal": {
+  "n_participants": 25,
+  "seed": 0,
+  "n_trials": 1427,
+  "share_trials_without_signal": 0.011913104414856343,
+  "balanced_accuracy": 0.528057393751404,
+  "ci": [
+   0.49973953295008783,
+   0.5570898566708259
+  ],
+  "auc": 0.5510068145719117,
+  "majority_accuracy": 0.5283812193412754
+ },
+ "trained_on": {
+  "subset": "confirmation",
+  "n_participants": 217,
+  "n_trials": 11011
+ },
+ "code_version": "916e74a-dirty",
+ "date": "2026-11-12"
+}

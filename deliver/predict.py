@@ -1,0 +1,116 @@
+"""Predict rated arousal for the participants without any label (the organisers' held-out participants).
+
+For every session of these participants (or of the participants given in COR_PREDICT_PIDS, or
+`predict_pids` in config/run.json), the signals of the model are measured with the code that
+produced the training tables (cor.extract and cor.peripheral, with the rules of
+analysis/multimodal.py), then deliver/model.py gives each trial the probability of being rated
+above the participant's own median arousal. A session that cannot be read is listed in
+failed.tsv and its trials get the trivial answer 0.5. No rating is read.
+
+Writes into out_dir:
+  predictions.csv            participant_id, day, start_marker, video, p_high_arousal,
+                             high_arousal (p > 0.5), n_signals (signals measured in the trial)
+  predictions_summary.json   the model used, its expected performance, counts and failures
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "starting_notebooks"))
+from cor.extract import extract_session, log_failure, read_labels  # noqa: E402
+from cor.peripheral import peripheral_session  # noqa: E402
+from deliver import model as delivered  # noqa: E402
+from multimodal import BODY, add_signals  # noqa: E402
+
+HEART = ("hr_pre", "hr_video", "n_rr_pre", "n_rr_video")
+
+
+def targets(labels: pd.DataFrame, pids: Sequence[str] | None = None) -> list[tuple[str, int]]:
+    """(participant, day) of the sessions to predict: the given participants, else those without any label."""
+    if labels.empty:
+        return []
+    if pids:
+        rows = labels[labels.participant_id.isin(pids)]
+    else:
+        unlabelled = labels.groupby("participant_id").final_emotion_label.apply(lambda s: s.isna().all())
+        rows = labels[labels.participant_id.isin(unlabelled[unlabelled].index)]
+    return sorted({(p, int(d)) for p, d in zip(rows.participant_id, rows.day) if pd.notna(d)})
+
+
+def session_features(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features: Sequence[str],
+                     settings: list[dict]) -> pd.DataFrame:
+    """The model's signals for every trial of one session, as in the training tables."""
+    eeg = [f for f in features if f.startswith(("exp_", "off_"))]
+    if unsupported := [f for f in features if f not in BODY and f not in eeg]:
+        raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
+    own = labels[labels.participant_id == pid]
+    rows, summary, _ = extract_session(Path(data_dir), pid, day, own, settings if eeg else [])
+    rows = rows.reindex(columns=[*rows.columns, *(c for c in HEART if c not in rows)])
+    session = f"{pid}_day-{day}"
+    rows = rows.assign(session=session, ecg_ok=bool(summary["ecg_ok"]),
+                       rr_rejected_fraction=summary["rr_rejected_fraction"] if summary["rr_rejected_fraction"]
+                       is not None else np.nan)
+    if "exp_0_all_video" not in rows:
+        rows["exp_0_all_video"] = np.nan
+    periph = peripheral_session(Path(data_dir), pid, day, own)
+    periph = periph.assign(session=session, trial_ix=np.arange(len(periph)))
+    t, _ = add_signals(rows, periph)
+    for c in eeg:
+        t[c] = t[c].where(t.keep_eeg.astype(bool))
+    return t.rename(columns={"marker": "start_marker"})[["participant_id", "day", "start_marker", *features]]
+
+
+def _pids() -> list[str] | None:
+    if env := os.environ.get("COR_PREDICT_PIDS"):
+        return [p.strip() for p in env.split(",") if p.strip()]
+    run = ROOT / "config" / "run.json"
+    return json.loads(run.read_text(encoding="utf-8")).get("predict_pids") if run.exists() else None
+
+
+def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FILE,
+            pids: Sequence[str] | None = None) -> None:
+    t0 = time.time()
+    data_dir, out_dir = Path(data_dir), Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    m = delivered.load(model_file)
+    settings_file = ROOT / "config" / "settings_v1.json"
+    settings = json.loads(settings_file.read_text(encoding="utf-8"))["settings"] if settings_file.exists() else []
+    labels = read_labels(data_dir)
+    sessions = targets(labels, pids if pids is not None else _pids())
+    print(f"{len(sessions)} session(s) to predict", flush=True)
+    found, failed = [], []
+    for pid, day in sessions:
+        try:
+            found.append(session_features(data_dir, pid, day, labels, m["features"], settings))
+            print(f"{pid}_day-{day}: ok", flush=True)
+        except Exception as err:                      # one unreadable session must not stop the others
+            failed.append(f"{pid}_day-{day}")
+            log_failure(out_dir, f"{pid}_day-{day}", f"{type(err).__name__}: {err}")
+            print(f"{pid}_day-{day}: FAILED {type(err).__name__}: {err}", flush=True)
+    keys = ["participant_id", "day", "start_marker"]
+    wanted = labels[[(p, int(d)) in set(sessions) if pd.notna(d) else False
+                     for p, d in zip(labels.participant_id, labels.day)]] if sessions else labels.iloc[0:0]
+    wanted = wanted[[*keys, "video"]].astype({"day": int, "start_marker": int}) if len(wanted) else \
+        pd.DataFrame(columns=[*keys, "video"])
+    measured = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=[*keys, *m["features"]])
+    table = wanted.merge(measured.astype({"day": int, "start_marker": int}), on=keys, how="left", validate="many_to_one")
+    table[m["features"]] = table[m["features"]].astype(float)
+    pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
+        columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
+    pred.to_csv(out_dir / "predictions.csv", index=False)
+    summary = {"model": {k: m.get(k) for k in ("features", "set", "trained_on", "expected", "code_version")},
+               "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),
+               "n_trials_without_signal": int((pred.n_signals == 0).sum()) if len(pred) else 0,
+               "seconds": round(time.time() - t0, 1)}
+    (out_dir / "predictions_summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False) + "\n",
+                                                      encoding="utf-8")
+    print(f"wrote {out_dir / 'predictions.csv'} ({len(pred)} trials)", flush=True)
