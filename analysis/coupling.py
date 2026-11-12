@@ -8,7 +8,7 @@ Unit: one trial; every signal z-scored within its participant (decode.centre).
 - brain_to_heart: ridge regression of the heart response `dhr` on the EEG (aperiodic exponent and
   offset per region, power per band and region).
 - heart_to_brain: ridge regression of the whole-scalp exponent `exp_0_all_video` on the heart
-  (dhr and the shape of the cardiac response of improve.py).
+  (dhr and the shape of the cardiac response, analysis/heart_shape.py).
 Both are scored by out-of-sample R^2, folds made of whole participants.
 1. Better than what videos share? Cross-video null as for H3: each trial's predictors are taken
    from another participant who saw the same video, recentred, and the model is refitted.
@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import donor_sampler  # noqa: E402
 from decode import APERIODIC, BAND, centre, splits  # noqa: E402
-from improve import SHAPE, add_shape  # noqa: E402
+from heart_shape import SHAPE, add_shape  # noqa: E402
 
 BRAIN = (*APERIODIC, *BAND)
 HEART = ("dhr", *SHAPE)

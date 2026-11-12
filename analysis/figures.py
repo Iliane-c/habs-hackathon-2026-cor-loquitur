@@ -7,9 +7,8 @@ Figure 1 (effects): the estimate and its 95 % interval for
       little and with much heartbeat artefact in the EEG, and the model's estimate without any.
   The two panels have their own axis: the units differ (per rating point, per beat per minute).
   Only the first row of each panel is confirmatory; the others are exploratory and labelled so.
-Figure 2 (prediction, exploratory): balanced accuracy of the leak-free prediction of rated arousal,
-  (a) per set of signals, participants and videos left out, with its 95 % interval;
-  (b) against the number of training participants (learning curve), participants left out.
+Figure 2 (prediction, exploratory): balanced accuracy of the leak-free prediction of rated arousal
+  per set of signals, participants and videos left out, with its 95 % interval.
 
 Each figure is written as PNG and PDF, with the table of the plotted values next to it (CSV).
 The figures hold group estimates only, no participant data.
@@ -30,12 +29,10 @@ import pandas as pd  # noqa: E402
 
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#dddcd7"
 SERIES = ("#2a78d6", "#eb6834", "#1baf7a")          # first three categorical slots: distinct for every pair
-MARKERS = ("o", "s", "^")                           # shape repeats the colour, for print
 SET_LABELS = {"heart_eda": "Cœur et conductance", "body": "Signaux du corps", "eyes": "Mouvements des yeux",
               "aperiodic": "Exposant et offset EEG", "band": "Puissance par bande", "band_corrected":
               "Puissance au-dessus du fond 1/f", "eeg": "EEG (apériodique et bandes)", "all": "Tous les signaux",
               "body_aperiodic": "Corps et exposant EEG"}
-CURVE_SETS = ("heart_eda", "body", "aperiodic")
 
 
 def _style(ax) -> None:
@@ -116,25 +113,10 @@ def prediction_rows(decode: dict, scheme: str = "participants_videos", model: st
     return pd.DataFrame(rows).sort_values("balanced_accuracy", ascending=False).reset_index(drop=True)
 
 
-def curve_rows(learning: dict, scheme: str = "participants", model: str = "logistic") -> pd.DataFrame:
-    """Balanced accuracy against the number of training participants, for the sets of CURVE_SETS."""
-    rows = []
-    for name in CURVE_SETS:
-        if name not in learning["curve"]:
-            continue
-        c = learning["curve"][name]
-        for size, r in c[scheme][model].items():
-            rows.append({"set": name, "label": SET_LABELS.get(name, name),
-                         "n_train": c["n_train_participants"] if size == "all" else int(size),
-                         "balanced_accuracy": r["balanced_accuracy"]})
-    return pd.DataFrame(rows)
-
-
-def figure_prediction(sets: pd.DataFrame, curve: pd.DataFrame, out: Path) -> None:
-    fig, (a, b) = plt.subplots(1, 2, figsize=(9.6, 3.3), facecolor=SURFACE, gridspec_kw={"width_ratios": [1, 1.1]})
-    for ax in (a, b):
-        _style(ax)
-        ax.set_axisbelow(True)
+def figure_prediction(sets: pd.DataFrame, out: Path) -> None:
+    fig, a = plt.subplots(figsize=(5.4, 3.3), facecolor=SURFACE)
+    _style(a)
+    a.set_axisbelow(True)
     y = range(len(sets) - 1, -1, -1)
     a.axvline(50, color=MUTED, lw=1)
     for yi, r in zip(y, sets.itertuples()):
@@ -148,22 +130,7 @@ def figure_prediction(sets: pd.DataFrame, curve: pd.DataFrame, out: Path) -> Non
     a.set_xlim(48, max(56, 100 * sets.hi.max() + 2))
     a.xaxis.grid(True, color=GRID, lw=0.6)
     a.set_xlabel("Exactitude équilibrée (%), le hasard est à 50 %", fontsize=8.5, color=MUTED)
-    a.set_title("a. Personnes et vidéos jamais vues", loc="left", fontsize=10, color=INK, fontweight="bold")
-    b.axhline(50, color=MUTED, lw=1)
-    for i, (name, g) in enumerate(curve.groupby("set", sort=False)):
-        g = g.sort_values("n_train")
-        b.plot(g.n_train, 100 * g.balanced_accuracy, color=SERIES[i], lw=2, marker=MARKERS[i], ms=6,
-               mec=SURFACE, mew=1.5, label=g.label.iloc[0])
-        b.annotate(g.label.iloc[0], (g.n_train.iloc[-1], 100 * g.balanced_accuracy.iloc[-1]), xytext=(6, 0),
-                   textcoords="offset points", va="center", fontsize=8, color=INK)
-    b.set_xlim(0, curve.n_train.max() * 1.9 if len(curve) else 1)
-    b.set_xticks([t for t in (0, 50, 100, 150, 200) if not len(curve) or t <= curve.n_train.max() + 10])
-    b.set_ylim(49, 55)
-    b.yaxis.grid(True, color=GRID, lw=0.6)
-    b.set_xlabel("Participants dans l'apprentissage", fontsize=8.5, color=MUTED)
-    b.set_ylabel("Exactitude équilibrée (%)", fontsize=8.5, color=MUTED)
-    b.set_title("b. Plus de participants n'aide pas", loc="left", fontsize=10, color=INK, fontweight="bold")
-    b.legend(loc="upper left", fontsize=7.5, frameon=False, labelcolor=MUTED, ncol=1)
+    a.set_title("Personnes et vidéos jamais vues", loc="left", fontsize=10, color=INK, fontweight="bold")
     fig.text(0.01, 0.01, "Analyses exploratoires. Régression logistique, cible : note au-dessus de la médiane de la "
              "personne. Barres : intervalles à 95 %.", fontsize=7.5, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
@@ -183,10 +150,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     effects.to_csv(out / "figure1_effects.csv", index=False)
     figure_effects(effects, out / "figure1_effects")
     sets = prediction_rows(_first(folder, "decode", "decode_first"))
-    curve = curve_rows(_first(folder, "learning", "learning_first"))
     sets.to_csv(out / "figure2_prediction_sets.csv", index=False)
-    curve.to_csv(out / "figure2_prediction_curve.csv", index=False)
-    figure_prediction(sets, curve, out / "figure2_prediction")
+    figure_prediction(sets, out / "figure2_prediction")
     print(f"wrote the figures in {out}")
 
 

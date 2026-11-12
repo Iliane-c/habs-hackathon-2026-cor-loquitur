@@ -53,7 +53,7 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art (initial, pistes après H1-H3, signaux du corps, limites, prédiction, modèles) | Fait, en six parties | `docs/ETAT_DE_L_ART.md` |
+| État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections | `docs/ETAT_DE_L_ART.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
@@ -63,9 +63,11 @@ le lancement doit être présentée comme exploratoire.
 | Règles de décision et d'exclusion | Figées le 11/11, avant tout résultat | `analysis/confirm.py` |
 | Lancement unique des tests | Fait le 11/11, code figé au commit `faa3815` | résultats en local, non commités |
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
-| Mesures d'oscillations et de mouvements des yeux par essai | Extraction en cours le 11/11, dans des fichiers à part | `cor/extra.py` |
-| Prédiction de l'arousal noté, sans fuite | Scripts écrits ; premier passage fait en local, passage complet après l'extraction | `analysis/decode.py`, `analysis/learning.py` |
-| Réplication de H1 sur un jeu de données indépendant (FACED) | Script écrit et testé ; téléchargement en cours le 11/11 ; modèle pas encore lancé | `analysis/faced.py` |
+| Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
+| Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Entraîné (cœur et peau, sans la vidéo) ; appelé par `process.py` | `deliver/`, `process.py` |
+| Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
+| Réplication de H1 sur un jeu de données indépendant (FACED) | Script écrit et testé ; données téléchargées (123 participants, hors du dépôt) ; pas encore lancé | `analysis/faced.py` |
 | Figures, article, présentation | À faire | |
 
 ### Résultats de l'exploration (aucune note regardée pour le choix)
@@ -93,9 +95,9 @@ regarder le résultat, et écrit un fichier JSON dans `out/confirmation/` (jamai
 | Les signaux suivent-ils ce que la vidéo fait à tout le monde, ou l'écart de chaque personne ? Part de la note due à la vidéo ; effet par région | `analysis/levels.py` | `levels.json` |
 | Le lien existe-t-il déjà avant la vidéo ? Vient-il des clignements ? Existe-t-il entre vidéos pour le cœur ? Suit-il la note des essais voisins (test placebo) ? | `analysis/checks.py` | `checks.json` |
 | H3 vient-il de l'artefact cardiaque (effet dose avec la fuite, sessions nettoyées) ? H1 est-il linéaire, lié à la valence extrême, présent pour les vidéos plaisantes et déplaisantes ? Les effets reposent-ils sur une personne, une cohorte, un jour ? | `analysis/counter.py` | `counter.json` |
-| Les oscillations ou les mouvements des yeux expliquent-ils H1, H3 ou l'apport de l'exposant ? H1 dépend-il de la méthode d'ajustement ? | `analysis/extras.py` (à lancer quand l'extraction est finie) | `extras.json` |
+| Les oscillations ou les mouvements des yeux expliquent-ils H1, H3 ou l'apport de l'exposant ? H1 dépend-il de la méthode d'ajustement ? | `analysis/extras.py` | `extras.json` |
 | Peut-on prédire l'arousal noté d'une personne et d'une vidéo jamais vues ? Avec quels signaux, et de combien un protocole négligent gonfle-t-il le score ? | `analysis/decode.py` | `decode.json` |
-| Plus de participants, ou quelques essais notés de la personne testée, améliorent-ils la prédiction ? | `analysis/learning.py` | `learning.json` |
+| Chaque organe prédit-il l'autre chez des personnes jamais vues, au-delà de la vidéo et du muscle ? Ce couplage change-t-il avec l'arousal noté ? Vient-il de l'artefact cardiaque ? | `analysis/coupling.py` | `coupling.json` |
 | H1 se retrouve-t-il dans un jeu de données indépendant (FACED, 123 personnes, mêmes 28 extraits de films) ? | `analysis/faced.py` | `out/faced/faced.json` |
 | Combien de tests au total, et lesquels résistent à une correction de Holm ? Un petit effet significatif est-il surestimé (erreurs de type M et S) ? | `analysis/multiplicity.py` | `multiplicity.json`, `multiplicity.csv` |
 
@@ -141,11 +143,13 @@ analysis/
   confirm.py     modèles mixtes de H1, H2, H3 et témoin des paires croisées
   respiration.py, multimodal.py, levels.py, checks.py, counter.py, extras.py, multiplicity.py
                  analyses exploratoires (section 5 bis)
-  decode.py, learning.py
-                 prédiction de l'arousal noté sans fuite, courbe d'apprentissage, calibration par personne
+  decode.py      prédiction de l'arousal noté sans fuite
+  coupling.py    couplage cerveau → cœur et cœur → cerveau (heart_shape.py : forme de la réponse cardiaque)
+  figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
-process.py     point d'entrée de la plateforme HABS (extraction)
+deliver/       modèle livrable de l'arousal noté : entraînement, prédiction des participants mis à part
+process.py     point d'entrée de la plateforme HABS (prédiction par défaut, extraction sur demande)
 ```
 
 Lancer les tests :
@@ -218,12 +222,12 @@ n'écrivent que leurs propres fichiers et ne touchent pas aux tables du lancemen
 
 ## 9. Où l'aide est la bienvenue
 
-Les pistes de suite sont classées et détaillées dans la partie 2 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
+Les pistes de suite sont détaillées dans la section 9 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
 
-1. **Respiration** comme facteur de confusion de H1 à H3 : faite (section 5 bis).
-2. **Modèle multimodal** : fait (section 5 bis).
-3. **Décodage sans fuite** de l'arousal : scripts écrits (section 5 bis). Reste le passage complet avec la puissance par bande et les mouvements des yeux, après l'extraction.
-4. **Dynamique au cours de la vidéo** (début, plateau, fin), à partir des colonnes déjà extraites : environ 2 jours. Pas commencé.
+1. **Potentiel évoqué cardiaque par essai** (sens cœur → cerveau) contre l'arousal noté. Pas commencé.
+2. **Modèle SDG de Candia-Rivera** (les deux sens, seconde par seconde) : demande une réextraction de séries continues. Pas commencé.
+3. **Couplage des exposants 1/f de l'EEG et du cœur** par session. Pas commencé.
+4. **Réplication FACED** : données prêtes, à lancer une seule fois.
 
 Ces pistes sont exploratoires : le lancement unique de H1 à H3 est fait, elles peuvent commencer, et se présentent comme telles.
 Autres besoins : mise en commun avec l'analyse d'Iliane, figures, article (2 à 5 pages, au moins 2 figures) et présentation.
