@@ -29,7 +29,7 @@ from cor.extract import code_version  # noqa: E402
 Z = 1.959963984540054                      # two-sided 95 % normal quantile
 COVARIATES = ("emg_all_video", "order", "C(cohort)")
 EFFECTS = ("arousal_w", "valence_w")
-SIDE_TABLES = (".periph.csv.gz", ".extra.csv.gz", ".hep.csv.gz")   # exploratory tables written next to the session tables
+SIDE_TABLES = (".periph.csv.gz", ".extra.csv.gz", ".hep.csv.gz", ".sdg.csv.gz")   # exploratory tables written next to the session tables
 # Heart-rate plausibility (pre-launch amendment), for H3 and H2(b)'s hr_video covariate.
 MAX_RR_REJECTED = 0.10      # session excluded when the json rr_rejected_fraction is above this
 MAX_DHR = 20.0              # trial excluded when |hr_video - hr_pre| is above this (bpm)
@@ -100,7 +100,7 @@ def coverage(folder: Path, expected: set) -> dict:
     if log.exists():
         for line in log.read_text(encoding="utf-8").splitlines()[1:]:
             stem, _, rest = line.partition("\t")
-            if rest.startswith(("periph", "extra")):      # exploratory side files: the session keeps its table
+            if rest.startswith(("periph", "extra", "hep", "sdg")):      # exploratory side files: the session keeps its table
                 periph.add(stem)
             elif stem.startswith("batch:"):
                 pids = set(stem.removeprefix("batch:").split(","))

@@ -275,3 +275,23 @@ def test_hep_only_writes_the_missing_hep_tables_and_nothing_else(tmp_path, split
     assert written == [("P002", 1), ("P002", 2)]
     assert (done / "P003_day-1.hep.csv.gz").read_text() == "old"
     assert not list((tmp_path / "data").rglob("*.bdf"))
+
+
+def test_sdg_only_writes_the_missing_sdg_tables_and_nothing_else(tmp_path, split_file, monkeypatch):
+    sf, calls, _, done = periph_setup(tmp_path, monkeypatch)
+    written = []
+
+    def fake_sdg(data_dir, out, pid, day):
+        written.append((pid, day))
+        (out / f"{pid}_day-{day}.sdg.csv.gz").write_text("new")
+        return True
+    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("cor.batch.write_hep", lambda *a, **k: pytest.fail("no hep pass"))
+    monkeypatch.setattr("cor.batch.write_sdg", fake_sdg)
+    (done / "P003_day-1.sdg.csv.gz").write_text("old")
+    main(args(tmp_path, split_file, "--settings", str(sf), "--sdg-only", "--workers", "1"))
+    assert written == [("P002", 1), ("P002", 2)]
+    assert (done / "P003_day-1.sdg.csv.gz").read_text() == "old"
+    assert not list((tmp_path / "data").rglob("*.bdf"))
+    with pytest.raises(SystemExit, match="separate"):
+        main(args(tmp_path, split_file, "--settings", str(sf), "--sdg-only", "--hep-only"))
