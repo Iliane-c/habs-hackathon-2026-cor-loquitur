@@ -230,6 +230,79 @@ fichiers de `out/confirmation/`, pas dans ce document.
    - couplage cerveau-cœur contrôlé pour le muscle ;
    - réplication hors du groupe de Pise-Milan.
 
+## 10. Aligner le cerveau et le corps par apprentissage contrastif
+
+Ajouté le 12 novembre 2026. Idée : deux encodeurs, l'un pour l'EEG, l'autre pour le cœur (ou le corps),
+apprennent à reconnaître quels segments ont été enregistrés au même moment, comme CLIP le fait pour une
+image et sa légende. L'entraînement ne demande aucune note.
+
+### 10.1 Les modèles existants
+
+| Travail | Ce qu'il aligne | Données | Ce qu'il montre | Lecture |
+|---|---|---|---|---|
+| [SleepFM](https://arxiv.org/abs/2405.17766) (Thapa et al. 2024) | EEG, ECG, respiration | Plus de 100 000 h de sommeil, 14 000 personnes | Retrouve le bon extrait d'une autre modalité dans 48 % des cas parmi 90 000 | résumé |
+| [sleep2vec](https://www.arxiv.org/pdf/2602.13857) (2026) | Neuf modalités de polysomnographie | 42 249 nuits | Étend l'alignement à plus de deux signaux | extrait, préprint |
+| [Brant-X](https://arxiv.org/abs/2409.00122) (Zhang et al. 2024) | Un grand encodeur EEG pré-entraîné, avec ECG, EOG ou EMG | EEG d'environ 15 000 personnes pour le pré-entraînement | Alignement à deux échelles : le morceau et la séquence | extrait |
+| [Wu et al. 2025](https://papers.miccai.org/miccai-2025/0191-Paper4191.html) (MICCAI) | ECG aligné sur un encodeur EEG pré-entraîné | DREAMER, AMIGOS | Émotion prédite avec l'ECG seul | page de l'article et relectures |
+| [PhysioSync](https://arxiv.org/abs/2504.17163) (Cui et al. 2025) | EEG et signaux périphériques | DEAP, DREAMER | Voir 10.3 | partiel, préprint |
+| [CTAF](https://arxiv.org/abs/2602.02784) (Khorasani et Demazure 2026) | EEG et périphérie, avec un décalage temporel | K-EmoCon | Mesure la qualité de l'alignement elle-même | résumé, préprint |
+
+- L'alignement cerveau-corps fonctionne très bien à grande échelle, surtout pendant le sommeil. Nos données
+  sont environ mille fois plus petites que celles de SleepFM.
+- SleepFM remplace l'alignement par paires par un alignement « un contre les autres » : chaque modalité doit
+  prédire la moyenne des autres. Les auteurs le trouvent meilleur pour les tâches en aval. C'est la forme
+  adaptée à un côté « corps » fait du cœur, de la peau et de la respiration.
+- CTAF part du fait que le cerveau et le corps ne sont pas synchrones : le corps répond avec un retard.
+  Comparer des fenêtres strictement simultanées peut donc manquer une partie du lien.
+- Aucun de ces travaux n'utilise la similarité apprise comme mesure du couplage cerveau-cœur, testée contre
+  l'arousal noté sur des personnes jamais vues.
+
+### 10.2 Ce que l'alignement ne peut pas apprendre
+
+[FactorCL](https://arxiv.org/abs/2306.05268) (Liang et al. 2023, NeurIPS ; résumé) : l'apprentissage
+contrastif entre deux modalités maximise l'information qu'elles partagent. Il suppose que cette information
+commune suffit à la tâche. Quand l'information utile n'est présente que d'un côté, elle est mal apprise.
+Les auteurs séparent chaque représentation en une partie commune et une partie propre à la modalité.
+
+Conséquence pour nous : un bon alignement cerveau-cœur ne garantit pas une bonne prédiction de l'arousal.
+Si l'arousal se lit surtout dans une seule modalité, il faut une partie propre à chaque modalité, ou une
+couche supervisée au-dessus des encodeurs.
+
+### 10.3 Les scores publiés sur l'émotion
+
+- PhysioSync annonce 98 % pour l'arousal sur DEAP quand les mêmes personnes servent à l'entraînement et
+  au test, et 65 % ± 8 sur des personnes jamais vues. Les auteurs disent ne pas avoir analysé ce second cas
+  en détail. L'article ne précise pas si le découpage sépare les essais.
+- [Khan et al. 2025](https://arxiv.org/abs/2508.02417) (résumé, préprint) ont relu 101 études sur DEAP : près
+  de 87 % ont au moins une erreur de méthode (fuite par découpage des segments, sélection de variables
+  biaisée, réglages mal validés, classes déséquilibrées). Ces erreurs gonflent l'exactitude jusqu'à 46 %.
+- DEAP et DREAMER utilisent des extraits d'une minute ou plus et des notes coupées sur un seuil commun à
+  tous. Leurs scores ne sont pas comparables à une prédiction sur des vidéos de 10 s, avec une médiane par
+  personne (partie 7).
+
+### 10.4 Les raccourcis
+
+- **L'identité de la personne.** [Cheng et al. 2020](https://arxiv.org/abs/2007.04871) (extrait) : un modèle
+  contrastif sur des signaux physiologiques apprend d'abord à reconnaître la personne. Ils calculent la perte
+  à l'intérieur de chaque personne et ajoutent un apprentissage adverse. Pour un alignement EEG-cœur, cela
+  veut dire des exemples négatifs pris chez la même personne, à d'autres moments.
+- **Le stimulus partagé.** PhysioSync et [CLISA](https://arxiv.org/abs/2109.09559) (Shen et al. 2022 ;
+  extrait) prennent comme paires positives des segments provoqués par le même stimulus. L'alignement repose
+  alors sur le stimulus. Pour une mesure du couplage cerveau-cœur, c'est un raccourci à écarter : le début
+  d'une vidéo fait réagir les deux signaux en même temps, sans que l'un informe sur l'autre.
+- **L'artefact cardiaque dans l'EEG** (partie 5). Aucun des travaux ci-dessus ne dit le contrôler. Un
+  encodeur EEG peut retrouver le battement dans l'EEG et s'aligner sur le cœur par ce seul chemin.
+
+### 10.5 Ce que nous en retenons
+
+1. L'alignement contrastif EEG-cœur est faisable et fondé. Sa valeur, pour notre question, est de mesurer
+   le couplage ; il n'est pas un moyen sûr de mieux prédire l'arousal.
+2. Quatre garde-fous, absents ou partiels dans la littérature : négatifs pris chez la même personne,
+   contrôle du rythme des stimuli, contrôle de l'artefact cardiaque, test sur des personnes jamais vues.
+3. Trois pistes d'amélioration : un côté « corps » complet avec l'alignement « un contre les autres », un
+   décalage temporel entre le cerveau et le corps, et un encodeur EEG déjà pré-entraîné.
+4. Les scores réalistes sur des personnes jamais vues restent modestes, même pour les modèles publiés.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
@@ -253,5 +326,10 @@ Les autres sources sont liées dans le texte, avec leur niveau de lecture.
 - Kawashima, Shiratori, Amano (2024). *PLoS ONE* 19(3), e0298961.
 - Iimuro et al. (2026). Poster FENS Forum (résumé de congrès).
 - Chen et al. (2023). FACED. *Scientific Data* 10, 740. doi:10.1038/s41597-023-02650-w ; Synapse syn50614194.
+- Thapa et al. (2024). SleepFM. arXiv:2405.17766 (résumé).
+- Liang et al. (2023). FactorCL. NeurIPS. arXiv:2306.05268 (résumé).
+- Cheng, Goh, Dogrusoz, Tuzel, Azemi (2020). arXiv:2007.04871 (extrait).
+- Khan et al. (2025). arXiv:2508.02417 (résumé, préprint).
+- Cui et al. (2025). PhysioSync. arXiv:2504.17163 (partiel, préprint).
 - Jeu de données : [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) ;
   [hackathon.habs.ai](https://hackathon.habs.ai/).
