@@ -1,6 +1,6 @@
 # État de l'art : arousal, dynamique apériodique du cerveau et du cœur, et leur couplage
 
-*Cor Loquitur. Rédigé du 7 au 12 novembre 2026, condensé le 12 novembre 2026. Les recherches ne sont pas
+*Cor Loquitur. Rédigé du 7 au 12 novembre 2026, condensé et mis à jour le 12 novembre 2026. Les recherches ne sont pas
 systématiques. Le niveau de lecture de chaque source est indiqué : « texte » (lu), « partiel », « résumé »,
 « extrait » (texte d'un moteur de recherche) ou « préprint » (sans relecture par les pairs). Ce document ne
 contient aucun résultat de nos données.*
@@ -117,12 +117,12 @@ de Candia-Rivera (15 à 30 s) dépassent une vidéo de 10 s.
 | Famille | Mesure | Sens | Ce qu'il faut | Sur nos essais de 10 s ? |
 |---|---|---|---|---|
 | **Couplage entre essais** (notre `coupling.py`) | R² hors échantillon d'un organe prédit par l'autre, d'un essai à l'autre | « prédit », pas « cause » | Une valeur par essai et par organe | Oui (fait) |
-| **Potentiel évoqué cardiaque (HEP)** | Réponse EEG moyennée après chaque onde R | Cœur → cerveau | Battements (déjà stockés) et EEG | **Oui** : environ 10 battements par essai |
-| **Modèle SDG** (Candia-Rivera, Catrambone) | Coefficients cœur → cerveau (sympathique, vagal) et cerveau → cœur, seconde par seconde | Les deux | Puissance EEG et intervalles RR continus | Oui, en agrégeant par essai ; demande une réextraction |
+| **Potentiel évoqué cardiaque (HEP)** | Réponse EEG moyennée après chaque onde R | Cœur → cerveau | Battements (déjà stockés) et EEG | Oui : environ 10 battements par essai (fait, `hep.py`) |
+| **Modèle SDG** (Candia-Rivera, Catrambone) | Coefficients cœur → cerveau (sympathique, vagal) et cerveau → cœur, seconde par seconde | Les deux | Puissance EEG et intervalles RR continus | Oui, en agrégeant par essai, avec des fenêtres de 15 s qui débordent de la vidéo (fait, `sdg.py`) |
 | **Causalité de Granger** | Gain de prédiction par le passé de l'autre série | Les deux | Séries régulières et longues | Limitée (environ 10 RR) |
 | **Entropie de transfert, décomposition de l'information (PID)** | Information transmise, non linéaire | Les deux | Séries longues, sensibles à la longueur | Non ; possible sur la session |
 | **Coefficient d'information maximale (MIC)** | Dépendance quelconque | Aucun | Deux séries | Oui, sans sens |
-| **Couplage des exposants 1/f** | Covariation des exposants EEG et cardiaque | Aucun | Des minutes de signal | Non par essai ; oui par session ou par bloc |
+| **Couplage des exposants 1/f** | Covariation des exposants EEG et cardiaque | Aucun | Des minutes de signal | Non par essai ; oui par session ou par bloc (fait, `exponents.py`) |
 
 Les sources de ce tableau :
 - les revues « Measures and Models of Brain-Heart Interactions » et
@@ -130,6 +130,18 @@ Les sources de ce tableau :
 - [Pernice et al. 2022](https://iris.unipa.it/retrieve/5d89010b-c136-4c2b-a2b3-5f0b5209fde0/2022_Pernice_JNeurEng_postprint.pdf),
   qui compare la causalité de Granger et la PID (résumé) ;
 - [Catrambone et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8543048/), sur le MIC.
+
+Ce que la lecture du code publié du modèle SDG
+([PSV-SDG, Candia-Rivera 2023](https://github.com/diegocandiar/brain_heart_psv_sdg), MethodsX) apprend :
+- la régression cœur → cerveau, un modèle ARX(1,1,1), n'a pas de constante : son coefficient reflète en
+  partie le rapport des niveaux de la puissance EEG et de l'indice cardiaque, pas seulement leur
+  covariation dans le temps ;
+- le sens cerveau → cœur est le rapport d'un coefficient cardiaque à la puissance EEG moyenne : il dépend
+  directement du niveau de la puissance, donc aussi du muscle dans les bandes hautes ;
+- un effet d'une condition sur ces coefficients peut donc venir d'un simple changement de puissance EEG. Un
+  témoin où la série cardiaque est décalée dans le temps garde ce niveau et casse l'alignement : c'est la
+  comparaison qui isole le couplage ;
+- le code est sous licence GPL, et la fonction de nettoyage qu'il appelle n'est pas publiée.
 
 ## 5. Les pièges
 
@@ -197,19 +209,22 @@ Une recherche du 12 novembre 2026 (site du hackathon, fiche Hugging Face, moteur
 
 Tout ce qui suit le lancement unique de confirmation est exploratoire.
 
+Les quatre métriques retenues sont codées et lancées (12 novembre 2026). Leurs résultats sont dans les
+fichiers de `out/confirmation/`, pas dans ce document.
+
 1. **Le couplage entre essais** (`coupling.py`) est la mesure de base. On rapporte la version sans EMG comme
    résultat principal.
-2. **Le potentiel évoqué cardiaque par essai** est la métrique à ajouter en priorité : sens cœur → cerveau,
-   avec une littérature sur l'arousal.
-   - Test : l'amplitude fronto-centrale entre 200 et 600 ms est-elle plus grande quand l'arousal est haut ?
-   - Témoins : battements déplacés au hasard, retrait de la composante cardiaque, EMG en covariable.
-3. **Le modèle SDG** donnerait les deux sens et leur dynamique. Il répliquerait Candia-Rivera 2022 sur 229
-   participants, contre 62.
-   - Il demande des séries EEG et RR continues, donc une réextraction.
-   - Le code publié par les auteurs est à vérifier avant usage.
-4. **Le couplage des exposants 1/f de l'EEG et du cœur** se fait par session ou par bloc de vidéos, jamais
-   par essai.
-5. **Lacunes que nos données peuvent combler** :
+2. **Le potentiel évoqué cardiaque par essai** (`hep.py`), sens cœur → cerveau : amplitude fronto-centrale
+   entre 250 et 600 ms contre l'arousal noté, avec des battements tirés au hasard, l'onde T de l'ECG et la
+   fréquence cardiaque comme témoins, et l'EMG en covariable.
+3. **Le modèle SDG** (`sdg.py`), les deux sens : coefficients agrégés par essai, comparés à la même série
+   cardiaque décalée d'au moins 60 s (voir 4.2). Il réplique la méthode de Candia-Rivera 2022 sur environ
+   250 participants, contre 62.
+4. **Le couplage des exposants 1/f de l'EEG et du cœur** (`exponents.py`), par session, d'un jour à l'autre
+   et par bloc de 3 minutes, jamais par essai.
+5. **Reste à faire** : la réplication sur FACED (Chen et al. 2023), et la mise en commun de ces quatre
+   mesures dans l'article, avec le compte de tous les tests (`multiplicity.py`).
+6. **Lacunes que nos données peuvent combler** :
    - réplication de Borah hors de DEAP, à grande échelle ;
    - exposant et signaux du corps dans un même modèle ;
    - couplage cerveau-cœur contrôlé pour le muscle ;

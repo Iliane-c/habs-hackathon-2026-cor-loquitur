@@ -1,4 +1,4 @@
-# Cor Loquitur — état du travail (11 novembre 2026)
+# Cor Loquitur — état du travail (12 novembre 2026)
 
 Ce document résume ce qui est déjà fait dans ce dépôt, pour que l'équipe puisse s'y retrouver et
 travailler sans se marcher dessus. Il ne contient aucune donnée de participant ni aucun résultat de la
@@ -34,8 +34,9 @@ l'artefact cardiaque et environ 300 participants.
 | H2 | L'effet de H1 survit au contrôle de l'artefact cardiaque | Même sens et IC excluant 0 dans les deux contrôles (nettoyage de 30 participants ; covariables fuite et fréquence cardiaque) |
 | H3 | Exposant EEG et réponse cardiaque covarient au-delà de la vidéo regardée | IC excluant 0 **et** dépassement du témoin « même vidéo, autre personne » (p < 0,05) |
 
-H4 (1/f cardiaque sur des regroupements d'essais) et H5 (prédiction de l'arousal) sont secondaires et
-ne sont pas encore codées.
+H4 (1/f cardiaque sur des regroupements d'essais) et H5 (prédiction de l'arousal) sont secondaires. Elles
+n'ont pas été testées au lancement unique ; elles sont traitées après coup, comme analyses exploratoires
+(`analysis/exponents.py` et `analysis/decode.py`, section 5 bis).
 
 ## 4. Démarche : exploration, puis confirmation
 
@@ -67,6 +68,10 @@ le lancement doit être présentée comme exploratoire.
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
 | Modèle livrable de l'arousal noté (les 29 participants mis à part) | Entraîné (cœur et peau, sans la vidéo) ; appelé par `process.py` | `deliver/`, `process.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
+| Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
+| Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
+| Couplage des exposants 1/f de l'EEG et du cœur (session, jour à jour, blocs de 3 min) | Fait, sans téléchargement (battements déjà stockés), résultats en local | `analysis/exponents.py` |
+| Inventaire de tous les tests et corrections de Holm | À jour avec les analyses cerveau-cœur | `analysis/multiplicity.py` |
 | Réplication de H1 sur un jeu de données indépendant (FACED) | Script écrit et testé ; données téléchargées (123 participants, hors du dépôt) ; pas encore lancé | `analysis/faced.py` |
 | Figures, article, présentation | À faire | |
 
@@ -98,6 +103,9 @@ regarder le résultat, et écrit un fichier JSON dans `out/confirmation/` (jamai
 | Les oscillations ou les mouvements des yeux expliquent-ils H1, H3 ou l'apport de l'exposant ? H1 dépend-il de la méthode d'ajustement ? | `analysis/extras.py` | `extras.json` |
 | Peut-on prédire l'arousal noté d'une personne et d'une vidéo jamais vues ? Avec quels signaux, et de combien un protocole négligent gonfle-t-il le score ? | `analysis/decode.py` | `decode.json` |
 | Chaque organe prédit-il l'autre chez des personnes jamais vues, au-delà de la vidéo et du muscle ? Ce couplage change-t-il avec l'arousal noté ? Vient-il de l'artefact cardiaque ? | `analysis/coupling.py` | `coupling.json` |
+| Le potentiel évoqué cardiaque fronto-central suit-il l'arousal noté ? Au-delà de battements tirés au hasard, de l'onde T de l'ECG et de la fréquence cardiaque ? | `analysis/hep.py` | `hep.json` |
+| Le modèle SDG (cœur → cerveau et cerveau → cœur, sympathique et vagal, 5 bandes) suit-il l'arousal noté ? Au-delà de la même série cardiaque décalée d'au moins 60 s ? | `analysis/sdg.py` | `sdg.json` |
+| Les exposants 1/f de l'EEG et du cœur covarient-ils entre personnes, d'un jour à l'autre, d'un bloc de 3 min à l'autre ? Ce couplage change-t-il avec l'arousal ? | `analysis/exponents.py` | `exponents.json` |
 | H1 se retrouve-t-il dans un jeu de données indépendant (FACED, 123 personnes, mêmes 28 extraits de films) ? | `analysis/faced.py` | `out/faced/faced.json` |
 | Combien de tests au total, et lesquels résistent à une correction de Holm ? Un petit effet significatif est-il surestimé (erreurs de type M et S) ? | `analysis/multiplicity.py` | `multiplicity.json`, `multiplicity.csv` |
 
@@ -130,6 +138,8 @@ cor/
   signals.py   lecture des BDF (EEG + ECG seulement, float32), battements, fréquence cardiaque
   trials.py    table des essais : temps relatifs au segment, notes, règles keep_eeg / keep_hr
   aperiodic.py exposant et offset (régression censurée ou FOOOF), indicateur musculaire, fuite cardiaque
+  hep.py       potentiel évoqué cardiaque par essai et son substitut (fichiers <session>.hep.csv.gz)
+  sdg.py       puissance EEG par bande, seconde par seconde, pour le modèle SDG (fichiers <session>.sdg.csv.gz)
   extract.py   mesures par session, écrites de façon atomique, reprise automatique
   batch.py     téléchargement par lots depuis Hugging Face, extraction, puis suppression des fichiers bruts
   peripheral.py respiration, conductance de la peau et pupille par essai (fichiers <session>.periph.csv.gz)
@@ -145,6 +155,9 @@ analysis/
                  analyses exploratoires (section 5 bis)
   decode.py      prédiction de l'arousal noté sans fuite
   coupling.py    couplage cerveau → cœur et cœur → cerveau (heart_shape.py : forme de la réponse cardiaque)
+  hep.py         potentiel évoqué cardiaque contre l'arousal noté
+  sdg.py         modèle SDG de Candia-Rivera, écrit d'après les équations publiées, et son témoin décalé
+  exponents.py   couplage des exposants 1/f de l'EEG et du cœur
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
@@ -167,8 +180,11 @@ python -m cor.batch --split config/split_v1.json --subset confirmation --setting
 
 Ajouter les mesures périphériques aux sessions déjà extraites : même commande, sans `--clean-subset`,
 avec `--peripheral-only`. Ajouter les mesures d'oscillations et de mouvements des yeux : de même, avec
-`--extras-only` (plusieurs heures : tout est retéléchargé, puis supprimé lot par lot). Ces deux passes
-n'écrivent que leurs propres fichiers et ne touchent pas aux tables du lancement unique.
+`--extras-only` (plusieurs heures : tout est retéléchargé, puis supprimé lot par lot). De même, `--hep-only`
+écrit les fichiers du potentiel évoqué cardiaque et `--sdg-only` les séries du modèle SDG (environ 1 h
+chacune). Ces passes sont exclusives, n'écrivent que leurs propres fichiers et ne touchent pas aux tables
+du lancement unique. Une passe interrompue (coupure réseau) se relance telle quelle : elle ne refait que
+les sessions manquantes.
 
 ## 7. Règles d'équipe
 
@@ -219,15 +235,24 @@ n'écrivent que leurs propres fichiers et ne touchent pas aux tables du lancemen
   Nos mesures portent sur des fenêtres de 5 à 10 s et n'en dépendent pas.
 - Hors de portée de ces données : une inattention brève limitée à une seule vidéo, et le sens de la
   causalité entre l'exposant et la note.
+- **Modèle SDG** : ses fenêtres de 15 s dépassent nos vidéos de 10 s, donc la valeur d'un essai inclut le
+  début de l'écran de notation. Sa régression cœur → cerveau n'a pas de constante et son sens cerveau → cœur
+  est un rapport à la puissance EEG : les deux dépendent du niveau de la puissance, d'où le témoin décalé.
+  Le code des auteurs est sous licence GPL ; le nôtre est écrit d'après les équations publiées, sans le
+  copier. La fonction de nettoyage appelée par leur code n'est pas publiée, et nous n'en ajoutons pas.
+- **Exposant cardiaque** : mesuré entre 0,02 et 0,15 Hz pour être atteignable sur 3 minutes, alors que la
+  littérature classique le mesure souvent sous 0,04 Hz. L'âge n'est pas dans le modèle prévu ; il n'a été
+  regardé qu'après coup.
 
 ## 9. Où l'aide est la bienvenue
 
 Les pistes de suite sont détaillées dans la section 9 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
 
-1. **Potentiel évoqué cardiaque par essai** (sens cœur → cerveau) contre l'arousal noté. Pas commencé.
-2. **Modèle SDG de Candia-Rivera** (les deux sens, seconde par seconde) : demande une réextraction de séries continues. Pas commencé.
-3. **Couplage des exposants 1/f de l'EEG et du cœur** par session. Pas commencé.
-4. **Réplication FACED** : données prêtes, à lancer une seule fois.
+1. **Réplication FACED** : données prêtes, à lancer une seule fois.
+2. **Mise en commun** des résultats cerveau-cœur (couplage entre essais, HEP, SDG, exposants 1/f) dans
+   l'article, avec l'inventaire des tests de `analysis/multiplicity.py`.
+
+Le potentiel évoqué cardiaque, le modèle SDG et le couplage des exposants 1/f sont faits (section 5 bis).
 
 Ces pistes sont exploratoires : le lancement unique de H1 à H3 est fait, elles peuvent commencer, et se présentent comme telles.
 Autres besoins : mise en commun avec l'analyse d'Iliane, figures, article (2 à 5 pages, au moins 2 figures) et présentation.
