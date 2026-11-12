@@ -1035,3 +1035,186 @@ la littérature pour l'arousal noté.
   les émotions entre personnes.
 - Les modèles qui prédisent l'émotion à partir du contenu de la vidéo (image et son) n'ont pas été
   étudiés : nous n'avons pas vérifié si les vidéos elles-mêmes sont fournies.
+
+---
+
+# Partie 7 — Améliorer le modèle livrable : ce que la littérature suggère
+
+Ajout du 12 novembre 2026, après la construction du modèle livrable (`deliver/`) : changement du
+rythme cardiaque et réponse électrodermale, centrés par personne, régression logistique. La partie 6
+comparait des familles de modèles ; celle-ci cherche ce qui pourrait améliorer **ce** modèle, à
+architecture égale. Elle ne contient aucun résultat testé du projet, seulement deux faits de conception
+et une observation sur le modèle livrable, signalés comme tels. Sauf mention contraire, les sources ont
+été lues en résumé, en extrait ou par des citations secondaires.
+
+### 1. Ce qu'il faut retenir
+
+- **Le plafond vient du signal et de la cible, pas de l'architecture** (parties 5 et 6, et notre courbe
+  d'apprentissage plate). Les leviers crédibles portent sur la façon de **mesurer** la réponse du corps
+  et sur la façon d'**apprendre** la cible.
+- **Le cœur : décrire la forme de la réponse plutôt que sa moyenne.** La réponse attendue à un stimulus
+  émotionnel est une décélération, plus marquée quand le stimulus est excitant. Une moyenne sur 10 s
+  mélange décélération et accélération. Les instants de battement sont déjà enregistrés pour chaque
+  session : ce levier ne coûte presque rien.
+- **La conductance de la peau est le signal le mieux étayé pour l'arousal.** Des mesures plus riches
+  (latence, nombre de réponses, décomposition) sont possibles, mais demandent de relire les
+  enregistrements.
+- **La cible : apprendre à classer les essais d'une même personne.** Notre cible (au-dessus de la
+  médiane de la personne) est un classement. Un apprentissage par paires est mieux adapté selon la
+  littérature, sans gain démontré quand le signal est faible, ce qui est notre cas.
+- **Trois pièges à fermer d'abord** : l'ordre des vidéos dans la session, la pupille confondue par la
+  luminance, et la période de notation qui suit chaque vidéo.
+- **Gain réaliste : un à deux points au mieux.** Aucune source ne laisse espérer davantage pour
+  l'arousal noté entre personnes.
+
+### 2. Deux faits de conception qui comptent
+
+- Chaque vidéo dure **10 secondes** (métadonnées des sessions). Notre fenêtre de 0 à 10 s couvre donc
+  toute la vidéo.
+- Une nouvelle vidéo commence en médiane **toutes les 24 secondes** (vidéo puis notation), jusqu'à
+  108 vidéos par session. Les réponses lentes du corps, conductance surtout, peuvent déborder sur la
+  vidéo suivante.
+
+### 3. Leviers sur les mesures
+
+**a. Le cœur : la forme de la réponse.**
+- Avec des images, la décélération cardiaque est la plus marquée pour les images les plus excitantes,
+  agréables ou désagréables, et elle reste soutenue pour les désagréables
+  ([Bradley et al. 2001](https://pubmed.ncbi.nlm.nih.gov/12934687/), Emotion, via des citations
+  secondaires).
+- Une revue de 134 études trouve des profils cardiaques qui diffèrent selon l'émotion : certaines
+  émotions positives ralentissent l'activité autonome, d'autres l'accélèrent
+  ([Kreibig 2010](https://pubmed.ncbi.nlm.nih.gov/20371374/), Biological Psychology, résumé et
+  citations secondaires).
+- Observation sur notre modèle livrable, pas un test : il donne un poids négatif au changement du
+  rythme cardiaque. Une accélération plus forte que d'habitude va avec une note plus basse, ce qui
+  s'accorde avec une décélération pour les vidéos excitantes.
+- Mesures possibles à partir des battements déjà enregistrés : rythme seconde par seconde de −5 à
+  +10 s, minimum, instant du minimum, changement de 0 à 5 s puis de 5 à 10 s.
+- La variabilité cardiaque sur 10 s (RMSSD) est valide au repos chez 3 387 adultes, mais plus bruitée
+  que sur des enregistrements longs ([Munoz et al. 2015](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4586373/),
+  PLoS ONE, résumé). Elle n'a pas été validée pendant une émotion.
+
+**b. La conductance de la peau.**
+- Les réponses électrodermales augmentent avec l'arousal noté des images (Bradley et al. 2001, via des
+  citations secondaires).
+- Sur CASE (30 personnes), parmi 164 mesures cardiaques et électrodermales, seules deux mesures
+  électrodermales sont associées à l'arousal de façon reproductible
+  ([Gargano et al. 2025](https://arxiv.org/abs/2508.10561), prépublication, résumé).
+- Décomposer la conductance en parties lente (tonique) et rapide (phasique) : la partie phasique est
+  souvent la plus utile, mais les comparaisons entre méthodes se contredisent (TVSymp en tête dans
+  une comparaison, avec un F1 de 72,8 % pour l'arousal ; SparsEDA dans une autre), et aucune ne se
+  compare à une simple amplitude de réponse ([extraits](https://doaj.org/article/a633de09caca4e91aa93a06af0fce204)).
+- Raisonnement de notre part : avec une vidéo toutes les 24 s, la réponse à une vidéo peut se
+  superposer à la suivante. C'est précisément ce que les méthodes de décomposition cherchent à séparer.
+- Mesures possibles : latence et temps de montée de la réponse, nombre de réponses, aire de la
+  composante phasique. Elles demandent de relire les signaux bruts.
+
+**c. Le centrage par personne.**
+- Nous centrons chaque signal par personne (z-score). L'alternative classique pour la conductance est
+  la correction par l'étendue (min-max par personne). Pour l'EEG, le z-score par personne fait mieux
+  que le min-max ([étude](https://arxiv.org/pdf/2210.01081), extrait) ; aucune comparaison n'a été
+  trouvée pour la conductance. Priorité faible.
+
+**d. La pupille.**
+- Elle suit l'arousal ([Bradley et al. 2008](https://pmc.ncbi.nlm.nih.gov/articles/3612940/), via des
+  extraits), mais elle répond d'abord à la luminance. Avec des vidéos, il faut modéliser la part due à
+  la luminosité de l'écran et la soustraire
+  ([prépublication 2025](https://arxiv.org/abs/2504.13886), 32 extraits, 47 personnes, résumé).
+- Nous n'avons pas les fichiers vidéo, donc pas leur luminosité. Le centrage par personne ne retire
+  pas la luminosité propre à chaque vidéo. Notre mesure de pupille est donc confondue avec la
+  luminosité, ce qui peut expliquer qu'elle n'améliore pas le modèle. Ce levier est hors de portée.
+
+### 4. Leviers sur la cible et l'apprentissage
+
+**a. Apprendre des rangs plutôt que des classes.**
+- Transformer des notes en deux classes a donné des modèles incapables de prédire l'ordre des notes
+  sur des données nouvelles ; les transformer en préférences par paires a donné des modèles plus
+  généralisables, sur trois jeux de données dont un physiologique
+  ([Martinez, Yannakakis et Hallam 2014](https://www.um.edu.mt/library/oar/bitstream/123456789/29597/1/Dont_classify_ratings_of_affect_rank_them.pdf),
+  IEEE Trans. Affective Computing, texte lu).
+- Réserve importante des auteurs eux-mêmes : les deux approches font jeu égal quand aucune ne prédit
+  bien, comme pour l'arousal et la valence de leur jeu SAL. Leur validation est une validation croisée
+  en trois plis, pas explicitement par personne.
+- Le cadre théorique est développé dans
+  [Yannakakis, Cowie et Busso 2021](https://msp.utdallas.edu/publications/Yannakakis_2021.pdf)
+  (IEEE Trans. Affective Computing, résumé).
+- Chez nous : la cible « au-dessus de la médiane de la personne » est déjà un classement. On peut
+  entraîner la même régression logistique sur des différences entre deux essais d'une même personne.
+  Coût faible, gain probablement faible ou nul vu la force du signal.
+
+**b. Utiliser l'ampleur de la note.** Prédire la note centrée sur la personne (régression), puis la
+couper à la médiane, garde l'information sur l'ampleur des écarts que la coupe binaire jette (partie
+5). Coût faible.
+
+**c. Ce qui n'aide pas, ou dont la preuve manque.**
+- La calibration avec quelques essais notés de la personne n'apporte rien dans notre analyse
+  exploratoire.
+- Les modèles auto-supervisés sur l'ECG annoncent des scores élevés pour l'arousal
+  ([Sarkar et Etemad 2020](https://arxiv.org/abs/2002.03898v1), résumé), mais leur protocole ne semble
+  pas séparer les personnes ; non vérifié.
+- Exemple de gonflement : sur CASE, des mesures cardiaques et électrodermales donnent 80 % pour
+  l'arousal en validation croisée ordinaire, et jusqu'à 71 % quand on entraîne sur un autre jeu de
+  données ([Zhou, Soleymani et Matarić 2024](https://arxiv.org/html/2402.15513v1), prépublication,
+  texte lu). Aucun de ces chiffres ne laisse des personnes entières dehors.
+
+### 5. Trois pièges à fermer avant de chercher un gain
+
+**a. L'ordre des vidéos dans la session.**
+- La conductance et l'arousal rapporté diminuent quand on revoit des extraits
+  ([étude sur 50 personnes](https://pmc.ncbi.nlm.nih.gov/articles/PMC7644968), extrait ;
+  [Averill et al. 1972](https://newiipdm.haifa.ac.il/wp-content/uploads/2015/05/1972-Averill-Malmstrom-Koriat-Lazarus-J-Abn-Psy.pdf),
+  extrait). Nos vidéos sont toutes différentes, mais la fatigue ou l'habituation sur 108 vidéos peuvent
+  faire dériver à la fois les signaux et les notes.
+- Si les notes dérivent avec l'ordre, un modèle peut battre le hasard en apprenant l'ordre à travers la
+  conductance, sans rien décoder de l'émotion. Il faut une référence « ordre seul », et vérifier que le
+  corps apporte quelque chose au-delà. Aucune étude n'a été trouvée sur ce point dans un protocole comme
+  le nôtre.
+
+**b. La période de notation.** La fenêtre de 10 à 20 s après le début de la vidéo tombe pendant la
+notation à la souris. Le carnet de décodage en temps réel des organisateurs montre que cette période se
+reconnaît dans l'EEG, en partie par les mouvements. Des mesures prises là pourraient refléter la
+réponse donnée plutôt que l'émotion. À exclure.
+
+**c. La vidéo.** Exclue par décision : le modèle livrable n'utilise que la physiologie.
+
+### 6. Tableau de synthèse
+
+| Levier | Preuve trouvée | Coût chez nous | Gain attendu |
+|---|---|---|---|
+| Référence « ordre seul » | Habituation sur extraits répétés | Faible, tables actuelles | Garde-fou, pas un gain |
+| Forme de la réponse cardiaque | Bradley 2001, Kreibig 2010 (images, émotions variées) | Faible : battements déjà enregistrés | Faible à moyen |
+| Variabilité cardiaque sur 10 s | Valide au repos (Munoz 2015) | Faible | Faible, mesure bruitée |
+| Apprentissage par paires | Martinez 2014, sans gain si le signal est faible | Faible | Faible |
+| Régression sur la note centrée | Raisonnement (partie 5) | Faible | Faible |
+| Conductance enrichie, décomposée | Mitigée (Gargano 2025, comparaisons divergentes) | Moyen : relire les signaux bruts | Faible à moyen |
+| Pupille corrigée de la luminance | Prépublication 2025 | Impossible sans les vidéos | — |
+
+### 7. Ce que cela suggère pour le projet
+
+Par ordre de coût croissant, chaque étape évaluée avec le protocole sans fuite de `analysis/decode.py`
+et des règles écrites avant de regarder les scores :
+
+1. **Garde-fou** : référence « ordre seul », puis ordre et physiologie ensemble, avant toute
+   amélioration. Elle dit si le score du modèle livrable vient en partie de l'ordre des vidéos.
+2. **Forme de la réponse cardiaque** à partir des battements déjà enregistrés : rythme à la seconde,
+   minimum, instant du minimum, changement de 0 à 5 s et de 5 à 10 s. Sans relire les enregistrements.
+3. **Apprentissage par paires et régression sur la note centrée**, avec les mêmes signaux.
+4. **Conductance enrichie**, seulement si le temps le permet : elle demande une nouvelle passe sur les
+   signaux bruts.
+
+La règle écrite dans `deliver/model.py` (le meilleur jeu de signaux sur des personnes jamais vues, le
+plus simple à un demi-point près) choisira ensuite entre l'ancien et le nouveau modèle.
+
+### 8. Limites de cette recherche
+
+- Seul l'article de Martinez et al. 2014 a été lu en entier, ainsi que le texte de Zhou et al. 2024.
+  Bradley et al. 2001 et Kreibig 2010 sont connus ici par leur résumé et par des citations secondaires.
+- Les preuves sur la forme de la réponse cardiaque viennent surtout d'images fixes, pas de vidéos de
+  10 secondes.
+- Aucune étude n'a été trouvée qui compare, sur les mêmes données et avec des personnes laissées dehors,
+  une conductance décomposée et une simple amplitude de réponse.
+- Aucune étude n'a été trouvée sur l'effet de l'ordre des vidéos sur les notes dans un protocole de
+  plus de cent vidéos par séance.
+- Gargano et al. 2025, Zhou et al. 2024 et la prépublication sur la pupille ne sont pas relus par des
+  pairs.
