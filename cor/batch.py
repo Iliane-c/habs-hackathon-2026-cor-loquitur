@@ -8,6 +8,7 @@ from pathlib import Path
 from cor.aperiodic import CANDIDATES
 from cor.clean import clean_session
 from cor.extra import write_extra
+from cor.hep import write_hep
 from cor.extract import log_failure, read_labels, run, write_peripheral
 from cor.split import REPO
 
@@ -57,6 +58,12 @@ def _extra_job(args: tuple) -> tuple[str, bool]:
     return f"{pid}_day-{day}", write_extra(data, out, pid, day, labels, setting)
 
 
+def _hep_job(args: tuple) -> tuple[str, bool]:
+    """Top-level (picklable) wrapper of write_hep for one session."""
+    data, out, pid, day, labels = args
+    return f"{pid}_day-{day}", write_hep(data, out, pid, day, labels)
+
+
 def _clean(data: Path, out: Path, pid: str, days: list[int]) -> None:
     """Clean each session of `pid` to out/clean/ (skipping existing files); failures are logged."""
     (out / "clean").mkdir(parents=True, exist_ok=True)
@@ -86,15 +93,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--extras-only", action="store_true",
                    help="only write the missing .extra.csv.gz (oscillations, eye movements) of sessions "
                         "whose main csv exists")
+    p.add_argument("--hep-only", action="store_true",
+                   help="only write the missing .hep.csv.gz (heartbeat-evoked potential) of sessions whose "
+                        "main csv exists")
     p.add_argument("--workers", type=int, default=3)
     a = p.parse_args(argv)
     if a.subset == "confirmation" and not a.settings:
         raise SystemExit("confirmation requires --settings: a frozen settings file")
     if a.clean_subset and not a.settings:
         raise SystemExit("--clean-subset requires --settings: the cleaned arm computes the frozen setting only")
-    side = "periph" if a.peripheral_only else "extra" if a.extras_only else None
-    if a.peripheral_only and a.extras_only:
-        raise SystemExit("--peripheral-only and --extras-only are two separate passes")
+    side = "periph" if a.peripheral_only else "extra" if a.extras_only else "hep" if a.hep_only else None
+    if a.peripheral_only + a.extras_only + a.hep_only > 1:
+        raise SystemExit("--peripheral-only, --extras-only and --hep-only are separate passes")
     if side and not a.settings:
         raise SystemExit("--peripheral-only and --extras-only require --settings, like confirmation")
     if side and a.clean_subset:
@@ -137,6 +147,20 @@ def main(argv: list[str] | None = None) -> None:
                         print(f"{pid}_day-{d}: periph {'ok' if ok else 'FAILED'}", flush=True)
                 t2 = time.time()
                 print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, peripheral {t2 - t1:.0f} s", flush=True)
+                continue
+            if a.hep_only:                            # never touches main csvs, clean arm or beats
+                labels = read_labels(data)
+                jobs = [(data, out / "sessions", pid, d, labels[labels.participant_id == pid])
+                        for pid in batch for d in days[pid]]
+                if a.workers > 1:
+                    with ProcessPoolExecutor(a.workers) as pool:
+                        done = list(pool.map(_hep_job, jobs))
+                else:
+                    done = [_hep_job(j) for j in jobs]
+                for stem, ok in done:
+                    print(f"{stem}: hep {'ok' if ok else 'FAILED'}", flush=True)
+                t2 = time.time()
+                print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, hep {t2 - t1:.0f} s", flush=True)
                 continue
             if a.extras_only:                         # never touches main csvs, clean arm or beats
                 labels = read_labels(data)

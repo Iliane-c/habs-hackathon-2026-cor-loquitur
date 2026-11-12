@@ -241,6 +241,8 @@ def test_extras_only_requires_settings_and_excludes_the_other_passes(tmp_path, s
         main(args(tmp_path, split_file, "--extras-only"))
     with pytest.raises(SystemExit, match="separate"):
         main(args(tmp_path, split_file, "--extras-only", "--peripheral-only", "--settings", "x"))
+    with pytest.raises(SystemExit, match="separate"):
+        main(args(tmp_path, split_file, "--extras-only", "--hep-only", "--settings", "x"))
 
 
 def test_extras_only_processes_sessions_with_a_main_table_and_deletes_its_downloads(tmp_path, split_file, monkeypatch):
@@ -255,3 +257,21 @@ def test_extras_only_processes_sessions_with_a_main_table_and_deletes_its_downlo
     assert (done / "P002_day-1.periph.csv.gz").read_text() == "periph"
     assert all((done / f"{s}.csv.gz").read_text() == "main" for s in ("P002_day-1", "P002_day-2", "P003_day-1"))
     assert not list((tmp_path / "out").rglob("*.beats.npy")) and not (tmp_path / "out" / "clean").exists()
+
+
+def test_hep_only_writes_the_missing_hep_tables_and_nothing_else(tmp_path, split_file, monkeypatch):
+    sf, calls, _, done = periph_setup(tmp_path, monkeypatch)
+    written = []
+
+    def fake_hep(data_dir, out, pid, day, labels):
+        written.append((pid, day))
+        (out / f"{pid}_day-{day}.hep.csv.gz").write_text("new")
+        return True
+    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("cor.batch.write_extra", lambda *a, **k: pytest.fail("no extra pass"))
+    monkeypatch.setattr("cor.batch.write_hep", fake_hep)
+    (done / "P003_day-1.hep.csv.gz").write_text("old")
+    main(args(tmp_path, split_file, "--settings", str(sf), "--hep-only", "--workers", "1"))
+    assert written == [("P002", 1), ("P002", 2)]
+    assert (done / "P003_day-1.hep.csv.gz").read_text() == "old"
+    assert not list((tmp_path / "data").rglob("*.bdf"))
