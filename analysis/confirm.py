@@ -100,7 +100,7 @@ def coverage(folder: Path, expected: set) -> dict:
     if log.exists():
         for line in log.read_text(encoding="utf-8").splitlines()[1:]:
             stem, _, rest = line.partition("\t")
-            if rest.startswith(("periph", "extra", "hep", "sdg", "series")):      # exploratory side files: the session keeps its table
+            if rest.startswith(("periph", "extra", "hep", "sdg", "series", "chan")):      # exploratory side files: the session keeps its table
                 periph.add(stem)
             elif stem.startswith("batch:"):
                 pids = set(stem.removeprefix("batch:").split(","))

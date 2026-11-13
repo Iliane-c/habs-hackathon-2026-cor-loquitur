@@ -2,7 +2,7 @@
 import numpy as np
 
 from cor.sdg import BANDS, REGIONS
-from cor.series import BODY_FS, body_table, series_table
+from cor.series import BODY_FS, body_table, channel_power, series_table
 
 FS = 250
 NAMES = ["Fz", "F3", "Cz", "C3", "Pz", "Oz"]
@@ -66,3 +66,17 @@ def test_body_table_keeps_a_missing_channel_as_nan():
     n = 30 * 1000
     tab = body_table({"fs": 1000, "n": n, "resp": np.full(n, np.nan), "gsr_uS": np.ones(n)})
     assert tab.resp.isna().all() and np.allclose(tab.eda, 1.0)
+
+
+def test_channel_power_gives_the_cleaned_log_power_of_every_electrode():
+    eeg = noise(40)
+    eeg[3] = 0.0                                                                # a dead electrode
+    beats = np.arange(0.5, 39.5, 0.8)
+    out = channel_power(eeg, NAMES, beats)
+    tab = series_table(eeg, NAMES, beats)
+    assert out["logpow"].shape == (len(BANDS), len(NAMES), len(tab)) and out["logpow"].dtype == np.float16
+    assert list(out["electrodes"]) == NAMES and list(out["bands"]) == list(BANDS) and np.allclose(out["t"], tab.t)
+    assert np.isnan(out["logpow"][:, 3]).all() and np.isfinite(np.delete(out["logpow"], 3, axis=1)).all()
+    alpha = list(BANDS).index("alpha")
+    frontal = 10 ** out["logpow"][alpha, :2].astype(float)                      # Fz and F3: the frontal region
+    assert np.allclose(frontal.mean(0), tab.powc_alpha_frontal, rtol=0.01)

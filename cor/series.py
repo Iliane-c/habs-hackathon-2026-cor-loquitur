@@ -21,6 +21,14 @@ as done):
   eda    skin conductance, low-passed at 1 Hz (uS)
 A missing channel is NaN. The heart is not written: the R peaks are in `<stem>.beats.npy`.
 The pupil is left out on purpose: it follows the luminance of the video.
+
+`<stem>.chan.npz` (cor.batch --channels-only, a pass of its own): the band power of every
+electrode, for a brain encoder that sees the scalp and not four regions:
+  t            window centres, as above
+  bands        the names of the bands
+  electrodes   the names of the electrodes, in the order of the recording
+  logpow       bands x electrodes x time, log10 of the power (uV^2) after the heartbeat-locked
+               template is subtracted (as powc_ above), float16; NaN for a dead electrode
 """
 from pathlib import Path
 
@@ -59,6 +67,18 @@ def series_table(eeg: np.ndarray, electrodes: list[str], t_peaks: np.ndarray, fs
     return pd.DataFrame(cols)
 
 
+def channel_power(eeg: np.ndarray, electrodes: list[str], t_peaks: np.ndarray, fs: float = FS) -> dict:
+    """The arrays of `<stem>.chan.npz` from EEG at `fs` Hz (uV) and the R-peak times (see the module docstring)."""
+    eeg = np.atleast_2d(eeg)
+    dead = np.ptp(eeg, axis=1) == 0
+    t, power = band_series(subtract_beats(filter_reference(eeg), t_peaks)[0], fs)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        logpow = np.log10(np.stack([power[b] for b in BANDS]).clip(1e-12))
+    logpow[:, dead] = np.nan
+    return {"t": t, "bands": np.array(list(BANDS)), "electrodes": np.array(list(electrodes)),
+            "logpow": logpow.astype(np.float16)}
+
+
 def body_table(sig: dict) -> pd.DataFrame:
     """Respiration and skin conductance of cor.peripheral.read_peripheral, filtered, at BODY_FS Hz."""
     fs, n = float(sig["fs"]), int(sig["n"])
@@ -87,5 +107,25 @@ def write_series(data_dir: Path, out: Path, pid: str, day: int) -> bool:
                                                                     float_format="%.6g"))
     except Exception as err:   # exploratory files: one bad session must not stop the pass
         log_failure(out, stem, f"series {type(err).__name__}: {err}")
+        return False
+    return True
+
+
+def _save_npz(path: Path, arrays: dict) -> None:
+    with open(path, "wb") as f:        # a file object: numpy adds no ".npz" to the tmp name
+        np.savez_compressed(f, **arrays)
+
+
+def write_channels(data_dir: Path, out: Path, pid: str, day: int) -> bool:
+    """Write `<stem>.chan.npz` atomically; a failure is logged as "chan <Error>" and returns False."""
+    stem = f"{pid}_day-{day}"
+    try:
+        bdf = Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+        eeg, electrodes, ecg, fs = read_bdf(bdf)
+        arrays = channel_power(np.ascontiguousarray(to_fs(eeg, fs)), electrodes, r_peaks(ecg, fs))
+        del eeg
+        _atomic(Path(out) / f"{stem}.chan.npz", lambda p: _save_npz(p, arrays))
+    except Exception as err:   # exploratory files: one bad session must not stop the pass
+        log_failure(out, stem, f"chan {type(err).__name__}: {err}")
         return False
     return True

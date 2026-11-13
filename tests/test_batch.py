@@ -315,3 +315,22 @@ def test_series_only_writes_the_missing_series_and_nothing_else(tmp_path, split_
     assert not list((tmp_path / "data").rglob("*.bdf"))
     with pytest.raises(SystemExit, match="separate"):
         main(args(tmp_path, split_file, "--settings", str(sf), "--series-only", "--sdg-only"))
+
+
+def test_channels_only_writes_the_missing_channel_files_and_nothing_else(tmp_path, split_file, monkeypatch):
+    sf, calls, _, done = periph_setup(tmp_path, monkeypatch)
+    written = []
+
+    def fake_channels(data_dir, out, pid, day):
+        written.append((pid, day))
+        (out / f"{pid}_day-{day}.chan.npz").write_text("new")
+        return True
+    monkeypatch.setattr("cor.batch.write_series", lambda *a, **k: pytest.fail("no series pass"))
+    monkeypatch.setattr("cor.batch.write_channels", fake_channels)
+    (done / "P003_day-1.chan.npz").write_text("old")
+    main(args(tmp_path, split_file, "--settings", str(sf), "--channels-only", "--workers", "1"))
+    assert written == [("P002", 1), ("P002", 2)]
+    assert (done / "P003_day-1.chan.npz").read_text() == "old"
+    assert not list((tmp_path / "data").rglob("*.bdf"))
+    with pytest.raises(SystemExit, match="separate"):
+        main(args(tmp_path, split_file, "--settings", str(sf), "--channels-only", "--series-only"))
