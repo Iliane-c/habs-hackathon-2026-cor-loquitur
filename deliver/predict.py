@@ -163,7 +163,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     pred.to_csv(out_dir / "predictions.csv", index=False)
     summary = {"model": {k: m.get(k) for k in ("features", "set", "trained_on", "expected", "code_version")},
                "fusion": None if multimodal is None else {k: multimodal["meta"].get(k) for k in
-                                                          ("trained_on", "expected", "code_version")},
+                                                          ("members", "trained_on", "expected", "code_version")},
                "fusion_failed_sessions": fusion_failed,
                "n_trials_by_model": {k: int(v) for k, v in pred.model.value_counts().items()} if len(pred) else {},
                "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),

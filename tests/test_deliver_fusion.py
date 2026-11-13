@@ -85,6 +85,23 @@ def test_rehearsal_sets_participants_aside_and_reports_who_answered():
     assert 0.5 < r["balanced_accuracy"] <= 1
 
 
+def test_an_ensemble_is_saved_in_one_file_and_gives_the_mean_of_its_members(tmp_path):
+    trials, sessions = table(8, True, seed=3)
+    trials, win, usable = all_windows(trials, sessions)
+    who = trials.participant_id.to_numpy()
+    members = [fit(trials, win, usable, epochs=2, seed=k) for k in (1, 2, 3)]
+    fusion.save_ensemble(members, {"model": "fusion", "members": 3}, tmp_path / "e.npz")
+    m = fusion.load(tmp_path / "e.npz")
+    assert len(m["members"]) == 3 and m["meta"]["members"] == 3 and isinstance(m["members"][0]["intercept"], float)
+    each = [fusion.predict_windows({**w, **lg}, win, usable, who) for w, lg in members]
+    assert not np.allclose(each[0], each[1], equal_nan=True)              # another seed is another model
+    p = fusion.predict_windows(m, win, usable, who)
+    assert np.allclose(p, np.mean(each, axis=0), atol=1e-6, equal_nan=True) and np.isnan(p[~usable]).all()
+    r = rehearse(trials, win, usable, n=2, epochs=2, n_boot=50, seeds=(1, 2))
+    assert r["members"] == 2 and r["n_participants"] == 2 and r["n_trials"] == 60
+    assert rehearse(trials, win, usable, n=2, epochs=2, n_boot=50)["members"] == 1
+
+
 def test_rehearsal_with_a_wider_alignment_keeps_the_set_aside_participants_out_of_it(monkeypatch):
     from deliver import train_fusion
     from pretrain import dense_windows

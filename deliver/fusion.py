@@ -10,8 +10,12 @@ used) and go into the logistic regression. A trial whose window cannot be used (
 recording, implausible heartbeat, missing channel) is left to the two-signal model of
 deliver/model.py, and to the trivial answer 0.5 when that one has no signal either.
 
-The file (deliver/fusion_model.npz) holds the weights of the encoders and of the regression, and a
-description (`meta`): no participant data.
+The delivered file holds several such models (members), trained with different seeds on the same
+participants: the probability delivered is the mean of theirs (analysis/ensemble.py).
+
+The file (deliver/fusion_model.npz) holds the weights of the encoders and of the regression of
+every member (`m<k>.<name>`; a file without prefix is a single model), and a description (`meta`):
+no participant data.
 """
 import json
 import sys
@@ -63,7 +67,12 @@ def embed(weights: dict, win: dict) -> np.ndarray:
 
 
 def predict_windows(model: dict, win: dict, usable: np.ndarray, participants: np.ndarray) -> np.ndarray:
-    """Probability of the high class for every trial; NaN where the window is unusable. No rating used."""
+    """Probability of the high class for every trial; NaN where the window is unusable. No rating used.
+
+    With `members` in the model, the mean of the probabilities of the members.
+    """
+    if "members" in model:
+        return np.mean([predict_windows(m, win, usable, participants) for m in model["members"]], axis=0)
     usable = np.asarray(usable, bool)
     p = np.full(len(usable), np.nan)
     if usable.any():
@@ -89,17 +98,33 @@ def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, ons
     return trial_windows(s, onsets)
 
 
-def save(weights: dict, logistic: dict, meta: dict, path: Path = MODEL_FILE) -> None:
-    """weights: the state of the encoders (`<modality>.<layer>.weight|bias`); logistic: scaler and coefficients."""
+def _arrays(weights: dict, logistic: dict) -> dict:
     arrays = {k: np.asarray(v, "float32") for k, v in weights.items()}
     arrays.update({k: np.asarray(logistic[k], float) for k in ("scaler_mean", "scaler_scale", "coef", "intercept")})
+    return arrays
+
+
+def save(weights: dict, logistic: dict, meta: dict, path: Path = MODEL_FILE) -> None:
+    """weights: the state of the encoders (`<modality>.<layer>.weight|bias`); logistic: scaler and coefficients."""
+    np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **_arrays(weights, logistic))
+
+
+def save_ensemble(members: list[tuple[dict, dict]], meta: dict, path: Path = MODEL_FILE) -> None:
+    """Several (weights, logistic) in one file, the arrays of member k under `m<k>.`."""
+    arrays = {f"m{k}.{name}": v for k, (w, lg) in enumerate(members) for name, v in _arrays(w, lg).items()}
     np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **arrays)
 
 
 def load(path: Path = MODEL_FILE) -> dict:
-    """The arrays of the file, `intercept` as a float and `meta` as a dict."""
+    """The arrays of the file, `intercept` as a float and `meta` as a dict; `members` for an ensemble."""
     with np.load(path, allow_pickle=False) as f:
         model = {k: f[k] for k in f.files}
-    model["meta"] = json.loads(str(model["meta"]))
-    model["intercept"] = float(model["intercept"])
+    meta = json.loads(str(model.pop("meta")))
+    if any(k.startswith("m0.") for k in model):
+        n = 1 + max(int(k.split(".", 1)[0][1:]) for k in model)
+        members = [{k.split(".", 1)[1]: v for k, v in model.items() if k.startswith(f"m{i}.")} for i in range(n)]
+        for m in members:
+            m["intercept"] = float(m["intercept"])
+        return {"members": members, "meta": meta}
+    model["meta"], model["intercept"] = meta, float(model["intercept"])
     return model
