@@ -76,8 +76,9 @@ le lancement doit être présentée comme exploratoire.
 | Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
 | Couplage des exposants 1/f de l'EEG et du cœur (session, jour à jour, blocs de 3 min) | Fait, sans téléchargement (battements déjà stockés), résultats en local | `analysis/exponents.py` |
 | Inventaire de tous les tests et corrections de Holm | À jour avec les analyses cerveau-cœur | `analysis/multiplicity.py` |
-| Réplication de H1 sur un jeu de données indépendant (FACED) | Script écrit et testé ; données téléchargées (123 participants, hors du dépôt) ; pas encore lancé | `analysis/faced.py` |
-| Figures, article, présentation | À faire | |
+| Réplication de H1 sur un jeu de données indépendant (FACED) | Lancée une seule fois le 12/11 sur les 123 participants (données hors du dépôt), résultats en local | `analysis/faced.py` |
+| Figures de l'article | Trois figures tirées des fichiers de résultats (effets, prédiction, modèle multimodal), en local | `analysis/figures.py` |
+| Article, présentation | À faire | |
 
 ### Résultats de l'exploration (aucune note regardée pour le choix)
 
@@ -122,8 +123,8 @@ python analysis/counter.py --sessions out/confirmation --split config/split_v1.j
 `analysis/multiplicity.py` ne refait aucun modèle : il relit les fichiers de résultats, et doit être
 relancé après tout nouveau test (`--folder out/confirmation --out out/confirmation/multiplicity.json`).
 
-La réplication sur FACED se lance en deux temps, et son modèle une seule fois, quand les 123
-participants sont extraits :
+La réplication sur FACED s'est lancée en deux temps, et son modèle une seule fois (le 12/11), une fois les 123
+participants extraits. Les commandes, pour mémoire (le modèle ne se relance pas) :
 
 ```bash
 python analysis/faced.py extract --data D:/FACED --out out/faced
@@ -266,8 +267,7 @@ les sessions manquantes.
 
 Les pistes de suite sont détaillées dans la section 9 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
 
-1. **Réplication FACED** : données prêtes, à lancer une seule fois.
-2. **Mise en commun** des résultats cerveau-cœur (couplage entre essais, HEP, SDG, exposants 1/f) dans
+1. **Mise en commun** des résultats cerveau-cœur (couplage entre essais, HEP, SDG, exposants 1/f) dans
    l'article, avec l'inventaire des tests de `analysis/multiplicity.py`.
 
 Le potentiel évoqué cardiaque, le modèle SDG et le couplage des exposants 1/f sont faits (section 5 bis).

@@ -9,6 +9,13 @@ Figure 1 (effects): the estimate and its 95 % interval for
   Only the first row of each panel is confirmatory; the others are exploratory and labelled so.
 Figure 2 (prediction, exploratory): balanced accuracy of the leak-free prediction of rated arousal
   per set of signals, participants and videos left out, with its 95 % interval.
+Figure 3 (multimodal model, exploratory): on the left, the balanced accuracy of the two-signal
+  model and of the multimodal model at each step that was kept (participants left out, the same
+  trials); on the right, what each change that was tried adds, as a paired difference on these
+  trials, with its 95 % interval. A filled dot is a difference whose interval excludes zero.
+  One of the changes uses an external dataset, BBBD (Madsen, Kuppa, Parra 2025, bioRxiv,
+  doi:10.1101/2025.04.29.651259; Zenodo, doi:10.5281/zenodo.19241964, CC-BY-4.0): it is cited on
+  the figure. Drawn only when the six result files of the model exist.
 
 Each figure is written as PNG and PDF, with the table of the plotted values next to it (CSV).
 The figures hold group estimates only, no participant data.
@@ -139,6 +146,81 @@ def figure_prediction(sets: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
+MODEL_FILES = ("fusion", "finetune", "scalp", "pretrain", "pretrain_seeds", "ensemble")
+
+
+def model_rows(r: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The steps of the multimodal model (levels) and the changes that were tried (paired differences).
+
+    r: the content of the MODEL_FILES, by name.
+    """
+    two, seeds, ens = r["fusion"]["models"]["heart_eda"], r["pretrain_seeds"], r["ensemble"]["models"]["fusion_pre"]
+    steps = pd.DataFrame([
+        ("heart_eda", "Cœur et conductance seuls", two["balanced_accuracy"], *two["ci"]),
+        ("fusion", "Fusion des quatre signaux", seeds["mean"]["fusion"], *seeds["mean_ci"]["fusion"]),
+        ("fusion_pre", "+ alignement sur plus d'enregistrements", seeds["mean"]["fusion_pre"],
+         *seeds["mean_ci"]["fusion_pre"]),
+        ("ensemble", "+ moyenne de cinq modèles (livré)", ens["ensemble"], *ens["ensemble_ci"]),
+    ], columns=["step", "label", "balanced_accuracy", "lo", "hi"])
+
+    def diff(name, label, d, kept):
+        return name, label, d["difference"], *d["ci"], bool(d["ci"][0] > 0), kept
+    pre = r["pretrain"]["differences"]
+    changes = pd.DataFrame([
+        diff("finetune", "Encodeurs entraînés avec les notes", r["finetune"]["differences"]["finetune_minus_fusion"], False),
+        diff("scalp", "Puissance de chaque électrode", r["scalp"]["differences"]["fusion_scalp_minus_fusion"], False),
+        diff("dense", "Alignement sur les enregistrements entiers", pre["fusion_dense_minus_fusion"], False),
+        diff("exploration", "+ participants d'exploration (5 graines)",
+             {"difference": seeds["mean_difference"], "ci": seeds["ci"]}, True),
+        diff("bbbd", "+ jeu externe BBBD", pre["fusion_bbbd_minus_fusion"], False),
+        diff("ensemble", "Moyenne de cinq modèles, contre un seul", ens, True),
+    ], columns=["change", "label", "difference", "lo", "hi", "excludes_zero", "kept"])
+    return steps, changes
+
+
+def figure_model(steps: pd.DataFrame, changes: pd.DataFrame, out: Path) -> None:
+    fig, (a, b) = plt.subplots(1, 2, figsize=(11.6, 3.5), facecolor=SURFACE, gridspec_kw={"width_ratios": (1, 1.25)})
+    for ax in (a, b):
+        _style(ax)
+        ax.set_axisbelow(True)
+        ax.xaxis.grid(True, color=GRID, lw=0.6)
+    comma = lambda v, f: f.format(v).replace(".", ",")   # noqa: E731
+    y = range(len(steps) - 1, -1, -1)
+    a.axvline(50, color=MUTED, lw=1)
+    for yi, r in zip(y, steps.itertuples()):
+        a.plot([100 * r.lo, 100 * r.hi], [yi, yi], color=SERIES[0], lw=2, solid_capstyle="round")
+        a.plot(100 * r.balanced_accuracy, yi, "o", ms=8, color=SURFACE, mec=SERIES[0], mew=2)
+        a.annotate(comma(100 * r.balanced_accuracy, "{:.1f} %"), (100 * r.hi, yi), xytext=(5, 0),
+                   textcoords="offset points", va="center", fontsize=8, color=INK)
+    a.set_yticks(list(y), list(steps.label), color=INK, fontsize=8.5)
+    a.set_ylim(-0.6, len(steps) - 0.4)
+    a.set_xlim(49, 100 * steps.hi.max() + 1.6)
+    a.set_xlabel("Exactitude équilibrée (%), le hasard est à 50 %", fontsize=8.5, color=MUTED)
+    a.set_title("Le modèle, étape par étape", loc="left", fontsize=10, color=INK, fontweight="bold")
+    y = range(len(changes) - 1, -1, -1)
+    b.axvline(0, color=MUTED, lw=1)
+    for yi, r in zip(y, changes.itertuples()):
+        b.plot([100 * r.lo, 100 * r.hi], [yi, yi], color=SERIES[0], lw=2, solid_capstyle="round")
+        b.plot(100 * r.difference, yi, "o", ms=8, color=SERIES[0] if r.excludes_zero else SURFACE, mec=SERIES[0], mew=2)
+        b.annotate(comma(round(100 * r.difference, 1) + 0.0, "{:+.1f}").replace("-", "−").replace("+0,0", "0,0"),
+                   (100 * r.hi, yi), xytext=(5, 0), textcoords="offset points",
+                   va="center", fontsize=8, color=INK)
+    b.set_yticks(list(y), list(changes.label), color=INK, fontsize=8.5)
+    b.set_ylim(-0.6, len(changes) - 0.4)
+    b.set_xlim(100 * changes.lo.min() - 0.3, 100 * changes.hi.max() + 0.8)
+    b.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}".replace("-", "−").replace(".", ",")))
+    b.set_xlabel("Écart d'exactitude (points), sur les mêmes essais", fontsize=8.5, color=MUTED)
+    b.set_title("Ce que chaque changement apporte", loc="left", fontsize=10, color=INK, fontweight="bold")
+    fig.text(0.01, 0.045, "Analyses exploratoires, personnes jamais vues, cible : note au-dessus de la médiane de la "
+             "personne. Barres : intervalles à 95 %. Point plein : l'intervalle exclut zéro.", fontsize=7.5, color=MUTED)
+    fig.text(0.01, 0.005, "BBBD : Madsen, Kuppa, Parra (2025), bioRxiv, doi:10.1101/2025.04.29.651259 ; données "
+             "Zenodo, doi:10.5281/zenodo.19241964.", fontsize=7.5, color=MUTED)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    for ext in ("png", "pdf"):
+        fig.savefig(out.with_suffix(f".{ext}"), dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--folder", required=True, help="folder holding the result files")
@@ -152,6 +234,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     sets = prediction_rows(_first(folder, "decode", "decode_first"))
     sets.to_csv(out / "figure2_prediction_sets.csv", index=False)
     figure_prediction(sets, out / "figure2_prediction")
+    if all((folder / f"{name}.json").exists() for name in MODEL_FILES):
+        steps, changes = model_rows({name: _first(folder, name) for name in MODEL_FILES})
+        steps.to_csv(out / "figure3_model_steps.csv", index=False)
+        changes.to_csv(out / "figure3_model_changes.csv", index=False)
+        figure_model(steps, changes, out / "figure3_model")
     print(f"wrote the figures in {out}")
 
 
