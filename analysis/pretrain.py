@@ -133,8 +133,14 @@ def train_mixed(data: list[dict], epochs: int, rng: np.random.Generator) -> dict
 
 
 def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
-        summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0) -> dict:
-    """Cross-validated scores with the four alignments and their paired differences (see the module docstring)."""
+        summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
+        names: Sequence[str] = NAMES, keep: dict | None = None) -> dict:
+    """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
+
+    `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
+    receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
+    """
+    names = [n for n in NAMES if n in names]
     torch.set_num_threads(4)
     torch.manual_seed(seed)
     rng = {n: np.random.default_rng(seed + i) for i, n in enumerate(NAMES)}
@@ -148,8 +154,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
     dense = [(fold_of.get(s["pid"]), dense_windows(s)) for s in sessions]
     more = [dense_windows(s) for s in extra]
-    proba = {n: np.full(len(trials), np.nan) for n in NAMES}
-    n_windows = {n: [] for n in NAMES}
+    proba = {n: np.full(len(trials), np.nan) for n in names}
+    n_windows = {n: [] for n in names}
     for k in range(K_FOLDS):
         train, test = np.flatnonzero(scored & (fold != k)), np.flatnonzero(scored & (fold == k))
         pre = usable & (fold != k)
@@ -157,7 +163,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         data = {"fusion": [{m: torch.from_numpy(win[m][pre & (sess == s)]) for m in MODALITIES}
                            for s in pd.unique(sess[pre])],
                 "fusion_dense": own, "fusion_pre": own + more, "fusion_bbbd": own + more + list(external)}
-        for name in NAMES:
+        for name in names:
             state = torch.get_rng_state()
             n_windows[name].append(sum(len(d["brain"]) for d in data[name]))
             fit = train_mixed if name == "fusion_bbbd" else train_encoders
@@ -168,9 +174,11 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
                 torch.set_rng_state(state)               # the alignment of the next fold stays that of fusion.py
     rows = np.flatnonzero(scored)
     rating = trials.arousal_c.to_numpy(float)
-    models = {n: decode.score(y[rows], proba[n][rows], who[rows], rating[rows], n_boot, seed, fold[rows]) for n in NAMES}
+    models = {n: decode.score(y[rows], proba[n][rows], who[rows], rating[rows], n_boot, seed, fold[rows]) for n in names}
     diffs = {f"{a}_minus_{b}": paired_difference(y[rows], proba[a][rows], proba[b][rows], who[rows], n_boot, seed)
-             for a, b in COMPARISONS}
+             for a, b in COMPARISONS if a in names and b in names}
+    if keep is not None:
+        keep.update(y=y[rows], who=who[rows], **{n: proba[n][rows] for n in names})
     return {"status": "complete", "exploratory": True, "window_s": [-PRE, POST], "step_s": STEP, "folds": K_FOLDS,
             "epochs": epochs, "n_sessions": len(sessions), "n_extra_sessions": len(extra),
             "n_extra_participants": len({s["pid"] for s in extra}),
@@ -181,7 +189,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             "models": models, "differences": diffs,
             "rule": {"text": "replace the delivered fusion only if fusion_bbbd minus fusion is positive and its "
                              "interval excludes zero",
-                     "replace_the_delivered_fusion": bool(diffs["fusion_bbbd_minus_fusion"]["ci"][0] > 0)}}
+                     "replace_the_delivered_fusion": (bool(diffs["fusion_bbbd_minus_fusion"]["ci"][0] > 0)
+                                                      if "fusion_bbbd_minus_fusion" in diffs else None)}}
 
 
 def main(argv: Sequence[str] | None = None) -> None:

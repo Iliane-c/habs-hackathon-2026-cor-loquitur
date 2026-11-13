@@ -1,0 +1,115 @@
+"""Does the gain of the alignment trained with the exploration participants hold on new draws? EXPLORATORY.
+
+    python analysis/pretrain_seeds.py --sessions out/confirmation --extra out/exploration_v2
+        --split config/split_v1.json --out out/confirmation/pretrain_seeds.json --seeds 1 2 3 4 5
+
+Run after the one-shot confirmatory analysis: every number here is exploratory. In
+analysis/pretrain.py (one draw, seed 0), `fusion_pre` (alignment on the whole recordings of the
+training participants and of the exploration participants) scored above the delivered `fusion`,
+with an interval that excluded zero. It was not the candidate of the rule of that run, it was one
+comparison among four, and the lower bound was close to zero. Here the two models are trained
+again with other seeds. A seed changes the groups of participants, the initial weights and the
+order of the batches, for both models at once; nothing else changes.
+
+Rule, written before the run: the gain holds only if the mean over the new seeds (1 to 5; seed 0
+is the run that suggested it and is not counted) of `fusion_pre` minus `fusion` is positive and
+its interval excludes zero. The interval resamples the participants, the same draw for every seed.
+The number of seeds with a positive difference is reported as well.
+
+One file per seed (target, participant and probabilities of the scored trials) is kept next to
+the output, so that an interrupted run resumes; these files are never committed. The output holds
+no value of a single participant or session.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT))
+import confirm  # noqa: E402
+import decode  # noqa: E402
+import pretrain  # noqa: E402
+from align import load_session  # noqa: E402
+from fusion import _stats  # noqa: E402
+
+MODELS = ("fusion", "fusion_pre")
+NEW_SEEDS = (1, 2, 3, 4, 5)
+
+
+def _balanced(stats: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    tp, pos, tn, neg = (stats[k][rows].sum(axis=-1) for k in range(4))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return 0.5 * (tp / pos + tn / neg)
+
+
+def summarise(runs: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
+    """Per seed and over the seeds: balanced accuracy of both models and their difference (see the module docstring)."""
+    ids = sorted(set().union(*(set(r["who"]) for r in runs.values())))
+    code = {p: i for i, p in enumerate(ids)}
+    draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))
+    everybody = np.arange(len(ids))
+    per_seed, boot = {}, []
+    for k, r in sorted(runs.items()):
+        codes = np.array([code[p] for p in r["who"]])
+        a, b = (_stats(r["y"], r[m], codes, len(ids)) for m in (MODELS[1], MODELS[0]))
+        d = _balanced(a, draws) - _balanced(b, draws)
+        boot.append(d)
+        per_seed[str(k)] = {MODELS[0]: float(_balanced(b, everybody)), MODELS[1]: float(_balanced(a, everybody)),
+                            "difference": float(_balanced(a, everybody) - _balanced(b, everybody)),
+                            "ci": [float(q) for q in np.nanpercentile(d, [2.5, 97.5])], "n_trials": int(len(r["y"]))}
+    diffs = [v["difference"] for v in per_seed.values()]
+    ci = [float(q) for q in np.nanpercentile(np.mean(boot, axis=0), [2.5, 97.5])]
+    return {"seeds": sorted(runs), "per_seed": per_seed, "n_participants": len(ids),
+            "mean": {m: float(np.mean([v[m] for v in per_seed.values()])) for m in MODELS},
+            "mean_difference": float(np.mean(diffs)), "ci": ci, "n_seeds_positive": int(np.sum(np.array(diffs) > 0)),
+            "rule": {"text": "the gain holds only if the mean over the new seeds of fusion_pre minus fusion is "
+                             "positive and its interval excludes zero",
+                     "the_gain_holds": bool(ci[0] > 0)}}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--sessions", required=True)
+    p.add_argument("--extra", required=True)
+    p.add_argument("--split", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--seeds", type=int, nargs="+", default=list(NEW_SEEDS))
+    p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    a = p.parse_args(argv)
+    cache = Path(a.out).with_suffix("")
+    cache.mkdir(parents=True, exist_ok=True)
+    todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
+    if todo:
+        folder = Path(a.sessions) / "sessions"
+        trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+        ecg_ok = confirm.session_ecg_ok(folder)
+        sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+        sessions = [s for s in sessions if s is not None]
+        allowed = set(json.loads(Path(a.split).read_text())["exploration"])
+        extra = [s for s in pretrain.load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
+        print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
+        for k in todo:
+            keep = {}
+            pretrain.run(trials, sessions, extra, seed=k, names=MODELS, n_boot=200, keep=keep)
+            with open(cache / f"seed{k}.npz.tmp", "wb") as f:
+                np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else float) for n, v in keep.items()})
+            (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
+            print(f"seed {k} done", flush=True)
+    runs = {}
+    for k in a.seeds:
+        with np.load(cache / f"seed{k}.npz", allow_pickle=False) as d:
+            runs[k] = {n: d[n] for n in d.files}
+    results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True, "models": list(MODELS),
+               **summarise(runs)}
+    Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
+    print(f"wrote {a.out}")
+
+
+if __name__ == "__main__":
+    main()
