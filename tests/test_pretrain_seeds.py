@@ -32,6 +32,7 @@ def test_summarise_sees_a_gain_shared_by_the_seeds_and_applies_the_rule():
     assert res["rule"]["the_gain_holds"] is True
     assert np.isclose(res["mean_difference"], np.mean([v["difference"] for v in res["per_seed"].values()]))
     assert np.isclose(res["mean"]["fusion_pre"] - res["mean"]["fusion"], res["mean_difference"])
+    assert all(res["mean_ci"][m][0] < res["mean"][m] < res["mean_ci"][m][1] for m in MODELS)
     assert res["ci"][1] - res["ci"][0] < res["per_seed"]["1"]["ci"][1] - res["per_seed"]["1"]["ci"][0] + 1e-9
 
 

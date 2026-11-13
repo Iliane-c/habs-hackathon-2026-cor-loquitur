@@ -85,6 +85,28 @@ def test_rehearsal_sets_participants_aside_and_reports_who_answered():
     assert 0.5 < r["balanced_accuracy"] <= 1
 
 
+def test_rehearsal_with_a_wider_alignment_keeps_the_set_aside_participants_out_of_it(monkeypatch):
+    from deliver import train_fusion
+    from pretrain import dense_windows
+    from test_fusion import session
+    trials, sessions = table(16, True, seed=2)
+    trials, win, usable = all_windows(trials, sessions)
+    dense = [(s["pid"], dense_windows(s)) for s in sessions]
+    more = [dense_windows(session(f"X{k:03d}", seed=700 + k)) for k in range(3)]
+    seen = []
+    real = train_fusion.train_encoders
+    monkeypatch.setattr(train_fusion, "train_encoders",
+                        lambda data, epochs, rng: (seen.append([len(d["brain"]) for d in data]), real(data, epochs, rng))[1])
+    r = rehearse(trials, win, usable, n=4, epochs=6, n_boot=100, dense=dense, more=more)
+    assert len(seen[0]) == 12 + 3 and min(seen[0]) > 100                 # whole sessions, without the four set aside
+    assert r["n_trials"] == 120 and r["share_trials_by_model"] == {"fusion": 1.0} and 0.5 < r["balanced_accuracy"] <= 1
+    weights, logistic = fit(trials, win, usable, epochs=2, align=[d for _, d in dense] + more)
+    assert logistic["n_alignment_sessions"] == 19 and logistic["n_alignment_windows"] == sum(seen[1])
+    assert logistic["n_windows"] == 480 and logistic["n_trials"] == 480   # the regression still reads the trials only
+    _, plain = fit(trials, win, usable, epochs=2)
+    assert plain["n_alignment_sessions"] == 16 and plain["n_alignment_windows"] == 480
+
+
 def test_process_lets_the_fusion_answer_where_it_can_and_the_two_signals_elsewhere(tmp_path, monkeypatch):
     data, out = tmp_path / "data", tmp_path / "out"
     data.mkdir()

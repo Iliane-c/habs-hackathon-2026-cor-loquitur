@@ -66,10 +66,11 @@ le lancement doit être présentée comme exploratoire.
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
 | Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
-| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), avec repli sur le modèle à deux signaux (cœur et peau) ; appelé par `process.py` | `deliver/`, `process.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration, avec repli sur le modèle à deux signaux (cœur et peau) ; appelé par `process.py` | `deliver/`, `process.py` |
 | Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `cor/series.py` |
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
 | Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
+| Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
 | Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
 | Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
@@ -165,6 +166,11 @@ analysis/
   inputs.py      entrées des modèles d'alignement et de fusion (sans torch, partagées avec deliver/)
   align.py       alignement contrastif du cerveau et du cœur, et ses contrôles (torch)
   fusion.py      modèle multimodal de l'arousal et sa comparaison avec le modèle à deux signaux (torch)
+  finetune.py    les notes améliorent-elles les encodeurs du modèle multimodal ? (torch)
+  scalp.py       le modèle multimodal avec la puissance de chaque électrode (torch)
+  pretrain.py    alignement entraîné sur plus d'enregistrements : sessions entières, exploration, BBBD (torch)
+  pretrain_seeds.py  vérification du gain de cet alignement sur cinq nouvelles graines (torch)
+  bbbd.py        séries du jeu externe BBBD, calculées comme pour HABS
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
@@ -205,6 +211,7 @@ les sessions manquantes.
   ils sont figés.
 - Ne pas modifier `cor/` pendant une extraction en cours : les tables seraient produites par deux versions
   du code.
+- **BBBD doit être cité à chaque usage** : Madsen, Kuppa, Parra (2025), bioRxiv, doi:10.1101/2025.04.29.651259 ; données : Zenodo, doi:10.5281/zenodo.19241964 (CC-BY-4.0). Ses fichiers restent hors du dépôt. Il n'entre pas dans le modèle livré.
 - **FACED doit être cité à chaque usage** (script, résultat, figure, article, diapositive) : Chen et al.
   2023 et le dépôt Synapse syn50614194. Ses fichiers restent hors du dépôt, ne sont jamais commités, et
   ne sont jamais mélangés aux enregistrements de HABS : c'est une réplication à part.

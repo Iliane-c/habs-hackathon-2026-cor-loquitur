@@ -54,12 +54,13 @@ def summarise(runs: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
     code = {p: i for i, p in enumerate(ids)}
     draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))
     everybody = np.arange(len(ids))
-    per_seed, boot = {}, []
+    per_seed, boot, levels = {}, [], {m: [] for m in MODELS}
     for k, r in sorted(runs.items()):
         codes = np.array([code[p] for p in r["who"]])
         a, b = (_stats(r["y"], r[m], codes, len(ids)) for m in (MODELS[1], MODELS[0]))
         d = _balanced(a, draws) - _balanced(b, draws)
         boot.append(d)
+        levels[MODELS[0]].append(_balanced(b, draws)), levels[MODELS[1]].append(_balanced(a, draws))
         per_seed[str(k)] = {MODELS[0]: float(_balanced(b, everybody)), MODELS[1]: float(_balanced(a, everybody)),
                             "difference": float(_balanced(a, everybody) - _balanced(b, everybody)),
                             "ci": [float(q) for q in np.nanpercentile(d, [2.5, 97.5])], "n_trials": int(len(r["y"]))}
@@ -67,6 +68,7 @@ def summarise(runs: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
     ci = [float(q) for q in np.nanpercentile(np.mean(boot, axis=0), [2.5, 97.5])]
     return {"seeds": sorted(runs), "per_seed": per_seed, "n_participants": len(ids),
             "mean": {m: float(np.mean([v[m] for v in per_seed.values()])) for m in MODELS},
+            "mean_ci": {m: [float(q) for q in np.nanpercentile(np.mean(v, axis=0), [2.5, 97.5])] for m, v in levels.items()},
             "mean_difference": float(np.mean(diffs)), "ci": ci, "n_seeds_positive": int(np.sum(np.array(diffs) > 0)),
             "rule": {"text": "the gain holds only if the mean over the new seeds of fusion_pre minus fusion is "
                              "positive and its interval excludes zero",
