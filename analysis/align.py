@@ -140,6 +140,8 @@ def load_session(folder: Path, stem: str, trials: pd.DataFrame) -> dict | None:
     resp = np.full((len(series) + 1) * BODY_FS, np.nan)
     n = min(len(resp), len(body))
     resp[:n] = body.resp.to_numpy(float)[:n]
+    eda = np.full(len(resp), np.nan)
+    eda[:n] = body.eda.to_numpy(float)[:n]
     gamma = power("powc", ["gamma"])
     inputs = {"raw": power("pow", BANDS), "clean": power("powc", BANDS), "gamma": gamma,
               "residual": power("powc", SLOW_BANDS)}
@@ -149,6 +151,7 @@ def load_session(folder: Path, stem: str, trials: pd.DataFrame) -> dict | None:
     return {"pid": stem.split("_")[0], "session": stem, "onset": trials.onset.to_numpy(float),
             "video": trials.video.to_numpy(), "h": heart[0], "bad": heart[1] | ~np.isfinite(resp),
             "resp": np.nan_to_num(_z(resp)).astype("float32"),
+            "eda": np.nan_to_num(_z(eda)).astype("float32"), "eda_bad": ~np.isfinite(eda),     # analysis/fusion.py
             **{k: v.astype("float32") for k, v in inputs.items()}}
 
 
