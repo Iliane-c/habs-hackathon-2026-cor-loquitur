@@ -16,6 +16,20 @@ def filter_reference(eeg: np.ndarray) -> np.ndarray:
     return eeg - eeg.mean(axis=0)
 
 
+def subtract_beats(eeg: np.ndarray, t_peaks: np.ndarray, n_neighbours: int = 30) -> tuple[np.ndarray, int]:
+    """Subtract the beat-locked template from EEG at FS Hz (see clean_session); the EEG and the beats corrected."""
+    centres = np.round(np.asarray(t_peaks, float) * FS).astype(int)
+    centres = centres[(centres + EPOCH[0] >= 0) & (centres + EPOCH[1] <= eeg.shape[1])]
+    out = eeg.copy()
+    if len(centres) > 1:
+        epochs = np.stack([eeg[:, c + EPOCH[0]:c + EPOCH[1]] for c in centres])   # beats x ch x 101
+        for i, c in enumerate(centres):
+            others = np.delete(np.arange(len(centres)), i)
+            near = others[np.argsort(np.abs(centres[others] - c), kind="stable")[:n_neighbours]]
+            out[:, c + EPOCH[0]:c + EPOCH[1]] -= epochs[near].mean(axis=0)
+    return out, (len(centres) if len(centres) > 1 else 0)
+
+
 def clean_session(bdf: Path, out_npz: Path, n_neighbours: int = 30) -> dict:
     """Filter 0.5-48 Hz, average-reference, then subtract a beat-locked template per beat.
 
@@ -40,16 +54,7 @@ def clean_session(bdf: Path, out_npz: Path, n_neighbours: int = 30) -> dict:
     eeg = filter_reference(to_fs(eeg, ecg_fs))        # its anti-alias filter lies above 48 Hz
 
     t = r_peaks(ecg, ecg_fs)
-    centres = np.round(t * FS).astype(int)
-    centres = centres[(centres + EPOCH[0] >= 0) & (centres + EPOCH[1] <= eeg.shape[1])]
-    out = eeg.copy()
-    if len(centres) > 1:
-        epochs = np.stack([eeg[:, c + EPOCH[0]:c + EPOCH[1]] for c in centres])   # beats x ch x 101
-        for i, c in enumerate(centres):
-            others = np.delete(np.arange(len(centres)), i)
-            near = others[np.argsort(np.abs(centres[others] - c), kind="stable")[:n_neighbours]]
-            out[:, c + EPOCH[0]:c + EPOCH[1]] -= epochs[near].mean(axis=0)
-    n_corrected = len(centres) if len(centres) > 1 else 0
+    out, n_corrected = subtract_beats(eeg, t, n_neighbours)
 
     Path(out_npz).parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(out_npz).with_name(Path(out_npz).name + ".tmp")

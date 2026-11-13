@@ -10,6 +10,7 @@ from cor.clean import clean_session
 from cor.extra import write_extra
 from cor.hep import write_hep
 from cor.sdg import write_sdg
+from cor.series import write_series
 from cor.extract import log_failure, read_labels, run, write_peripheral
 from cor.split import REPO
 
@@ -71,6 +72,12 @@ def _sdg_job(args: tuple) -> tuple[str, bool]:
     return f"{pid}_day-{day}", write_sdg(data, out, pid, day)
 
 
+def _series_job(args: tuple) -> tuple[str, bool]:
+    """Top-level (picklable) wrapper of write_series for one session."""
+    data, out, pid, day = args
+    return f"{pid}_day-{day}", write_series(data, out, pid, day)
+
+
 def _clean(data: Path, out: Path, pid: str, days: list[int]) -> None:
     """Clean each session of `pid` to out/clean/ (skipping existing files); failures are logged."""
     (out / "clean").mkdir(parents=True, exist_ok=True)
@@ -106,15 +113,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--sdg-only", action="store_true",
                    help="only write the missing .sdg.csv.gz (continuous band power for the brain-heart model) "
                         "of sessions whose main csv exists")
+    p.add_argument("--series-only", action="store_true",
+                   help="only write the missing .series.csv.gz and .body.csv.gz (continuous brain and body "
+                        "series for the alignment model) of sessions whose main csv exists")
     p.add_argument("--workers", type=int, default=3)
     a = p.parse_args(argv)
     if a.subset == "confirmation" and not a.settings:
         raise SystemExit("confirmation requires --settings: a frozen settings file")
     if a.clean_subset and not a.settings:
         raise SystemExit("--clean-subset requires --settings: the cleaned arm computes the frozen setting only")
-    side = "periph" if a.peripheral_only else "extra" if a.extras_only else "hep" if a.hep_only         else "sdg" if a.sdg_only else None
-    if a.peripheral_only + a.extras_only + a.hep_only + a.sdg_only > 1:
-        raise SystemExit("--peripheral-only, --extras-only, --hep-only and --sdg-only are separate passes")
+    side = "periph" if a.peripheral_only else "extra" if a.extras_only else "hep" if a.hep_only         else "sdg" if a.sdg_only else "series" if a.series_only else None
+    if a.peripheral_only + a.extras_only + a.hep_only + a.sdg_only + a.series_only > 1:
+        raise SystemExit("--peripheral-only, --extras-only, --hep-only, --sdg-only and --series-only are separate passes")
     if side and not a.settings:
         raise SystemExit("--peripheral-only and --extras-only require --settings, like confirmation")
     if side and a.clean_subset:
@@ -183,6 +193,18 @@ def main(argv: list[str] | None = None) -> None:
                     print(f"{stem}: sdg {'ok' if ok else 'FAILED'}", flush=True)
                 t2 = time.time()
                 print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, sdg {t2 - t1:.0f} s", flush=True)
+                continue
+            if a.series_only:                         # never touches main csvs, clean arm or beats
+                jobs = [(data, out / "sessions", pid, d) for pid in batch for d in days[pid]]
+                if a.workers > 1:
+                    with ProcessPoolExecutor(a.workers) as pool:
+                        done = list(pool.map(_series_job, jobs))
+                else:
+                    done = [_series_job(j) for j in jobs]
+                for stem, ok in done:
+                    print(f"{stem}: series {'ok' if ok else 'FAILED'}", flush=True)
+                t2 = time.time()
+                print(f"batch {i // a.batch + 1}: download {t1 - t0:.0f} s, series {t2 - t1:.0f} s", flush=True)
                 continue
             if a.extras_only:                         # never touches main csvs, clean arm or beats
                 labels = read_labels(data)
