@@ -1,0 +1,211 @@
+"""Does the multimodal model gain from an alignment trained on more recordings? EXPLORATORY.
+
+    python analysis/pretrain.py --sessions out/confirmation --extra out/exploration_v2
+        --external out/bbbd --split config/split_v1.json --out out/confirmation/pretrain.json
+
+Run after the one-shot confirmatory analysis: every number here is exploratory. The alignment of
+the delivered fusion (analysis/fusion.py) needs no rating, but it only sees the windows of the
+rated videos of the training participants. Here it sees more, and nothing else changes: same
+encoders, same number of epochs and of windows per batch, same logistic regression on the same
+trial windows, same trials and same five groups of participants (the first alignment of each
+fold is the one of fusion.py, so `fusion` is the number of fusion.json again).
+
+Models:
+  fusion        alignment on the trial windows of the training participants: the delivered model
+  fusion_dense  alignment on windows of the same length taken every STEP s through the whole
+                recordings of the training participants
+  fusion_pre    the same, plus the recordings of the exploration participants
+  fusion_bbbd   the same, plus an external dataset, BBBD (the candidate)
+The participants of the test group never enter an alignment. The exploration participants are
+not in the confirmation set; their ratings are not read. FACED cannot be used here: it has the
+EEG only, and the alignment needs the body of the same person.
+
+BBBD: Madsen J, Kuppa N, Parra LC (2025), bioRxiv, doi:10.1101/2025.04.29.651259; data on Zenodo,
+doi:10.5281/zenodo.19241964 (CC-BY-4.0); files written by analysis/bbbd.py. It must be cited
+wherever these results appear. It has the EEG and the heart, the respiration for a part of its
+participants and never the skin; its videos are educational. Its windows are cut inside each
+recording (one video); the recordings of one participant and session form one session. A batch
+holds sessions that have the same signals, and each modality is aligned with the mean of the
+others that were recorded (`train_mixed`). The encoders, the number of epochs and the batch size
+do not change; an epoch is longer since it goes once through every session.
+
+Rule, written before the run: the delivered fusion is replaced by `fusion_bbbd` only if
+`fusion_bbbd` minus `fusion` is positive and its interval excludes zero. The other differences
+say what each addition is worth: the windows outside the trials, the exploration participants,
+the external dataset.
+The output holds no value of a single participant or session.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT))
+import confirm  # noqa: E402
+import decode  # noqa: E402
+from align import EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder, load_session  # noqa: E402
+from fusion import (DELIVERED, MODALITIES, _logistic, all_windows, centre_rows, embed, loo_loss,  # noqa: E402
+                    paired_difference, train_encoders)
+from inputs import POST, PRE, session_inputs, trial_windows  # noqa: E402
+
+STEP = 5                        # s between two windows of the dense alignment
+NAMES = ("fusion", "fusion_dense", "fusion_pre", "fusion_bbbd")
+COMPARISONS = (("fusion_bbbd", "fusion"), ("fusion_pre", "fusion"), ("fusion_dense", "fusion"),
+               ("fusion_bbbd", "fusion_pre"))
+OPTIONAL = ("resp", "eda")      # columns of the body table that an external dataset may not have
+NO_TRIALS = pd.DataFrame({"onset": [], "video": []})
+
+
+def dense_windows(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
+    """Per modality, the usable windows of PRE + POST s taken every `step` s through the session."""
+    win, ok = trial_windows(s, np.arange(PRE, len(s["clean"]) - POST + 2, step))
+    return {m: torch.from_numpy(win[m][ok]) for m in MODALITIES}
+
+
+def load_extra(folder: Path) -> list[dict]:
+    """The sessions of a folder that have their series and a usable heart; no rating is read."""
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, NO_TRIALS) for stem in ecg_ok.index[ecg_ok]]
+    return [s for s in sessions if s is not None]
+
+
+def load_external(folder: Path) -> list[dict]:
+    """Per participant and session of an external dataset: `pid` and the windows of the recorded modalities.
+
+    The files are those of analysis/bbbd.py; an empty column of the body table is a missing modality.
+    """
+    folder, groups = Path(folder), {}
+    for f in sorted(folder.glob("*.series.csv.gz")):
+        stem = f.name.removesuffix(".series.csv.gz")
+        body = pd.read_csv(folder / f"{stem}.body.csv.gz")
+        missing = [m for m in OPTIONAL if body[m].isna().all()]
+        s = session_inputs(pd.read_csv(f), body.fillna({m: 0.0 for m in missing}), np.load(folder / f"{stem}.beats.npy"),
+                           stem, np.empty(0), np.empty(0))
+        if s is None:
+            continue
+        win = {m: v for m, v in dense_windows(s).items() if m not in missing}
+        groups.setdefault(stem.rsplit("_", 1)[0], []).append(win)
+    out = []
+    for name, wins in groups.items():
+        common = [m for m in MODALITIES if all(m in w for w in wins)]
+        out.append({"pid": name.split("_")[0], **{m: torch.cat([w[m] for w in wins]) for m in common}})
+    return out
+
+
+def train_mixed(data: list[dict], epochs: int, rng: np.random.Generator) -> dict[str, Encoder]:
+    """fusion.train_encoders for sessions that do not all have every modality (see the module docstring)."""
+    data = [d for d in data if len(d["brain"]) >= 4]
+    enc = {m: Encoder(data[0]["brain"].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
+    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t], 1e-3, weight_decay=1e-4)
+    kinds = {}
+    for i, d in enumerate(data):
+        kinds.setdefault(tuple(m for m in MODALITIES if m in d), []).append(i)
+    assert all(len(mods) >= 2 for mods in kinds), "a session has a single modality"
+    for _ in range(epochs):
+        batches = []
+        for mods, rows in kinds.items():
+            order = rng.permutation(rows)
+            batches += [(mods, order[i:i + SESSIONS_PER_BATCH]) for i in range(0, len(order), SESSIONS_PER_BATCH)]
+        for b in rng.permutation(len(batches)):
+            mods, rows = batches[b]
+            picks, group = [], []
+            for j, k in enumerate(rows):
+                n = len(data[k]["brain"])
+                pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
+                picks.append((k, pick)), group.extend([j] * len(pick))
+            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks])) for m in mods]
+            loss = loo_loss(z, torch.tensor(group), log_t)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            with torch.no_grad():
+                log_t.clamp_(0, np.log(100.0))
+    return {m: e.eval() for m, e in enc.items()}
+
+
+def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
+        summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Cross-validated scores with the four alignments and their paired differences (see the module docstring)."""
+    torch.set_num_threads(4)
+    torch.manual_seed(seed)
+    rng = {n: np.random.default_rng(seed + i) for i, n in enumerate(NAMES)}
+    trials, win, usable = all_windows(trials, sessions)
+    who, sess = trials.participant_id.to_numpy(), trials.session.to_numpy()
+    pids = sorted(set(who))
+    assert not {s["pid"] for s in extra} & set(pids), "an extra participant is in the scored set"
+    fold_of = dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))
+    fold = np.array([fold_of[p] for p in who])
+    y = trials.y.to_numpy(float)
+    scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
+    dense = [(fold_of.get(s["pid"]), dense_windows(s)) for s in sessions]
+    more = [dense_windows(s) for s in extra]
+    proba = {n: np.full(len(trials), np.nan) for n in NAMES}
+    n_windows = {n: [] for n in NAMES}
+    for k in range(K_FOLDS):
+        train, test = np.flatnonzero(scored & (fold != k)), np.flatnonzero(scored & (fold == k))
+        pre = usable & (fold != k)
+        own = [d for f, d in dense if f is not None and f != k]
+        data = {"fusion": [{m: torch.from_numpy(win[m][pre & (sess == s)]) for m in MODALITIES}
+                           for s in pd.unique(sess[pre])],
+                "fusion_dense": own, "fusion_pre": own + more, "fusion_bbbd": own + more + list(external)}
+        for name in NAMES:
+            state = torch.get_rng_state()
+            n_windows[name].append(sum(len(d["brain"]) for d in data[name]))
+            fit = train_mixed if name == "fusion_bbbd" else train_encoders
+            emb = embed(fit(data[name], epochs, rng[name]), win)
+            x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
+            proba[name][test] = _logistic(x, y, train, test)
+            if name != "fusion":
+                torch.set_rng_state(state)               # the alignment of the next fold stays that of fusion.py
+    rows = np.flatnonzero(scored)
+    rating = trials.arousal_c.to_numpy(float)
+    models = {n: decode.score(y[rows], proba[n][rows], who[rows], rating[rows], n_boot, seed, fold[rows]) for n in NAMES}
+    diffs = {f"{a}_minus_{b}": paired_difference(y[rows], proba[a][rows], proba[b][rows], who[rows], n_boot, seed)
+             for a, b in COMPARISONS}
+    return {"status": "complete", "exploratory": True, "window_s": [-PRE, POST], "step_s": STEP, "folds": K_FOLDS,
+            "epochs": epochs, "n_sessions": len(sessions), "n_extra_sessions": len(extra),
+            "n_extra_participants": len({s["pid"] for s in extra}),
+            "n_external_sessions": len(external), "n_external_participants": len({d["pid"] for d in external}),
+            "n_external_sessions_by_modalities": {"+".join(k): int(v) for k, v in pd.Series(
+                [tuple(m for m in MODALITIES if m in d) for d in external], dtype=object).value_counts().items()},
+            "mean_alignment_windows": {n: float(np.mean(v)) for n, v in n_windows.items()},
+            "models": models, "differences": diffs,
+            "rule": {"text": "replace the delivered fusion only if fusion_bbbd minus fusion is positive and its "
+                             "interval excludes zero",
+                     "replace_the_delivered_fusion": bool(diffs["fusion_bbbd_minus_fusion"]["ci"][0] > 0)}}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--sessions", required=True)
+    p.add_argument("--extra", required=True, help="output folder of the exploration set (cor.batch --series-only)")
+    p.add_argument("--external", required=True, help="output folder of analysis/bbbd.py")
+    p.add_argument("--split", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    a = p.parse_args(argv)
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    allowed = set(json.loads(Path(a.split).read_text())["exploration"])
+    extra = [s for s in load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
+    external = load_external(Path(a.external) / "sessions")
+    print(f"{len(sessions)} sessions, {len(extra)} extra sessions, {len(external)} external sessions", flush=True)
+    results = {"code_version": confirm.code_version(), **run(trials, sessions, extra, external)}
+    Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
+    print(f"wrote {a.out}")
+
+
+if __name__ == "__main__":
+    main()

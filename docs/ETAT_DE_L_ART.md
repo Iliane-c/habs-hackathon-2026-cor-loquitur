@@ -303,6 +303,91 @@ couche supervisée au-dessus des encodeurs.
    décalage temporel entre le cerveau et le corps, et un encodeur EEG déjà pré-entraîné.
 4. Les scores réalistes sur des personnes jamais vues restent modestes, même pour les modèles publiés.
 
+## 11. D'autres données pour pré-entraîner l'alignement
+
+Ajouté le 13 novembre 2026. Question : quels enregistrements publics peuvent servir à entraîner
+l'alignement cerveau-corps avant de l'appliquer à HABS ? L'alignement ne demande aucune note. Il demande
+en revanche que le cerveau et le corps soient enregistrés en même temps chez la même personne : au minimum
+l'EEG et le cœur, au mieux aussi la respiration et la peau. Un jeu qui n'a que l'EEG ne peut pas servir à
+l'alignement lui-même.
+
+Niveau de lecture : pages des dépôts et résumés, par recherche web. Les chiffres marqués « à vérifier »
+diffèrent d'une source à l'autre ou n'ont pas été lus dans l'article d'origine.
+
+### 11.1 EEG, cœur, respiration et peau : les mêmes signaux que HABS
+
+| Jeu | Personnes | Signaux | Tâche | Accès |
+|---|---|---|---|---|
+| [MPED](https://github.com/Tengfei000/MPED) (Song et al. 2019, IEEE Access) | 23 (30 selon une source, à vérifier) | EEG 62 électrodes, ECG, respiration, peau | 28 vidéos, 7 émotions | Licence à signer et à envoyer aux auteurs |
+| MAHNOB-HCI (Soleymani et al. 2012) | 27 exploitables | EEG 32 électrodes, ECG, respiration, peau, température, regard | 20 extraits vidéo | Compte à demander, contrat d'utilisation à signer |
+| DEAP (Koelstra et al. 2012) | 32 | EEG 32 électrodes, respiration, peau, pouls au doigt (pas d'ECG) | 40 clips d'une minute | Contrat signé envoyé aux auteurs |
+| [MMME](https://arxiv.org/abs/2506.09834) (2025, préprint) | à vérifier | EEG, ECG, pouls, respiration, peau, température | Micro-expressions du visage | Disponibilité non vérifiée |
+
+- MPED est le plus proche de HABS : mêmes quatre signaux, même nombre d'électrodes, vidéos émotionnelles.
+- Les trois premiers sont petits (23 à 32 personnes) et demandent un contrat signé, souvent par un
+  responsable d'équipe titulaire. Le délai de réponse n'est pas garanti.
+- DEAP donne le pouls au doigt à la place de l'ECG. Les intervalles entre battements s'en déduisent, avec
+  moins de précision.
+
+### 11.2 EEG et cœur, sans la peau
+
+| Jeu | Personnes | Signaux | Tâche | Accès |
+|---|---|---|---|---|
+| [BBBD](https://zenodo.org/records/19241964) (Madsen, Kuppa, Parra 2025, préprint bioRxiv) | 178 au total ; 151 avec EEG et ECG, dont 91 avec la respiration | EEG 64 électrodes, ECG, respiration, mouvements des yeux, pupille, tête | Vidéos éducatives d'environ 3 min, attention manipulée | Zenodo, CC BY 4.0, 27 Go, téléchargement direct |
+| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité (128 électrodes, à vérifier), ECG, EMG | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
+| [EVA-MED](https://arxiv.org/abs/2503.16584) (2025, Scientific Data) | 64 | EEG, ECG, intervalle de pouls | Vidéos émotionnelles et test de stress | Dépôt et licence à vérifier |
+| [Pavlov et al. 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9206021/) (OpenNeuro ds003838) | 86 (moins avec tous les signaux) | EEG 64 électrodes, ECG, pouls, pupille | Mémoire de chiffres et repos | OpenNeuro ; licence CC0 ou CC BY-NC selon la source, à vérifier |
+| [AMIGOS](https://www.eecs.qmul.ac.uk/mmv/datasets/amigos/index.html) (Miranda-Correa et al. 2021) | 40 | EEG 14 électrodes (à vérifier), ECG, peau | 16 vidéos courtes, 4 longues | Contrat signé |
+| DREAMER (Katsigiannis et Ramzan 2018) | 23 | EEG 14 électrodes, ECG | 18 extraits de films | Demande écrite aux auteurs |
+
+- BBBD est le plus grand et le plus ouvert, avec une licence qui n'exige que la citation. Lu dans les
+  archives elles-mêmes : la première des cinq expériences n'a que les yeux ; les quatre autres ont l'EEG et
+  l'ECG (151 personnes, environ 65 h d'EEG d'après les auteurs) ; seules les deux dernières ont la
+  respiration (91 personnes). Les signaux sont à 128 Hz, un fichier par vidéo.
+- Ses limites : pas de signal de la peau, respiration absente pour une partie des personnes, et des vidéos
+  éducatives, donc peu d'émotion.
+- DENS est petit mais libre de droits, avec des films émotionnels.
+- AMIGOS et DREAMER utilisent un casque à 14 électrodes : la couverture du scalp est plus pauvre.
+
+### 11.3 Ce qui ne convient pas, ou seulement de loin
+
+- **Casques grand public** : [K-EmoCon](https://arxiv.org/abs/2005.04120) (une électrode),
+  [Emognition](https://link.springer.com/10.1038/s41597-022-01262-0) (quatre électrodes),
+  [PhyMER](https://sites.google.com/view/phymer-dataset) (14 électrodes). Trop loin d'un EEG à 62 électrodes.
+- **Le sommeil** : les corpus de SleepFM (MESA, MrOS, SHHS et d'autres, plusieurs milliers de nuits chacun)
+  ont l'EEG, l'ECG et la respiration. L'accès passe par une inscription et une demande par jeu. L'état est
+  très différent (sommeil), l'EEG a peu d'électrodes et la peau manque.
+- **L'EEG seul** : FACED (123 personnes), le Healthy Brain Network (plus de 3 000 enfants et jeunes,
+  128 électrodes, films), LEMON (227 personnes, 62 électrodes, repos ; la physiologie semble enregistrée
+  pendant l'IRM et non pendant l'EEG, à vérifier). Ils ne peuvent servir qu'à l'encodeur du cerveau, par
+  une autre méthode que l'alignement.
+- **Un encodeur EEG déjà pré-entraîné** remplace ce dernier cas : [REVE](https://arxiv.org/abs/2510.21585)
+  (NeurIPS 2025) est entraîné sur 25 000 personnes et 60 000 h, accepte n'importe quel montage, et ses
+  poids sont publiés. CBraMod et LaBraM sont des alternatives. Les licences des poids restent à lire.
+
+### 11.4 Les obstacles communs
+
+- **Le montage.** Les électrodes diffèrent d'un jeu à l'autre. Une entrée résumée par région du scalp se
+  calcule sur tout montage qui couvre ces régions ; une entrée par électrode ne se transfère pas.
+- **Les signaux manquants.** Hors MPED et MAHNOB-HCI, il manque au moins un signal. Il faut un alignement
+  qui accepte une modalité absente.
+- **L'état.** Des vidéos éducatives ou le sommeil ne provoquent pas les mêmes réponses que des vidéos
+  émotionnelles. Ce que l'alignement y apprend peut ne pas se transférer.
+- **Les droits.** Un contrat signé interdit en général de redistribuer les données. Il faut lire s'il
+  autorise la publication de poids entraînés dessus. Chaque jeu doit être cité à chaque usage.
+- **La taille.** Les jeux émotionnels ouverts ajoutent quelques dizaines de personnes chacun. Seul BBBD
+  approche la taille de HABS. Aucun ne change l'ordre de grandeur.
+
+### 11.5 Ce que nous en retenons
+
+1. Premier choix : BBBD. Ouvert, téléchargeable tout de suite, 151 personnes utilisables, avec deux ou
+   trois de nos quatre signaux selon l'expérience.
+2. Deuxième choix : DENS, libre de droits, petit, émotionnel.
+3. MPED et MAHNOB-HCI sont les plus proches de HABS, mais demandent un contrat signé et un délai.
+4. Pour l'encodeur du cerveau seul, un modèle déjà pré-entraîné (REVE) est plus réaliste que de
+   pré-entraîner nous-mêmes sur de l'EEG seul.
+5. Le sommeil est écarté : trop loin de notre tâche pour le temps qui reste.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
@@ -331,5 +416,10 @@ Les autres sources sont liées dans le texte, avec leur niveau de lecture.
 - Cheng, Goh, Dogrusoz, Tuzel, Azemi (2020). arXiv:2007.04871 (extrait).
 - Khan et al. (2025). arXiv:2508.02417 (résumé, préprint).
 - Cui et al. (2025). PhysioSync. arXiv:2504.17163 (partiel, préprint).
+- Madsen, Kuppa, Parra (2025). BBBD. bioRxiv. doi:10.1101/2025.04.29.651259 ; Zenodo
+  doi:10.5281/zenodo.19241964 (page du dépôt).
+- Song, Zheng, Lu et al. (2019). MPED. *IEEE Access* 7, 12177-12191 (page du dépôt).
+- Miranda-Correa, Abadi, Sebe, Patras (2021). AMIGOS. *IEEE Trans. Affective Computing* 12(2), 479-493.
+- Pavlov, Kasanov, Kosachenko, Kotyusov, Busch (2022). *Scientific Data*. doi:10.1038/s41597-022-01414-2.
 - Jeu de données : [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) ;
   [hackathon.habs.ai](https://hackathon.habs.ai/).
