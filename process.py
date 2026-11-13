@@ -5,9 +5,11 @@ else "predict"):
 
 - "predict" (default): the delivered model of rated arousal (deliver/predict.py). For every
   session of the participants without any label in labels_train.csv (the organisers' held-out
-  participants), or of those given in COR_PREDICT_PIDS / `predict_pids`, it measures the body
-  signals of the model and writes out_dir/predictions.csv: the probability that each video is
-  rated above the participant's own median arousal. Physiology only; the video is not used.
+  participants), or of those given in COR_PREDICT_PIDS / `predict_pids`, it measures the signals
+  of the model and writes out_dir/predictions.csv: the probability that each video is rated
+  above the participant's own median arousal. The multimodal model (EEG, heart, respiration,
+  skin; deliver/fusion.py) answers where its window can be used, the two-signal model (heart
+  and skin; deliver/model.py) elsewhere. Physiology only; the video is not used.
 
 - "extract": per-trial EEG 1/f measures and heart rate, the tables of the analyses (cor/extract.py).
   For every emotion-video session it computes, per trial and per region, the aperiodic exponent

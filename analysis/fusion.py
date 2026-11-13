@@ -61,36 +61,11 @@ import confirm  # noqa: E402
 import decode  # noqa: E402
 from align import (DIM, EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder,  # noqa: E402
                    load_session)
-from cor.series import BODY_FS  # noqa: E402
+from inputs import BODY_FS, MODALITIES, POST, PRE, trial_windows  # noqa: E402,F401
 
-PRE, POST = 5, 10               # s before the onset, s of video
-MODALITIES = ("brain", "heart", "resp", "eda")
-SOURCE = {"heart": "h", "resp": "resp", "eda": "eda"}
 DELIVERED = ("dhr", "eda")
 PROBES = {"brain": ("brain",), "body": ("heart", "resp", "eda"), "fusion": MODALITIES}
 COMPARISONS = (("fusion_summaries", "heart_eda"), ("fusion_summaries", "summaries"), ("fusion", "heart_eda"))
-
-
-def trial_windows(s: dict, onsets: np.ndarray) -> tuple[dict[str, np.ndarray], np.ndarray]:
-    """Per modality, trials x channels x time (zeros for an unusable trial), and the usable trials.
-
-    Row j of the band-power series covers j .. j + 2 s: rows onset - PRE .. onset + POST - 2 stay
-    inside the video.
-    """
-    starts = np.round(np.asarray(onsets, float)).astype(int)
-    unusable = s["bad"] | s["eda_bad"]
-    win = {"brain": np.zeros((len(starts), s["clean"].shape[1], PRE + POST - 1), "float32"),
-           **{m: np.zeros((len(starts), 1, (PRE + POST) * BODY_FS), "float32") for m in SOURCE}}
-    ok = np.zeros(len(starts), bool)
-    for i, a in enumerate(starts):
-        lo, hi = (a - PRE) * BODY_FS, (a + POST) * BODY_FS
-        if a - PRE < 0 or a + POST - 1 > len(s["clean"]) or hi > len(unusable) or unusable[lo:hi].any():
-            continue
-        ok[i] = True
-        win["brain"][i] = s["clean"][a - PRE:a + POST - 1].T
-        for m, key in SOURCE.items():
-            win[m][i, 0] = s[key][lo:hi]
-    return win, ok
 
 
 def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor) -> torch.Tensor:
@@ -164,18 +139,8 @@ def paired_difference(y: np.ndarray, proba_a: np.ndarray, proba_b: np.ndarray, p
             "ci": [float(q) for q in np.nanpercentile(boot, [2.5, 97.5])]}
 
 
-def _logistic(x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray) -> np.ndarray:
-    if len(np.unique(y[train])) < 2 or np.ptp(x[train], axis=0).max() == 0:
-        return np.full(len(test), 0.5)
-    return decode._model("logistic").fit(x[train], y[train]).predict_proba(x[test])[:, 1]
-
-
-def run(trials: pd.DataFrame, sessions: list[dict], summaries: Sequence[str] = decode.SETS["all"],
-        epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0) -> dict:
-    """Cross-validated scores of every model and their paired differences (see the module docstring)."""
-    torch.set_num_threads(4)
-    torch.manual_seed(seed)
-    rng = np.random.default_rng(seed)
+def all_windows(trials: pd.DataFrame, sessions: list[dict]) -> tuple[pd.DataFrame, dict[str, np.ndarray], np.ndarray]:
+    """The trials of the given sessions (index reset), their windows per modality and the usable ones."""
     by_session = {s["session"]: s for s in sessions}
     trials = trials[trials.session.isin(by_session)].reset_index(drop=True)
     win = {m: [] for m in MODALITIES}
@@ -188,7 +153,22 @@ def run(trials: pd.DataFrame, sessions: list[dict], summaries: Sequence[str] = d
         for m in MODALITIES:
             win[m].append(w[m])
     order = np.concatenate(order)
-    win = {m: np.concatenate(v)[np.argsort(order)] for m, v in win.items()}
+    return trials, {m: np.concatenate(v)[np.argsort(order)] for m, v in win.items()}, usable
+
+
+def _logistic(x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray) -> np.ndarray:
+    if len(np.unique(y[train])) < 2 or np.ptp(x[train], axis=0).max() == 0:
+        return np.full(len(test), 0.5)
+    return decode._model("logistic").fit(x[train], y[train]).predict_proba(x[test])[:, 1]
+
+
+def run(trials: pd.DataFrame, sessions: list[dict], summaries: Sequence[str] = decode.SETS["all"],
+        epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Cross-validated scores of every model and their paired differences (see the module docstring)."""
+    torch.set_num_threads(4)
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    trials, win, usable = all_windows(trials, sessions)
     who, sess = trials.participant_id.to_numpy(), trials.session.to_numpy()
     pids = sorted(set(who))
     fold_of = dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))

@@ -4,12 +4,15 @@ For every session of these participants (or of the participants given in COR_PRE
 `predict_pids` in config/run.json), the signals of the model are measured with the code that
 produced the training tables (cor.extract and cor.peripheral, with the rules of
 analysis/multimodal.py), then deliver/model.py gives each trial the probability of being rated
-above the participant's own median arousal. A session that cannot be read is listed in
-failed.tsv and its trials get the trivial answer 0.5. No rating is read.
+above the participant's own median arousal. When deliver/fusion_model.npz exists, the multimodal
+model of deliver/fusion.py (EEG, heart, respiration, skin) answers instead for every trial whose
+window it can use; the two-signal model stays the fallback. A session that cannot be read is
+listed in failed.tsv and its trials get the trivial answer 0.5. No rating is read.
 
 Writes into out_dir:
   predictions.csv            participant_id, day, start_marker, video, p_high_arousal,
-                             high_arousal (p > 0.5), n_signals (signals measured in the trial)
+                             high_arousal (p > 0.5), n_signals (signals measured in the trial),
+                             model (fusion, heart_eda, or none for the trivial answer)
   predictions_summary.json   the model used, its expected performance, counts and failures
 """
 import json
@@ -28,6 +31,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "starting_notebooks"))
 from cor.extract import extract_session, log_failure, read_labels  # noqa: E402
 from cor.peripheral import peripheral_session  # noqa: E402
+from deliver import fusion  # noqa: E402
 from deliver import model as delivered  # noqa: E402
 from multimodal import BODY, add_signals  # noqa: E402
 
@@ -49,11 +53,17 @@ def targets(labels: pd.DataFrame, pids: Sequence[str] | None = None) -> list[tup
 def session_features(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features: Sequence[str],
                      settings: list[dict]) -> pd.DataFrame:
     """The model's signals for every trial of one session, as in the training tables."""
+    return _session(data_dir, pid, day, labels, features, settings)[0].drop(columns="onset")
+
+
+def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features: Sequence[str],
+             settings: list[dict]) -> tuple[pd.DataFrame, np.ndarray]:
+    """session_features with the onset of each trial (s), and the R-peak times of the session."""
     eeg = [f for f in features if f.startswith(("exp_", "off_"))]
     if unsupported := [f for f in features if f not in BODY and f not in eeg]:
         raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
     own = labels[labels.participant_id == pid]
-    rows, summary, _ = extract_session(Path(data_dir), pid, day, own, settings if eeg else [])
+    rows, summary, beats = extract_session(Path(data_dir), pid, day, own, settings if eeg else [])
     rows = rows.reindex(columns=[*rows.columns, *(c for c in HEART if c not in rows)])
     session = f"{pid}_day-{day}"
     rows = rows.assign(session=session, ecg_ok=bool(summary["ecg_ok"]),
@@ -66,7 +76,30 @@ def session_features(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, f
     t, _ = add_signals(rows, periph)
     for c in eeg:
         t[c] = t[c].where(t.keep_eeg.astype(bool))
-    return t.rename(columns={"marker": "start_marker"})[["participant_id", "day", "start_marker", *features]]
+    return (t.rename(columns={"marker": "start_marker"})[["participant_id", "day", "start_marker", "onset", *features]],
+            np.asarray(beats, float))
+
+
+def fusion_answers(model: dict, table: pd.DataFrame, windows: dict) -> np.ndarray:
+    """Probability of the multimodal model for every row of `table`; NaN where it has no usable window.
+
+    windows: per (participant, day), the start markers, the windows and the usable trials of the session.
+    """
+    usable = np.zeros(len(table), bool)
+    win = None
+    for (pid, day), (markers, w, ok) in windows.items():
+        where = {int(m): i for i, m in enumerate(markers)}
+        rows = np.flatnonzero((table.participant_id == pid).to_numpy() & (table.day == day).to_numpy())
+        src = np.array([where.get(int(m), -1) for m in table.start_marker.to_numpy()[rows]], int)
+        rows, src = rows[src >= 0], src[src >= 0]
+        if win is None:
+            win = {m: np.zeros((len(table), *w[m].shape[1:]), "float32") for m in w}
+        for m in w:
+            win[m][rows] = w[m][src]
+        usable[rows] = ok[src]
+    if win is None:
+        return np.full(len(table), np.nan)
+    return fusion.predict_windows(model, win, usable, table.participant_id.to_numpy())
 
 
 def _pids() -> list[str] | None:
@@ -77,11 +110,14 @@ def _pids() -> list[str] | None:
 
 
 def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FILE,
-            pids: Sequence[str] | None = None) -> None:
+            pids: Sequence[str] | None = None, fusion_file: Path | None = None) -> None:
     t0 = time.time()
     data_dir, out_dir = Path(data_dir), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     m = delivered.load(model_file)
+    fusion_file = fusion.MODEL_FILE if fusion_file is None else Path(fusion_file)
+    multimodal = fusion.load(fusion_file) if fusion_file.exists() else None
+    windows, fusion_failed = {}, []
     settings_file = ROOT / "config" / "settings_v1.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8"))["settings"] if settings_file.exists() else []
     labels = read_labels(data_dir)
@@ -90,12 +126,23 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     found, failed = [], []
     for pid, day in sessions:
         try:
-            found.append(session_features(data_dir, pid, day, labels, m["features"], settings))
+            t, beats = _session(data_dir, pid, day, labels, m["features"], settings)
+            found.append(t.drop(columns="onset"))
             print(f"{pid}_day-{day}: ok", flush=True)
         except Exception as err:                      # one unreadable session must not stop the others
             failed.append(f"{pid}_day-{day}")
             log_failure(out_dir, f"{pid}_day-{day}", f"{type(err).__name__}: {err}")
             print(f"{pid}_day-{day}: FAILED {type(err).__name__}: {err}", flush=True)
+            continue
+        if multimodal is None:
+            continue
+        try:
+            windows[(pid, day)] = (t.start_marker.to_numpy(), *fusion.session_windows(
+                data_dir, pid, day, beats, t.onset.to_numpy(float)))
+        except Exception as err:                      # the two-signal model answers for this session
+            fusion_failed.append(f"{pid}_day-{day}")
+            log_failure(out_dir, f"{pid}_day-{day}", f"fusion {type(err).__name__}: {err}")
+            print(f"{pid}_day-{day}: fusion FAILED {type(err).__name__}: {err}", flush=True)
     keys = ["participant_id", "day", "start_marker"]
     wanted = labels[[(p, int(d)) in set(sessions) if pd.notna(d) else False
                      for p, d in zip(labels.participant_id, labels.day)]] if sessions else labels.iloc[0:0]
@@ -106,8 +153,19 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     table[m["features"]] = table[m["features"]].astype(float)
     pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
         columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
+    pred["model"] = np.where(pred.n_signals.to_numpy() > 0, "heart_eda", "none") if len(pred) else []
+    if multimodal is not None and len(table):
+        p = fusion_answers(multimodal, table, windows)
+        ok = np.isfinite(p)
+        pred["p_high_arousal"] = np.where(ok, p, pred.p_high_arousal.to_numpy(float))
+        pred["high_arousal"] = (pred.p_high_arousal > 0.5).astype(int)
+        pred["model"] = np.where(ok, "fusion", pred.model.to_numpy())
     pred.to_csv(out_dir / "predictions.csv", index=False)
     summary = {"model": {k: m.get(k) for k in ("features", "set", "trained_on", "expected", "code_version")},
+               "fusion": None if multimodal is None else {k: multimodal["meta"].get(k) for k in
+                                                          ("trained_on", "expected", "code_version")},
+               "fusion_failed_sessions": fusion_failed,
+               "n_trials_by_model": {k: int(v) for k, v in pred.model.value_counts().items()} if len(pred) else {},
                "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),
                "n_trials_without_signal": int((pred.n_signals == 0).sum()) if len(pred) else 0,
                "seconds": round(time.time() - t0, 1)}

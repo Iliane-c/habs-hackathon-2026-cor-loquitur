@@ -1,0 +1,132 @@
+"""Train the delivered multimodal model (deliver/fusion.py) and rehearse its use. Needs torch.
+
+    python -m deliver.train_fusion --sessions out/confirmation --split config/split_v1.json
+        --fusion out/confirmation/fusion.json --out deliver/fusion_model.npz
+
+Decision of 13 November 2026: the multimodal model is delivered because the aim of the project is
+a multimodal model, although the rule of analysis/fusion.py did not ask for it: on the same trials
+it is not shown to be better than the two-signal model (the interval of the difference holds
+zero). The expected performance stored in the file is its cross-validated one (--fusion).
+
+1. Dress rehearsal: the N participants of the rehearsal of deliver/train.py (seed 0) are set
+   aside, the encoders and the regression are fitted on the others, and the trials of the N are
+   predicted as the organisers' held-out participants will be: the numpy code of
+   deliver/fusion.py, the two-signal model (also fitted on the others) for the trials without a
+   usable window, 0.5 otherwise, no rating used.
+2. The encoders are fitted on every usable window of every training participant (no rating), then
+   the regression on the embeddings of the rated trials, z-scored within each participant over
+   all its usable trials, as at prediction time.
+The file holds weights over all the training participants: no participant data.
+"""
+import argparse
+import datetime
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+import torch
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "analysis"))
+import confirm  # noqa: E402
+from align import EPOCHS, load_session  # noqa: E402
+from decode import centre, prepare, score  # noqa: E402
+from deliver import fusion as delivered  # noqa: E402
+from deliver import model as two_signals  # noqa: E402
+from deliver.train import N_REHEARSAL  # noqa: E402
+from fusion import DELIVERED, MODALITIES, all_windows, train_encoders  # noqa: E402
+
+
+def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCHS, seed: int = 0) -> tuple[dict, dict]:
+    """Encoder weights and regression fitted on the given trials (see the module docstring)."""
+    torch.set_num_threads(4)
+    torch.manual_seed(seed)
+    sess = trials.session.to_numpy()
+    data = [{m: torch.from_numpy(win[m][usable & (sess == s)]) for m in MODALITIES} for s in pd.unique(sess[usable])]
+    enc = train_encoders(data, epochs, np.random.default_rng(seed))
+    weights = {f"{m}.{k}": v.numpy() for m, e in enc.items() for k, v in e.state_dict().items()}
+    e = pd.DataFrame(delivered.embed(weights, {m: win[m][usable] for m in MODALITIES}))
+    e["participant_id"] = trials.participant_id.to_numpy()[usable]
+    cols = [c for c in e if c != "participant_id"]
+    rated = trials.y.notna().to_numpy()[usable]
+    x, y = centre(e, cols)[cols].to_numpy(float)[rated], trials.y.to_numpy(float)[usable][rated]
+    scaler = StandardScaler().fit(x)
+    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y)
+    return weights, {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
+                     "intercept": float(lr.intercept_[0]), "n_trials": int(rated.sum()),
+                     "n_participants": int(e.participant_id[rated].nunique()), "n_windows": int(usable.sum())}
+
+
+def answers(model: dict, fallback: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray) -> pd.DataFrame:
+    """Per trial: the probability delivered and the model that gave it (fusion, heart_eda, none)."""
+    p = delivered.predict_windows(model, win, usable, trials.participant_id.to_numpy())
+    two = two_signals.predict(fallback, trials)
+    ok = np.isfinite(p)
+    return pd.DataFrame({"p_high_arousal": np.where(ok, p, two.p_high_arousal.to_numpy(float)),
+                         "model": np.where(ok, "fusion", np.where(two.n_signals.to_numpy() > 0, "heart_eda", "none"))})
+
+
+def rehearse(trials: pd.DataFrame, win: dict, usable: np.ndarray, n: int = N_REHEARSAL, epochs: int = EPOCHS,
+             seed: int = 0, n_boot: int = 2000) -> dict:
+    """Fit without n random participants, then predict all their trials as held-out participants."""
+    ids = np.array(sorted(trials.participant_id.unique()))
+    held = trials.participant_id.isin(set(np.random.default_rng(seed).choice(ids, n, replace=False))).to_numpy()
+    rest = trials[~held].reset_index(drop=True)
+    weights, logistic = fit(rest, {m: v[~held] for m, v in win.items()}, usable[~held], epochs, seed)
+    test = trials[held].reset_index(drop=True)
+    a = answers({**weights, **logistic}, two_signals.fit(rest, DELIVERED), test, {m: v[held] for m, v in win.items()},
+                usable[held])
+    rated = test.y.notna().to_numpy()
+    s = score(test.y.to_numpy(float)[rated], a.p_high_arousal.to_numpy()[rated], test.participant_id.to_numpy()[rated],
+              test.arousal_c.to_numpy(float)[rated], n_boot, seed)
+    return {"n_participants": n, "seed": seed, "n_trials": int(rated.sum()),
+            "share_trials_by_model": {k: float(v) for k, v in a.model[rated].value_counts(normalize=True).items()},
+            "balanced_accuracy": s["balanced_accuracy"], "ci": list(s["ci"]), "auc": s["auc"],
+            "majority_accuracy": s["majority_accuracy"]}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--sessions", required=True, help="folder holding sessions/ (the training tables)")
+    p.add_argument("--split", required=True)
+    p.add_argument("--fusion", required=True, help="result file of analysis/fusion.py")
+    p.add_argument("--out", default=str(delivered.MODEL_FILE))
+    p.add_argument("--rehearse", type=int, default=N_REHEARSAL, help="participants set aside for the rehearsal")
+    p.add_argument("--epochs", type=int, default=EPOCHS)
+    p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    a = p.parse_args(argv)
+    cv = json.loads(Path(a.fusion).read_text(encoding="utf-8"))
+    if cv.get("status") != "complete":
+        raise SystemExit(f"{a.fusion} is not complete")
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = prepare(a.sessions, a.split, a.participants, no_extra=True)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    trials, win, usable = all_windows(trials, [s for s in sessions if s is not None])
+    rehearsal = rehearse(trials, win, usable, a.rehearse, a.epochs)
+    print(f"rehearsal {100 * rehearsal['balanced_accuracy']:.1f} %", flush=True)
+    weights, logistic = fit(trials, win, usable, a.epochs)
+    expected = cv["models"]["fusion"]
+    meta = {"model": "fusion", "modalities": list(MODALITIES), "window_s": cv["window_s"], "epochs": a.epochs,
+            "target": "video rated above the participant's own median arousal", "uses_video": False,
+            "fallback": "deliver/arousal_model.json (heart_eda), then 0.5",
+            "expected": {"balanced_accuracy": expected["balanced_accuracy"], "ci": list(expected["ci"]),
+                         "auc": expected["auc"], "scheme": "participants", "source": Path(a.fusion).name,
+                         "minus_heart_eda": cv["differences"]["fusion_minus_heart_eda"]},
+            "rehearsal": rehearsal,
+            "trained_on": {"subset": "confirmation", "n_participants": logistic["n_participants"],
+                           "n_trials": logistic["n_trials"], "n_windows": logistic["n_windows"]},
+            "code_version": confirm.code_version(), "date": datetime.date.today().isoformat()}
+    delivered.save(weights, logistic, meta, Path(a.out))
+    print(f"wrote {a.out}: expected balanced accuracy {100 * expected['balanced_accuracy']:.1f} %, "
+          f"rehearsal {100 * rehearsal['balanced_accuracy']:.1f} %")
+
+
+if __name__ == "__main__":
+    main()

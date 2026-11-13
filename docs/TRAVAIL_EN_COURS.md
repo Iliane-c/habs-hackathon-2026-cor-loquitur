@@ -66,7 +66,10 @@ le lancement doit être présentée comme exploratoire.
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
 | Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
-| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Entraîné (cœur et peau, sans la vidéo) ; appelé par `process.py` | `deliver/`, `process.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), avec repli sur le modèle à deux signaux (cœur et peau) ; appelé par `process.py` | `deliver/`, `process.py` |
+| Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `cor/series.py` |
+| Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
+| Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
 | Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
 | Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
@@ -140,6 +143,7 @@ cor/
   aperiodic.py exposant et offset (régression censurée ou FOOOF), indicateur musculaire, fuite cardiaque
   hep.py       potentiel évoqué cardiaque par essai et son substitut (fichiers <session>.hep.csv.gz)
   sdg.py       puissance EEG par bande, seconde par seconde, pour le modèle SDG (fichiers <session>.sdg.csv.gz)
+  series.py    séries continues du cerveau (brut et nettoyé du battement) et du corps, pour les modèles d'alignement
   extract.py   mesures par session, écrites de façon atomique, reprise automatique
   batch.py     téléchargement par lots depuis Hugging Face, extraction, puis suppression des fichiers bruts
   peripheral.py respiration, conductance de la peau et pupille par essai (fichiers <session>.periph.csv.gz)
@@ -158,10 +162,15 @@ analysis/
   hep.py         potentiel évoqué cardiaque contre l'arousal noté
   sdg.py         modèle SDG de Candia-Rivera, écrit d'après les équations publiées, et son témoin décalé
   exponents.py   couplage des exposants 1/f de l'EEG et du cœur
+  inputs.py      entrées des modèles d'alignement et de fusion (sans torch, partagées avec deliver/)
+  align.py       alignement contrastif du cerveau et du cœur, et ses contrôles (torch)
+  fusion.py      modèle multimodal de l'arousal et sa comparaison avec le modèle à deux signaux (torch)
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
 deliver/       modèle livrable de l'arousal noté : entraînement, prédiction des participants mis à part
+               (fusion.py et train_fusion.py : le modèle multimodal ; model.py et train.py : le repli à deux
+               signaux ; la prédiction n'a besoin que de numpy et scipy, torch ne sert qu'à l'entraînement)
 process.py     point d'entrée de la plateforme HABS (prédiction par défaut, extraction sur demande)
 ```
 
@@ -181,7 +190,8 @@ python -m cor.batch --split config/split_v1.json --subset confirmation --setting
 Ajouter les mesures périphériques aux sessions déjà extraites : même commande, sans `--clean-subset`,
 avec `--peripheral-only`. Ajouter les mesures d'oscillations et de mouvements des yeux : de même, avec
 `--extras-only` (plusieurs heures : tout est retéléchargé, puis supprimé lot par lot). De même, `--hep-only`
-écrit les fichiers du potentiel évoqué cardiaque et `--sdg-only` les séries du modèle SDG (environ 1 h
+écrit les fichiers du potentiel évoqué cardiaque, `--sdg-only` les séries du modèle SDG et `--series-only`
+les séries continues du cerveau et du corps (environ 1 h
 chacune). Ces passes sont exclusives, n'écrivent que leurs propres fichiers et ne touchent pas aux tables
 du lancement unique. Une passe interrompue (coupure réseau) se relance telle quelle : elle ne refait que
 les sessions manquantes.

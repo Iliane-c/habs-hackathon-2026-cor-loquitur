@@ -1,0 +1,105 @@
+"""The delivered multimodal model: four encoders (EEG, heart, respiration, skin) and a logistic regression.
+
+It is the model `fusion` of analysis/fusion.py, fitted once on all the training participants by
+deliver/train_fusion.py. Prediction needs numpy and scipy only (no torch): the convolutions of the
+encoders are written out here, and tests/test_deliver_fusion.py checks them against torch.
+
+A trial is predicted from the window that runs from 5 s before the onset of its video to its end;
+each modality is encoded, the four embeddings are z-scored within the participant (no rating
+used) and go into the logistic regression. A trial whose window cannot be used (edge of the
+recording, implausible heartbeat, missing channel) is left to the two-signal model of
+deliver/model.py, and to the trivial answer 0.5 when that one has no signal either.
+
+The file (deliver/fusion_model.npz) holds the weights of the encoders and of the regression, and a
+description (`meta`): no participant data.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.special import erf, expit
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "analysis"))
+from cor.peripheral import read_peripheral  # noqa: E402
+from cor.series import body_table, series_table  # noqa: E402
+from cor.signals import read_bdf, to_fs  # noqa: E402
+from decode import centre  # noqa: E402
+from inputs import MODALITIES, session_inputs, trial_windows  # noqa: E402
+
+MODEL_FILE = ROOT / "deliver" / "fusion_model.npz"
+STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/align.py)
+LAYERS = ("conv.0", "conv.2", "conv.4")
+
+
+def _conv(x: np.ndarray, w: np.ndarray, b: np.ndarray, stride: int) -> np.ndarray:
+    """1-D convolution of windows x channels x time, zero padding of half the kernel, as torch.nn.Conv1d."""
+    k = w.shape[2]
+    x = np.pad(x, ((0, 0), (0, 0), (k // 2, k // 2)))
+    views = np.lib.stride_tricks.sliding_window_view(x, k, axis=2)[:, :, ::stride]
+    return np.einsum("nclk,ock->nol", views, w, optimize=True) + b[None, :, None]
+
+
+def _gelu(x: np.ndarray) -> np.ndarray:
+    return 0.5 * x * (1 + erf(x / np.sqrt(2)))
+
+
+def encode(weights: dict, modality: str, x: np.ndarray) -> np.ndarray:
+    """Unit-norm embeddings (windows x DIM) of one modality, the forward pass of analysis/align.Encoder."""
+    z = np.asarray(x, float)
+    for layer, stride in zip(LAYERS, (STRIDE[modality], STRIDE[modality], 1)):
+        z = _gelu(_conv(z, weights[f"{modality}.{layer}.weight"], weights[f"{modality}.{layer}.bias"], stride))
+    pooled = np.concatenate([z.mean(2), z.max(2)], 1)
+    out = pooled @ weights[f"{modality}.out.weight"].T + weights[f"{modality}.out.bias"]
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+
+
+def embed(weights: dict, win: dict) -> np.ndarray:
+    """The four embeddings of every window, side by side (windows x 4 DIM)."""
+    return np.hstack([encode(weights, m, win[m]) for m in MODALITIES])
+
+
+def predict_windows(model: dict, win: dict, usable: np.ndarray, participants: np.ndarray) -> np.ndarray:
+    """Probability of the high class for every trial; NaN where the window is unusable. No rating used."""
+    usable = np.asarray(usable, bool)
+    p = np.full(len(usable), np.nan)
+    if usable.any():
+        e = pd.DataFrame(embed(model, {m: win[m][usable] for m in MODALITIES}))
+        e["participant_id"] = np.asarray(participants)[usable]
+        x = centre(e, [c for c in e if c != "participant_id"]).drop(columns="participant_id").to_numpy(float)
+        z = (x - model["scaler_mean"]) / model["scaler_scale"]
+        p[usable] = expit(z @ model["coef"] + model["intercept"])
+    return p
+
+
+def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray
+                    ) -> tuple[dict, np.ndarray]:
+    """The windows of every trial of one session, read from its recording as the training tables were."""
+    bdf = Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+    eeg, electrodes, _, fs = read_bdf(bdf)
+    series = series_table(np.ascontiguousarray(to_fs(eeg, fs)), electrodes, t_peaks)
+    del eeg
+    s = session_inputs(series, body_table(read_peripheral(bdf)), t_peaks, f"{pid}_day-{day}", onsets,
+                       np.full(len(onsets), None))
+    if s is None:
+        raise ValueError("the heart or the EEG of the session cannot be used")
+    return trial_windows(s, onsets)
+
+
+def save(weights: dict, logistic: dict, meta: dict, path: Path = MODEL_FILE) -> None:
+    """weights: the state of the encoders (`<modality>.<layer>.weight|bias`); logistic: scaler and coefficients."""
+    arrays = {k: np.asarray(v, "float32") for k, v in weights.items()}
+    arrays.update({k: np.asarray(logistic[k], float) for k in ("scaler_mean", "scaler_scale", "coef", "intercept")})
+    np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **arrays)
+
+
+def load(path: Path = MODEL_FILE) -> dict:
+    """The arrays of the file, `intercept` as a float and `meta` as a dict."""
+    with np.load(path, allow_pickle=False) as f:
+        model = {k: f[k] for k in f.files}
+    model["meta"] = json.loads(str(model["meta"]))
+    model["intercept"] = float(model["intercept"])
+    return model

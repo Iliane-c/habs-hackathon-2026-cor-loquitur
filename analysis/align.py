@@ -49,7 +49,6 @@ import numpy as np
 import pandas as pd
 import torch
 import torch.nn.functional as F
-from scipy.signal import hilbert
 from torch import nn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,9 +56,8 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 from confirm import load_trials, session_ecg_ok  # noqa: E402
-from cor.sdg import BANDS, REGIONS  # noqa: E402
-from cor.series import BODY_FS  # noqa: E402
-from cor.signals import RR_MAX, RR_MIN  # noqa: E402
+from inputs import (BODY_FS, heart_series, load_session, residualise, resp_regressors,  # noqa: E402,F401
+                    session_inputs)
 
 W = 20                          # s
 K_FOLDS = 5
@@ -67,92 +65,8 @@ EPOCHS = 40
 SESSIONS_PER_BATCH = 8
 WINDOWS_PER_SESSION = 16
 DIM = 32
-MIN_IBI = 100                   # plausible intervals needed in a session
 MIN_WINDOWS = 8                 # windows needed to score a session
-LAGS = (-2, -1, 0, 1, 2)        # s, respiration regressors
-CLIP = 5.0
 CONFIGS = ("raw", "clean", "gamma", "resp", "residual")
-SLOW_BANDS = [b for b in BANDS if b != "gamma"]
-
-
-def _z(x: np.ndarray) -> np.ndarray:
-    x = np.asarray(x, float)
-    return np.clip((x - np.nanmean(x, 0)) / (np.nanstd(x, 0) + 1e-9), -CLIP, CLIP)
-
-
-def heart_series(t_peaks: np.ndarray, seconds: int) -> tuple[np.ndarray, np.ndarray] | None:
-    """R-R intervals at BODY_FS Hz (z-scored) over `seconds`, and the samples that cannot be used.
-
-    A sample is unusable inside an implausible interval, before the first and after the last
-    plausible one. None when the session has fewer than MIN_IBI plausible intervals.
-    """
-    t = np.asarray(t_peaks, float)
-    ibi, start, end = np.diff(t), t[:-1], t[1:]
-    ok = (ibi >= RR_MIN) & (ibi <= RR_MAX)
-    if ok.sum() < MIN_IBI:
-        return None
-    grid = np.arange(seconds * BODY_FS) / BODY_FS
-    h = _z(np.interp(grid, end[ok], ibi[ok]))
-    bad = (grid < end[ok][0]) | (grid > end[ok][-1])
-    for a, b in zip(start[~ok], end[~ok]):
-        bad |= (grid >= a) & (grid <= b)
-    return h.astype("float32"), bad
-
-
-def _lagged(x: np.ndarray, lags: Sequence[int] = LAGS) -> np.ndarray:
-    """Columns of x at each lag (rows shifted, the edges repeated)."""
-    rows = np.arange(len(x))
-    return np.column_stack([x[np.clip(rows + k, 0, len(x) - 1)] for k in lags])
-
-
-def resp_regressors(resp: np.ndarray, n_rows: int) -> np.ndarray:
-    """Level, slope and amplitude of respiration over the 2-s window of each series row, at LAGS.
-
-    `resp` is at BODY_FS Hz; row j of the series is centred on j + 1 s and covers j .. j + 2 s.
-    """
-    r = np.zeros((n_rows + 1) * BODY_FS)
-    n = min(len(r), len(resp))
-    r[:n] = np.nan_to_num(_z(resp[:n]))
-    feats = np.stack([r, np.gradient(r) * BODY_FS, np.abs(hilbert(r))], 1)
-    per_s = feats.reshape(n_rows + 1, BODY_FS, 3).mean(1)
-    return _lagged((per_s[:-1] + per_s[1:]) / 2)
-
-
-def residualise(y: np.ndarray, regressors: np.ndarray) -> np.ndarray:
-    """Columns of y minus their least-squares prediction from the regressors (and a constant), z-scored."""
-    x = np.column_stack([np.ones(len(regressors)), regressors])
-    return _z(y - x @ np.linalg.lstsq(x, y, rcond=None)[0])
-
-
-def load_session(folder: Path, stem: str, trials: pd.DataFrame) -> dict | None:
-    """Inputs of every configuration for one session; None when the heart or the EEG cannot be used."""
-    folder = Path(folder)
-    files = [folder / f"{stem}{s}" for s in (".series.csv.gz", ".body.csv.gz", ".beats.npy")]
-    if not all(f.exists() for f in files):
-        return None
-    series, body = pd.read_csv(files[0]), pd.read_csv(files[1])
-    heart = heart_series(np.load(files[2]), len(series) + 1)
-    if heart is None:
-        return None
-    def power(kind: str, bands: Sequence[str]) -> np.ndarray:
-        cols = [f"{kind}_{b}_{r}" for b in bands for r in REGIONS]
-        return _z(np.log10(series[cols].to_numpy(float).clip(1e-12)))
-    resp = np.full((len(series) + 1) * BODY_FS, np.nan)
-    n = min(len(resp), len(body))
-    resp[:n] = body.resp.to_numpy(float)[:n]
-    eda = np.full(len(resp), np.nan)
-    eda[:n] = body.eda.to_numpy(float)[:n]
-    gamma = power("powc", ["gamma"])
-    inputs = {"raw": power("pow", BANDS), "clean": power("powc", BANDS), "gamma": gamma,
-              "residual": power("powc", SLOW_BANDS)}
-    if not all(np.isfinite(v).all() for v in inputs.values()):
-        return None
-    inputs["residual"] = residualise(inputs["residual"], np.column_stack([gamma, resp_regressors(resp, len(series))]))
-    return {"pid": stem.split("_")[0], "session": stem, "onset": trials.onset.to_numpy(float),
-            "video": trials.video.to_numpy(), "h": heart[0], "bad": heart[1] | ~np.isfinite(resp),
-            "resp": np.nan_to_num(_z(resp)).astype("float32"),
-            "eda": np.nan_to_num(_z(eda)).astype("float32"), "eda_bad": ~np.isfinite(eda),     # analysis/fusion.py
-            **{k: v.astype("float32") for k, v in inputs.items()}}
 
 
 def windows(s: dict, config: str) -> tuple[torch.Tensor, torch.Tensor, np.ndarray]:
