@@ -300,12 +300,13 @@ def run(trials: pd.DataFrame, n_perm: int = 0, n_boot: int = 2000, seed: int = 0
     return results
 
 
-def prepare(sessions: str, split_file: str, participants: str, no_extra: bool = False
-            ) -> tuple[pd.DataFrame, dict | None]:
-    """The confirmation trials with every signal and the target, and the counts of the cor.extra merge."""
+def prepare(sessions: str, split_file: str, participants: str, no_extra: bool = False,
+            subset: str = "confirmation") -> tuple[pd.DataFrame, dict | None]:
+    """The trials of a subset (confirmation by default) with every signal and the target, and the counts of
+    the cor.extra merge."""
     folder = Path(sessions) / "sessions"
     split = json.loads(Path(split_file).read_text(encoding="utf-8"))
-    trials = load_trials(folder, split, "confirmation", participants)
+    trials = load_trials(folder, split, subset, participants)
     trials["ecg_ok"] = trials.session.map(confirm.session_ecg_ok(folder)).fillna(False).astype(bool)
     trials["rr_rejected_fraction"] = trials.session.map(confirm.session_rr_rejected(folder))
     trials, _ = add_signals(trials, load_peripheral(folder))
