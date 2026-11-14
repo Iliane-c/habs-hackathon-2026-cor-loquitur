@@ -38,12 +38,15 @@ The output holds no value of a single participant or session.
 `run(..., isc=True)` (analysis/intersubject.py) adds a second term to the alignment of
 `fusion_pre`: for each modality, the windows of two training participants who watch the same
 video are brought together, and those of different videos apart (`train_isc`).
+
+`run(..., trainer=...)` and `run(..., lag=...)` (analysis/variants.py) train `fusion_pre` alone with
+another training function, or with the body read later than the brain.
 """
 import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -56,7 +59,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 import decode  # noqa: E402
-from align import EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder, load_session  # noqa: E402
+from align import DEVICE, EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder, load_session  # noqa: E402
 from fusion import (DELIVERED, MODALITIES, _logistic, all_windows, centre_rows, embed, loo_loss,  # noqa: E402
                     paired_difference, train_encoders)
 from inputs import POST, PRE, session_inputs, trial_windows  # noqa: E402
@@ -109,7 +112,8 @@ def train_mixed(data: list[dict], epochs: int, rng: np.random.Generator) -> dict
     """fusion.train_encoders for sessions that do not all have every modality (see the module docstring)."""
     data = [d for d in data if len(d["brain"]) >= 4]
     enc = {m: Encoder(data[0]["brain"].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
-    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    enc = {m: e.to(DEVICE) for m, e in enc.items()}
+    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
     opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t], 1e-3, weight_decay=1e-4)
     kinds = {}
     for i, d in enumerate(data):
@@ -127,14 +131,14 @@ def train_mixed(data: list[dict], epochs: int, rng: np.random.Generator) -> dict
                 n = len(data[k]["brain"])
                 pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
                 picks.append((k, pick)), group.extend([j] * len(pick))
-            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks])) for m in mods]
-            loss = loo_loss(z, torch.tensor(group), log_t)
+            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks]).to(DEVICE)) for m in mods]
+            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t)
             opt.zero_grad()
             loss.backward()
             opt.step()
             with torch.no_grad():
                 log_t.clamp_(0, np.log(100.0))
-    return {m: e.eval() for m, e in enc.items()}
+    return {m: e.cpu().eval() for m, e in enc.items()}
 
 
 VIDEOS_PER_BATCH = 32           # pairs of participants, one pair per video, in a batch of the inter-subject term
@@ -154,7 +158,7 @@ def video_pairs(video: np.ndarray, who: np.ndarray, rows: np.ndarray) -> dict:
 
 def isc_loss(za: torch.Tensor, zb: torch.Tensor, log_t: torch.Tensor) -> torch.Tensor:
     """Symmetric InfoNCE between rows of za and zb: row i of each is the same video, another participant."""
-    logits, target = za @ zb.T * log_t.exp(), torch.arange(len(za))
+    logits, target = za @ zb.T * log_t.exp(), torch.arange(len(za), device=za.device)
     return (F.cross_entropy(logits, target) + F.cross_entropy(logits.T, target)) / 2
 
 
@@ -168,8 +172,9 @@ def train_isc(data: list[dict], win: dict[str, np.ndarray], pairs: dict, epochs:
     """
     data = [d for d in data if len(d["brain"]) >= 4]
     enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
-    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
-    log_s = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    enc = {m: e.to(DEVICE) for m, e in enc.items()}
+    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
+    log_s = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
     opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t, log_s], 1e-3, weight_decay=1e-4)
     videos = list(pairs)
     for _ in range(epochs):
@@ -180,28 +185,28 @@ def train_isc(data: list[dict], win: dict[str, np.ndarray], pairs: dict, epochs:
                 n = len(data[k]["brain"])
                 pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
                 picks.append((k, pick)), group.extend([j] * len(pick))
-            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks])) for m in MODALITIES]
-            loss = loo_loss(z, torch.tensor(group), log_t)
+            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks]).to(DEVICE)) for m in MODALITIES]
+            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t)
             if len(videos) >= 2:
                 a, b = [], []
                 for v in rng.choice(len(videos), min(VIDEOS_PER_BATCH, len(videos)), replace=False):
                     people = pairs[videos[v]]
                     p, q = rng.choice(len(people), 2, replace=False)
                     a.append(rng.choice(people[p])), b.append(rng.choice(people[q]))
-                loss = loss + sum(isc_loss(enc[m](torch.from_numpy(win[m][a])), enc[m](torch.from_numpy(win[m][b])), log_s)
+                loss = loss + sum(isc_loss(enc[m](torch.from_numpy(win[m][a]).to(DEVICE)), enc[m](torch.from_numpy(win[m][b]).to(DEVICE)), log_s)
                                   for m in MODALITIES) / len(MODALITIES)
             opt.zero_grad()
             loss.backward()
             opt.step()
             with torch.no_grad():
                 log_t.clamp_(0, np.log(100.0)), log_s.clamp_(0, np.log(100.0))
-    return {m: e.eval() for m, e in enc.items()}
+    return {m: e.cpu().eval() for m, e in enc.items()}
 
 
 def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
-        keep_embeddings: bool = False) -> dict:
+        keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -211,8 +216,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     `keep_embeddings`: `keep` also receives, for each model, the input of the regression of every fold
     (`emb_<model>`, folds x scored trials x features), the fold and the rating of the scored trials, so that
     another regression can be tried on the same encoders (analysis/ranking.py).
+    `trainer(data, epochs, rng)`: trains the encoders of `fusion_pre` instead of fusion.train_encoders.
+    `lag`: the body windows start `lag` s after the brain window, in the alignment and for the scored
+    trials; a trial whose later window cannot be used keeps its window without lag, so the scored trials
+    are those of the run without lag. `keep` then receives `n_without_lag`. With `trainer` or `lag`,
+    `names` must be `fusion_pre` alone.
     """
     names = [n for n in NAMES if n in names]
+    assert not (trainer or lag) or names == ["fusion_pre"], "a variant is run for fusion_pre alone"
     torch.set_num_threads(4)
     torch.manual_seed(seed)
     rng = {n: np.random.default_rng(seed + i) for i, n in enumerate(NAMES)}
@@ -224,6 +235,13 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     fold = np.array([fold_of[p] for p in who])
     y = trials.y.to_numpy(float)
     scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
+    n_without_lag = 0
+    if lag:
+        from variants import lagged
+        sessions, extra = [lagged(s, lag) for s in sessions], [lagged(s, lag) for s in extra]
+        _, later, usable_later = all_windows(trials, sessions)
+        n_without_lag = int((scored & ~usable_later).sum())
+        win = {m: np.where(usable_later[:, None, None], later[m], win[m]) for m in MODALITIES}
     dense = [(fold_of.get(s["pid"]), dense_windows(s)) for s in sessions]
     more = [dense_windows(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
@@ -242,6 +260,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             if isc and name == "fusion_pre":
                 pairs = video_pairs(trials.video.to_numpy(), who, np.flatnonzero(pre))
                 enc = train_isc(data[name], win, pairs, epochs, rng[name])
+            elif trainer is not None:
+                enc = trainer(data[name], epochs, rng[name])
             else:
                 enc = (train_mixed if name == "fusion_bbbd" else train_encoders)(data[name], epochs, rng[name])
             emb = embed(enc, win)
@@ -258,6 +278,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
              for a, b in COMPARISONS if a in names and b in names}
     if keep is not None:
         keep.update(y=y[rows], who=who[rows], **{n: proba[n][rows] for n in names})
+        if lag:
+            keep.update(n_without_lag=n_without_lag)
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})

@@ -26,6 +26,9 @@ go next to the output named, no summary is written, and analysis/intersubject.py
 --embeddings trains `fusion_pre` alone and keeps, in the seed files, the input of its regression in
 every fold, so that analysis/ranking.py can try another regression on the same encoders; no summary.
 
+--variant trains `fusion_pre` alone with one change of analysis/variants.py (own, robust, lag); the
+seed files go next to the output named, no summary is written, and analysis/variants.py compares.
+
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
 """
@@ -44,6 +47,7 @@ sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 import decode  # noqa: E402
 import pretrain  # noqa: E402
+import variants  # noqa: E402
 from align import EPOCHS, load_session  # noqa: E402
 from fusion import _stats  # noqa: E402
 
@@ -94,8 +98,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--epochs", type=int, default=EPOCHS)
     p.add_argument("--isc", action="store_true", help="fusion_pre only, with the inter-subject term")
     p.add_argument("--embeddings", action="store_true", help="fusion_pre only, the inputs of its regression kept")
+    p.add_argument("--variant", choices=variants.NAMES, help="fusion_pre only, with a change of analysis/variants.py")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
+    alone = a.isc or a.embeddings or bool(a.variant)
+    trainer = None
+    if a.variant in ("own", "robust"):
+        def trainer(data, epochs, rng):
+            return variants.train_variant(data, epochs, rng, a.variant)
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
@@ -110,14 +120,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
         for k in todo:
             keep = {}
-            pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if a.isc or a.embeddings else MODELS, n_boot=200,
-                         keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings)
+            pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
+                         keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
+                         lag=variants.LAG if a.variant == "lag" else 0)
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})
             (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
             print(f"seed {k} done", flush=True)
-    if a.isc or a.embeddings:
+    if alone:
         print(f"seed files in {cache}")
         return
     runs = {}

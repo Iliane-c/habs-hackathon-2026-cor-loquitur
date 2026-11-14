@@ -40,6 +40,7 @@ The output holds no value of a single participant or session.
 """
 import argparse
 import json
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -67,6 +68,10 @@ WINDOWS_PER_SESSION = 16
 DIM = 32
 MIN_WINDOWS = 8                 # windows needed to score a session
 CONFIGS = ("raw", "clean", "gamma", "resp", "residual")
+# where analysis/fusion.py, pretrain.py and variants.py train their encoders: the graphics card when torch
+# sees one, unless COR_DEVICE=cpu. The encoders come back on the processor, where everything else runs.
+DEVICE = torch.device("cuda" if torch.cuda.is_available() and os.environ.get("COR_DEVICE", "cuda") != "cpu"
+                      else "cpu")
 
 
 def windows(s: dict, config: str) -> tuple[torch.Tensor, torch.Tensor, np.ndarray]:

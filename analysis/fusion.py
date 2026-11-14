@@ -59,7 +59,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 import decode  # noqa: E402
-from align import (DIM, EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder,  # noqa: E402
+from align import (DEVICE, DIM, EPOCHS, K_FOLDS, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder,  # noqa: E402
                    load_session)
 from inputs import BODY_FS, MODALITIES, POST, PRE, trial_windows  # noqa: E402,F401
 
@@ -74,7 +74,7 @@ def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor
     z: one windows x DIM tensor of unit rows per modality; windows of different groups (sessions)
     are never compared.
     """
-    total, apart, target = sum(z), group[:, None] != group[None, :], torch.arange(len(group))
+    total, apart, target = sum(z), group[:, None] != group[None, :], torch.arange(len(group), device=group.device)
     loss = 0.0
     for zm in z:
         logits = (zm @ F.normalize(total - zm, dim=1).T * log_t.exp()).masked_fill(apart, -1e9)
@@ -86,7 +86,8 @@ def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.ran
     """One encoder per modality, fitted on the windows of the training sessions (one dict per session)."""
     data = [d for d in data if len(d["brain"]) >= 4]
     enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
-    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    enc = {m: e.to(DEVICE) for m, e in enc.items()}
+    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
     opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t], 1e-3, weight_decay=1e-4)
     for _ in range(epochs):
         order = rng.permutation(len(data))
@@ -96,14 +97,14 @@ def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.ran
                 n = len(data[k]["brain"])
                 pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
                 picks.append((k, pick)), group.extend([j] * len(pick))
-            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks])) for m in MODALITIES]
-            loss = loo_loss(z, torch.tensor(group), log_t)
+            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks]).to(DEVICE)) for m in MODALITIES]
+            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t)
             opt.zero_grad()
             loss.backward()
             opt.step()
             with torch.no_grad():
                 log_t.clamp_(0, np.log(100.0))
-    return {m: e.eval() for m, e in enc.items()}
+    return {m: e.cpu().eval() for m, e in enc.items()}
 
 
 @torch.no_grad()
