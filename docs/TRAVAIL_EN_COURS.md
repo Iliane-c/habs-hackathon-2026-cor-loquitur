@@ -1,4 +1,4 @@
-# Cor Loquitur — état du travail (12 novembre 2026)
+# Cor Loquitur — état du travail (14 novembre 2026)
 
 Ce document résume ce qui est déjà fait dans ce dépôt, pour que l'équipe puisse s'y retrouver et
 travailler sans se marcher dessus. Il ne contient aucune donnée de participant ni aucun résultat de la
@@ -66,11 +66,12 @@ le lancement doit être présentée comme exploratoire.
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
 | Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
-| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration, avec repli sur le modèle à deux signaux (cœur et peau) ; appelé par `process.py` | `deliver/`, `process.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration. Depuis le 14/11, par décision de l'équipe et sans qu'une règle le demande : la régression de chaque modèle apprend l'ordre des notes au lieu de deux classes, et la réponse est moyennée avec celle d'une régression sur 24 mesures par essai (corps, yeux, exposant, bandes) quand l'essai les a toutes. Repli sur le modèle à deux signaux (cœur et peau). La prédiction calcule donc aussi les mesures des yeux et des bandes, ce qui l'allonge ; appelé par `process.py` | `deliver/`, `process.py` |
 | Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `cor/series.py` |
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
 | Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
-| Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `analysis/intersubject.py` |
+| Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo, régression sur l'ordre des notes, moyenne avec le modèle des mesures par essai | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `analysis/intersubject.py`, `analysis/ranking.py`, `analysis/blend.py` |
+| Trois changements du modèle livré réunis (seuil par personne, ordre des notes, moyenne avec les mesures), testés sur les participants d'exploration, dont les notes n'ont servi à aucun choix sur ce modèle | Lancé une seule fois le 14/11 (le script refuse de tourner une seconde fois), règle écrite avant, résultats en local | `analysis/holdout.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
 | Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
 | Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
@@ -175,13 +176,17 @@ analysis/
   threshold.py   un seuil de décision à la médiane de chaque personne, contre 0,5 pour tous
   longer.py      un alignement trois fois plus long, contre celui du modèle livré
   intersubject.py  un alignement des personnes sur la vidéo qu'elles partagent, en plus (CLISA)
+  ranking.py     une régression sur l'ordre des notes, contre celle sur deux classes
+  blend.py       la moyenne du modèle livré et de la régression sur les mesures par essai
+  holdout.py     trois changements réunis, testés une seule fois sur les participants d'exploration
   bbbd.py        séries du jeu externe BBBD, calculées comme pour HABS
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
 deliver/       modèle livrable de l'arousal noté : entraînement, prédiction des participants mis à part
                (fusion.py et train_fusion.py : le modèle multimodal ; model.py et train.py : le repli à deux
-               signaux ; la prédiction n'a besoin que de numpy et scipy, torch ne sert qu'à l'entraînement)
+               signaux ; la prédiction n'a pas besoin de torch, qui ne sert qu'à l'entraînement ; elle calcule les
+               mesures par essai avec cor/, comme les tables d'entraînement)
 process.py     point d'entrée de la plateforme HABS (prédiction par défaut, extraction sur demande)
 ```
 
