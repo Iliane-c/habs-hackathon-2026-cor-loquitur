@@ -1,3 +1,4 @@
 pytest==9.0.2
-# analysis/align.py only (exploratory); CPU build: --index-url https://download.pytorch.org/whl/cpu
+# the alignment scripts of analysis/ only (exploratory). CPU build: --index-url https://download.pytorch.org/whl/cpu
+# CUDA build (the encoders then train on the graphics card): --index-url https://download.pytorch.org/whl/cu132
 torch==2.15.0
