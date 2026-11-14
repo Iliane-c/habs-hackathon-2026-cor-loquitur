@@ -388,6 +388,103 @@ diffèrent d'une source à l'autre ou n'ont pas été lus dans l'article d'origi
    pré-entraîner nous-mêmes sur de l'EEG seul.
 5. Le sommeil est écarté : trop loin de notre tâche pour le temps qui reste.
 
+## 12. Améliorer le modèle multimodal : ce que propose la littérature
+
+Ajouté le 14 novembre 2026. Question : quelles méthodes publiées peuvent encore améliorer un modèle qui
+aligne le cerveau et le corps sans étiquette, puis prédit l'arousal noté sur des personnes jamais vues ?
+Les pistes déjà testées chez nous (encodeurs entraînés avec les notes, puissance par électrode, plus
+d'enregistrements, moyenne de plusieurs modèles, seuil par personne, alignement plus long) sont décrites
+dans `docs/TRAVAIL_EN_COURS.md` ; elles ne sont pas reprises ici.
+
+Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
+n'ont pas été relus dans les articles.
+
+### 12.1 Le stimulus partagé entre les personnes
+
+- [CLISA](https://arxiv.org/abs/2109.09559) (Shen et al. 2023, IEEE Trans. Affective Computing ; résumé) :
+  l'apprentissage contrastif rapproche les EEG de personnes différentes qui regardent le même extrait, et
+  éloigne ceux d'extraits différents. Les auteurs annoncent le meilleur score entre personnes sur THU-EP
+  (80 personnes) et SEED (15 personnes), et une généralisation à des personnes et à des extraits jamais vus.
+- [Madsen et Parra 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9802497/) (PNAS Nexus ; résumé) :
+  pendant une vidéo, le rythme cardiaque, le regard, la pupille et l'EEG se synchronisent entre les
+  personnes ; la respiration et les mouvements de tête non. La force de cette synchronie suit l'attention.
+- La partie 10.4 écartait ce principe pour mesurer le couplage cerveau-cœur, parce qu'il repose sur le
+  stimulus. Pour prédire, il est légitime : la réponse commune à une vidéo est justement ce que les notes
+  des personnes ont en commun.
+- Condition : l'identité de la vidéo sert à l'entraînement, jamais à la prédiction. Il faut décider si
+  cela respecte un modèle annoncé « sans la vidéo ».
+
+### 12.2 Ce que chaque modalité sait seule
+
+- FactorCL (partie 10.2) : l'alignement ne garde que l'information commune.
+- [CoMM](https://arxiv.org/abs/2409.07402) (Dufumier et al. 2025, ICLR ; résumé) : aligne des versions
+  augmentées de la représentation fusionnée, au lieu d'aligner les modalités entre elles. Les parts commune,
+  propre et synergique émergent ensemble. Meilleur score sur sept tâches multimodales selon les auteurs.
+- [xMAE](https://arxiv.org/abs/2605.00973) (2026, ICML ; résumé) : traiter les modalités comme des vues
+  interchangeables est une limite. Le modèle reconstruit une modalité masquée à partir de l'autre (ECG et
+  pouls), et dépasse les méthodes d'alignement sur 15 tâches sur 19.
+- BraSTORM (AAAI) et PhysioME (extraits) ajoutent une reconstruction masquée dans chaque modalité à
+  l'alignement entre modalités. Aucun extrait ne montre la part du gain due à la combinaison.
+- Lecture : ajouter à l'alignement un objectif propre à chaque modalité (reconstruction masquée, ou
+  contraste entre deux versions augmentées de la même fenêtre).
+
+### 12.3 La cible : classer ou ordonner
+
+- [Yannakakis, Cowie, Busso 2017](https://www.um.edu.mt/library/oar/handle/123456789/29719) (ACII ; résumé) :
+  une note d'émotion est fiable comme ordre (plus ou moins que), peu comme valeur absolue.
+- Martínez, Yannakakis, Hallam 2014 (IEEE Trans. Affective Computing ; résumé), « Don't classify ratings of
+  affect; rank them » : couper les notes en deux classes biaise les modèles ; apprendre des préférences par
+  paires est préférable.
+- Melhart et Sfikas 2018 (extrait) : sur DEAP et AMIGOS, avec la variabilité cardiaque et la conductance,
+  l'apprentissage par préférences donne des modèles d'arousal plus valides que la classification.
+- Lecture : une coupe à la médiane jette l'écart entre deux notes. Une perte par paires, à l'intérieur de
+  chaque personne, l'utilise. L'évaluation peut rester la classification à la médiane.
+- Ces travaux viennent surtout d'un même groupe ; les réplications indépendantes sont moins visibles.
+
+### 12.4 Des encodeurs déjà pré-entraînés
+
+- [EEG-FM-Bench](https://arxiv.org/abs/2508.17742) (2025 ; résumé) : sur 14 jeux et 10 paradigmes, un
+  encodeur EEG pré-entraîné et gelé se transfère mal aux tâches nouvelles ; il faut le réentraîner.
+  AdaBrain-Bench (extrait) trouve ces modèles au niveau des modèles supervisés classiques sur SEED entre
+  personnes.
+- [Sarkar et Etemad 2022](https://arxiv.org/abs/2002.03898) (IEEE Trans. Affective Computing ; résumé) : un
+  encodeur ECG pré-entraîné à reconnaître des transformations du signal bat l'entraînement supervisé sur
+  AMIGOS et SWELL, surtout avec peu d'étiquettes.
+- Lecture : le gain d'un encodeur EEG externe est incertain et son coût élevé (montage, réentraînement).
+  Un encodeur du cœur pré-entraîné est plus simple à essayer.
+
+### 12.5 Robustesse et petites aides
+
+- **Abandon aléatoire d'une modalité** pendant l'entraînement :
+  [un travail sur l'émotion continue](https://arxiv.org/abs/2311.10119) (extrait) rapporte un gain même
+  quand toutes les modalités sont présentes, petit pour l'arousal.
+- **Augmentations** : abandon d'électrodes, masquage temporel, décalage temporel sont les plus utilisées.
+  [Rommel et al. 2022](https://arxiv.org/abs/2206.14483) (extrait) les comparent sur l'EEG ; le choix
+  dépend de la tâche, sans gagnant universel.
+- **Adaptation à la personne sans étiquette** : la normalisation par personne
+  ([Fdez et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7888301), SEED) bat la normalisation par
+  lot ; nous la faisons déjà. Les méthodes d'adaptation au moment du test (BN-adapt, Tent) sont
+  documentées pour l'imagerie motrice, pas pour l'émotion.
+
+### 12.6 Le plafond réaliste
+
+- [Une revue de fin 2023](https://arxiv.org/abs/2312.16036) (extrait) : sur des personnes jamais vues,
+  l'arousal et la valence prédits depuis l'ECG et la conductance restent entre 56 et 62 %, juste au-dessus
+  du hasard, d'un jeu de données à l'autre.
+- Avec la partie 10.3, cela situe l'attente : les scores élevés publiés tiennent souvent au protocole.
+  Sur des vidéos de 10 s et une médiane par personne, quelques points de gain sont un bon résultat.
+
+### 12.7 Ce que nous en retenons
+
+Par ordre d'intérêt pour notre modèle :
+
+1. **Aligner les personnes sur la même vidéo**, en plus du cerveau sur le corps. C'est la méthode la mieux
+   établie entre personnes. Elle demande une décision sur l'usage de l'identité de la vidéo à l'entraînement.
+2. **Apprendre l'ordre des notes** à l'intérieur de chaque personne, au lieu des deux classes. Peu coûteux.
+3. **Ajouter un objectif propre à chaque modalité** à l'alignement. Coût moyen.
+4. **Abandon de modalité et augmentations**. Peu coûteux, gains attendus petits.
+5. **Encodeurs externes pré-entraînés**. Coûteux, gain incertain ; le cœur avant le cerveau.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
@@ -416,6 +513,12 @@ Les autres sources sont liées dans le texte, avec leur niveau de lecture.
 - Cheng, Goh, Dogrusoz, Tuzel, Azemi (2020). arXiv:2007.04871 (extrait).
 - Khan et al. (2025). arXiv:2508.02417 (résumé, préprint).
 - Cui et al. (2025). PhysioSync. arXiv:2504.17163 (partiel, préprint).
+- Shen et al. (2023). CLISA. *IEEE Trans. Affective Computing* 14(3). arXiv:2109.09559 (résumé).
+- Madsen, Parra (2022). *PNAS Nexus*. [PMC9802497](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9802497/) (résumé).
+- Dufumier et al. (2025). CoMM. ICLR. arXiv:2409.07402 (résumé).
+- Yannakakis, Cowie, Busso (2017). The ordinal nature of emotions. ACII (résumé).
+- Martínez, Yannakakis, Hallam (2014). *IEEE Trans. Affective Computing* (résumé).
+- Sarkar, Etemad (2022). *IEEE Trans. Affective Computing* 13(3), 1541-1554. arXiv:2002.03898 (résumé).
 - Madsen, Kuppa, Parra (2025). BBBD. bioRxiv. doi:10.1101/2025.04.29.651259 ; Zenodo
   doi:10.5281/zenodo.19241964 (page du dépôt).
 - Song, Zheng, Lu et al. (2019). MPED. *IEEE Access* 7, 12177-12191 (page du dépôt).

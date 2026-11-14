@@ -26,6 +26,8 @@ def test_ensemble_beats_its_members_when_their_noise_is_their_own():
     m = res["models"]["fusion_pre"]
     assert res["seeds"] == [1, 2, 3, 4, 5] and res["n_trials"] == 2400 and res["n_participants"] == 60
     assert m["ensemble"] > m["single"] + 0.03 and m["ci"][0] > 0 and res["rule"]["deliver_an_ensemble"] is True
+    sizes = [m["by_size"][str(k)] for k in range(1, 6)]
+    assert np.isclose(sizes[0], m["single"]) and np.isclose(sizes[-1], m["ensemble"]) and sizes == sorted(sizes)
     assert np.isclose(m["difference"], m["ensemble"] - m["single"]) and m["ensemble_ci"][0] < m["ensemble"] < m["ensemble_ci"][1]
 
 

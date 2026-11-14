@@ -13,6 +13,8 @@ members of the ensemble were not trained on the same participants; none saw the 
 For each model (`fusion`, the alignment on the rated trials, and `fusion_pre`, the delivered one):
   single     mean over the seeds of the balanced accuracy of one model
   ensemble   balanced accuracy of the mean probability over the seeds
+  by_size    for each number of members, the mean balanced accuracy over every choice of that
+             many seeds: says whether more members would still help (described, not tested)
 Rule, written before the run: an ensemble is delivered only if, for `fusion_pre`, ensemble minus
 single is positive and its interval excludes zero (participants resampled, the same draw for
 every seed). The output holds no value of a single participant or session.
@@ -22,6 +24,8 @@ import json
 import sys
 from pathlib import Path
 from typing import Sequence
+
+from itertools import combinations
 
 import numpy as np
 
@@ -49,7 +53,12 @@ def summarise(runs: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
         boot = _balanced(together, draws) - np.mean([_balanced(s, draws) for s in singles], axis=0)
         single = float(np.mean([_balanced(s, everybody) for s in singles]))
         ensemble = float(_balanced(together, everybody))
-        out[m] = {"single": single, "ensemble": ensemble, "difference": ensemble - single,
+        probas = [r[m] for r in runs.values()]
+        by_size = {str(k): float(np.mean([_balanced(_stats(y, np.mean([probas[i] for i in pick], axis=0), codes,
+                                                           len(ids)), everybody)
+                                          for pick in combinations(range(len(probas)), k)]))
+                   for k in range(1, len(probas) + 1)}
+        out[m] = {"single": single, "ensemble": ensemble, "difference": ensemble - single, "by_size": by_size,
                   "ci": [float(q) for q in np.nanpercentile(boot, [2.5, 97.5])],
                   "ensemble_ci": [float(q) for q in np.nanpercentile(_balanced(together, draws), [2.5, 97.5])]}
     return {"seeds": sorted(runs), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": out,

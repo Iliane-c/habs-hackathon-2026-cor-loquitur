@@ -34,6 +34,10 @@ Rule, written before the run: the delivered fusion is replaced by `fusion_bbbd` 
 say what each addition is worth: the windows outside the trials, the exploration participants,
 the external dataset.
 The output holds no value of a single participant or session.
+
+`run(..., isc=True)` (analysis/intersubject.py) adds a second term to the alignment of
+`fusion_pre`: for each modality, the windows of two training participants who watch the same
+video are brought together, and those of different videos apart (`train_isc`).
 """
 import argparse
 import json
@@ -44,6 +48,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 import torch
+import torch.nn.functional as F
 from torch import nn
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,13 +137,76 @@ def train_mixed(data: list[dict], epochs: int, rng: np.random.Generator) -> dict
     return {m: e.eval() for m, e in enc.items()}
 
 
+VIDEOS_PER_BATCH = 32           # pairs of participants, one pair per video, in a batch of the inter-subject term
+
+
+def video_pairs(video: np.ndarray, who: np.ndarray, rows: np.ndarray) -> dict:
+    """Per video seen by at least two of the participants of `rows`: its rows, grouped by participant."""
+    out = {}
+    for v, idx in pd.Series(rows).groupby(np.asarray(video)[rows]):
+        by = {}
+        for i in idx.to_numpy():
+            by.setdefault(who[i], []).append(i)
+        if len(by) >= 2:
+            out[v] = [np.array(r) for r in by.values()]
+    return out
+
+
+def isc_loss(za: torch.Tensor, zb: torch.Tensor, log_t: torch.Tensor) -> torch.Tensor:
+    """Symmetric InfoNCE between rows of za and zb: row i of each is the same video, another participant."""
+    logits, target = za @ zb.T * log_t.exp(), torch.arange(len(za))
+    return (F.cross_entropy(logits, target) + F.cross_entropy(logits.T, target)) / 2
+
+
+def train_isc(data: list[dict], win: dict[str, np.ndarray], pairs: dict, epochs: int,
+              rng: np.random.Generator) -> dict[str, Encoder]:
+    """fusion.train_encoders plus, at each step, the inter-subject term on a batch of videos.
+
+    data: the windows of the alignment between modalities, one dict per session; win: the trial windows;
+    pairs: video_pairs of the training participants. Each step adds, for every modality, isc_loss between
+    one participant and another on VIDEOS_PER_BATCH videos; both terms weigh the same.
+    """
+    data = [d for d in data if len(d["brain"]) >= 4]
+    enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
+    log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    log_s = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32))
+    opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t, log_s], 1e-3, weight_decay=1e-4)
+    videos = list(pairs)
+    for _ in range(epochs):
+        order = rng.permutation(len(data))
+        for i in range(0, len(order), SESSIONS_PER_BATCH):
+            picks, group = [], []
+            for j, k in enumerate(order[i:i + SESSIONS_PER_BATCH]):
+                n = len(data[k]["brain"])
+                pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
+                picks.append((k, pick)), group.extend([j] * len(pick))
+            z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks])) for m in MODALITIES]
+            loss = loo_loss(z, torch.tensor(group), log_t)
+            if len(videos) >= 2:
+                a, b = [], []
+                for v in rng.choice(len(videos), min(VIDEOS_PER_BATCH, len(videos)), replace=False):
+                    people = pairs[videos[v]]
+                    p, q = rng.choice(len(people), 2, replace=False)
+                    a.append(rng.choice(people[p])), b.append(rng.choice(people[q]))
+                loss = loss + sum(isc_loss(enc[m](torch.from_numpy(win[m][a])), enc[m](torch.from_numpy(win[m][b])), log_s)
+                                  for m in MODALITIES) / len(MODALITIES)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            with torch.no_grad():
+                log_t.clamp_(0, np.log(100.0)), log_s.clamp_(0, np.log(100.0))
+    return {m: e.eval() for m, e in enc.items()}
+
+
 def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
-        names: Sequence[str] = NAMES, keep: dict | None = None) -> dict:
+        names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
+    `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
+    participants; the videos of the test participants never enter it.
     """
     names = [n for n in NAMES if n in names]
     torch.set_num_threads(4)
@@ -166,8 +234,12 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         for name in names:
             state = torch.get_rng_state()
             n_windows[name].append(sum(len(d["brain"]) for d in data[name]))
-            fit = train_mixed if name == "fusion_bbbd" else train_encoders
-            emb = embed(fit(data[name], epochs, rng[name]), win)
+            if isc and name == "fusion_pre":
+                pairs = video_pairs(trials.video.to_numpy(), who, np.flatnonzero(pre))
+                enc = train_isc(data[name], win, pairs, epochs, rng[name])
+            else:
+                enc = (train_mixed if name == "fusion_bbbd" else train_encoders)(data[name], epochs, rng[name])
+            emb = embed(enc, win)
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)
             if name != "fusion":
