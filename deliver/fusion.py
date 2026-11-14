@@ -13,6 +13,15 @@ deliver/model.py, and to the trivial answer 0.5 when that one has no signal eith
 The delivered file holds several such models (members), trained with different seeds on the same
 participants: the probability delivered is the mean of theirs (analysis/ensemble.py).
 
+Since 14 November 2026 (decision of the team, see deliver/train_fusion.py) two more things:
+  - the regression of every member learns the order of the ratings instead of two classes
+    (analysis/ranking.py). It is stored like the two-class one, with an intercept of zero, so the
+    prediction code is the same;
+  - when the file holds a regression on the per-trial measures (`blend` in `meta`: body, eyes,
+    aperiodic exponent, band power above the 1/f background), the probability of a trial that has
+    a usable window and every measure is the mean of the two models, with equal weights
+    (analysis/blend.py). A trial without every measure keeps the answer of the encoders alone.
+
 The file (deliver/fusion_model.npz) holds the weights of the encoders and of the regression of
 every member (`m<k>.<name>`; a file without prefix is a single model), and a description (`meta`):
 no participant data.
@@ -82,6 +91,28 @@ def predict_windows(model: dict, win: dict, usable: np.ndarray, participants: np
         z = (x - model["scaler_mean"]) / model["scaler_scale"]
         p[usable] = expit(z @ model["coef"] + model["intercept"])
     return p
+
+
+def measures_proba(blend: dict, table: pd.DataFrame) -> np.ndarray:
+    """Probability of the regression on the per-trial measures; NaN for a trial without every measure.
+
+    The measures are z-scored within the participant over its trials that have them all, as the
+    regression was fitted (deliver.model.fit) and tested (analysis/holdout.py). No rating used.
+    """
+    f = list(blend["features"])
+    p = np.full(len(table), np.nan)
+    ok = table[f].notna().all(axis=1).to_numpy()
+    if ok.any():
+        x = centre(table.loc[ok, ["participant_id", *f]].astype({c: float for c in f}), f)[f].to_numpy(float)
+        z = (x - np.asarray(blend["scaler_mean"])) / np.asarray(blend["scaler_scale"])
+        p[ok] = expit(z @ np.asarray(blend["coef"]) + blend["intercept"])
+    return p
+
+
+def blended(p: np.ndarray, measures: np.ndarray) -> np.ndarray:
+    """The mean of the two probabilities where both exist, else `p` (NaN stays NaN)."""
+    both = np.isfinite(p) & np.isfinite(measures)
+    return np.where(both, (p + np.where(both, measures, 0.0)) / 2, p)
 
 
 def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray

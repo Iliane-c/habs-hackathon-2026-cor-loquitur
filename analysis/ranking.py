@@ -63,17 +63,27 @@ def pairs(rating: np.ndarray, who: np.ndarray, rows: np.ndarray) -> tuple[np.nda
     return np.concatenate(hi), np.concatenate(lo)
 
 
-def rank_scores(x: np.ndarray, rating: np.ndarray, who: np.ndarray, train: np.ndarray, test: np.ndarray) -> np.ndarray:
-    """Probability-like score (above 0.5: rated high) of the test rows from the pairwise regression."""
+def rank_fit(x: np.ndarray, rating: np.ndarray, who: np.ndarray, train: np.ndarray
+             ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Mean and scale of the inputs of the training rows, and the coefficients of the pairwise regression.
+
+    The coefficients are zero (every score 0.5) without a pair or without any variation of the inputs.
+    """
     scaler = StandardScaler().fit(x[train])
-    z = scaler.transform(x)
     hi, lo = pairs(rating, who, train)
     if len(hi) == 0 or np.ptp(x[train], axis=0).max() == 0:
-        return np.full(len(test), 0.5)
+        return scaler.mean_, scaler.scale_, np.zeros(x.shape[1])
+    z = scaler.transform(x)
     d = z[hi] - z[lo]
     model = LogisticRegression(C=len(train) / len(hi), fit_intercept=False, max_iter=1000)
     model.fit(np.vstack([d, -d]), np.r_[np.ones(len(d)), np.zeros(len(d))])
-    return expit(z[test] @ model.coef_[0])
+    return scaler.mean_, scaler.scale_, model.coef_[0]
+
+
+def rank_scores(x: np.ndarray, rating: np.ndarray, who: np.ndarray, train: np.ndarray, test: np.ndarray) -> np.ndarray:
+    """Probability-like score (above 0.5: rated high) of the test rows from the pairwise regression."""
+    mean, scale, coef = rank_fit(x, rating, who, train)
+    return expit((x[test] - mean) / scale @ coef)
 
 
 def probe(run: dict) -> tuple[np.ndarray, np.ndarray]:

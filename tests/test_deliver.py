@@ -117,7 +117,34 @@ def test_session_features_apply_the_rules_of_the_evaluated_model(monkeypatch):
     assert f.dhr[0] == 5.0 and np.isnan(f.dhr[1]) and np.isnan(f.dhr[2])     # |dhr| > 20 bpm, then no heart window
     assert f.eda[0] == pytest.approx(np.log1p(0.5)) and np.isnan(f.eda[1])   # eda_ok False
     with pytest.raises(NotImplementedError):
-        predict.session_features("data", "P002", 1, labels_table(), ["blink_n_video"], [])
+        predict.session_features("data", "P002", 1, labels_table(), ["hep_video"], [])
+
+
+def fake_extra(data_dir, pid, day, labels, setting):
+    """What cor.extra.extra_session returns, without reading any file."""
+    cols = {f"osc_{b}_{r}_video": [0.1, 0.2, 0.3] for b in ("theta", "alpha", "beta")
+            for r in ("all", "frontal", "central", "posterior")}
+    return pd.DataFrame({"participant_id": pid, "day": day, "marker": [10100, 10102, 10104], "onset": [10.0, 40.0, 70.0],
+                         **cols, "expf_all_video": 1.0, "blink_n_video": [1.0, 2.0, 3.0], "sacc_n_video": [4.0, 5.0, 6.0],
+                         "sacc_amp_video": [1.0, 1.5, 2.0], "gaze_disp_video": [0.3, 0.2, 0.1],
+                         "gaze_valid_video": [0.9, 0.2, 0.9]})
+
+
+def test_session_features_measure_the_eyes_and_the_bands_as_the_training_tables(monkeypatch):
+    def session(data_dir, pid, day, labels, settings):
+        rows, summary, beats = fake_session(data_dir, pid, day, labels, settings)
+        return rows.assign(keep_eeg=[True, True, False], exp_0_all_video=1.5), summary, beats
+
+    monkeypatch.setattr(predict, "extract_session", session)
+    monkeypatch.setattr(predict, "peripheral_session", fake_periph)
+    monkeypatch.setattr(predict, "extra_session", fake_extra)
+    wanted = ["dhr", "blink_n_video", "osc_alpha_frontal_video"]
+    f = predict.session_features("data", "P002", 1, labels_table(), wanted, [{"method": "censored", "band": [3, 30]}])
+    assert list(f.columns) == ["participant_id", "day", "start_marker", *wanted] and len(f) == 3
+    assert f.blink_n_video[0] == 1.0 and np.isnan(f.blink_n_video[1]) and f.blink_n_video[2] == 3.0   # gaze not valid
+    assert f.osc_alpha_frontal_video[1] == 0.2 and np.isnan(f.osc_alpha_frontal_video[2])            # keep_eeg False
+    with pytest.raises(ValueError, match="frozen settings"):
+        predict.session_features("data", "P002", 1, labels_table(), wanted, [])
 
 
 def test_process_predicts_every_held_out_trial_even_when_a_session_fails(tmp_path, monkeypatch):

@@ -6,13 +6,18 @@ produced the training tables (cor.extract and cor.peripheral, with the rules of
 analysis/multimodal.py), then deliver/model.py gives each trial the probability of being rated
 above the participant's own median arousal. When deliver/fusion_model.npz exists, the multimodal
 model of deliver/fusion.py (EEG, heart, respiration, skin) answers instead for every trial whose
-window it can use; the two-signal model stays the fallback. A session that cannot be read is
-listed in failed.tsv and its trials get the trivial answer 0.5. No rating is read.
+window it can use; the two-signal model stays the fallback. When that file also holds a regression
+on the per-trial measures (`blend`), these measures (body, eyes, aperiodic exponent, band power:
+cor.extra) are computed too, and a trial that has them all gets the mean of the two models. A
+session that cannot be read is listed in failed.tsv and its trials get the trivial answer 0.5. A
+session whose extra measures cannot be computed keeps the answer without them. No rating is read.
 
 Writes into out_dir:
   predictions.csv            participant_id, day, start_marker, video, p_high_arousal,
                              high_arousal (p > 0.5), n_signals (signals measured in the trial),
-                             model (fusion, heart_eda, or none for the trivial answer)
+                             model (fusion_measures for the mean of the multimodal model and of
+                             the regression on the measures, fusion, heart_eda, or none for the
+                             trivial answer)
   predictions_summary.json   the model used, its expected performance, counts and failures
 """
 import json
@@ -29,10 +34,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "starting_notebooks"))
+from cor.extra import extra_session  # noqa: E402
 from cor.extract import extract_session, log_failure, read_labels  # noqa: E402
 from cor.peripheral import peripheral_session  # noqa: E402
 from deliver import fusion  # noqa: E402
 from deliver import model as delivered  # noqa: E402
+from extras import EYES, add_extra  # noqa: E402
 from multimodal import BODY, add_signals  # noqa: E402
 
 HEART = ("hr_pre", "hr_video", "n_rr_pre", "n_rr_video")
@@ -60,10 +67,13 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
              settings: list[dict]) -> tuple[pd.DataFrame, np.ndarray]:
     """session_features with the onset of each trial (s), and the R-peak times of the session."""
     eeg = [f for f in features if f.startswith(("exp_", "off_"))]
-    if unsupported := [f for f in features if f not in BODY and f not in eeg]:
+    more = [f for f in features if f in EYES or f.startswith(("osc_", "pow_"))]     # measures of cor.extra
+    if unsupported := [f for f in features if f not in BODY and f not in eeg and f not in more]:
         raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
+    if more and not settings:
+        raise ValueError("the measures of cor.extra need the frozen settings")
     own = labels[labels.participant_id == pid]
-    rows, summary, beats = extract_session(Path(data_dir), pid, day, own, settings if eeg else [])
+    rows, summary, beats = extract_session(Path(data_dir), pid, day, own, settings if eeg or more else [])
     rows = rows.reindex(columns=[*rows.columns, *(c for c in HEART if c not in rows)])
     session = f"{pid}_day-{day}"
     rows = rows.assign(session=session, ecg_ok=bool(summary["ecg_ok"]),
@@ -74,7 +84,14 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
     periph = peripheral_session(Path(data_dir), pid, day, own)
     periph = periph.assign(session=session, trial_ix=np.arange(len(periph)))
     t, _ = add_signals(rows, periph)
-    for c in eeg:
+    if more:                                          # as analysis/decode.prepare
+        extra = extra_session(Path(data_dir), pid, day, own, settings[0])
+        extra = extra.assign(session=session, trial_ix=np.arange(len(extra)))
+        t, _ = add_extra(t.drop(columns="trial_ix"), extra)
+        regional = [c for c in more if c not in t]
+        t = t.merge(extra[["session", "trial_ix", *regional]], on=["session", "trial_ix"], how="left",
+                    validate="one_to_one")
+    for c in (*eeg, *(c for c in more if c not in EYES)):
         t[c] = t[c].where(t.keep_eeg.astype(bool))
     return (t.rename(columns={"marker": "start_marker"})[["participant_id", "day", "start_marker", "onset", *features]],
             np.asarray(beats, float))
@@ -117,7 +134,9 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     m = delivered.load(model_file)
     fusion_file = fusion.MODEL_FILE if fusion_file is None else Path(fusion_file)
     multimodal = fusion.load(fusion_file) if fusion_file.exists() else None
-    windows, fusion_failed = {}, []
+    blend = multimodal["meta"].get("blend") if multimodal else None
+    features = list(dict.fromkeys([*m["features"], *(blend["features"] if blend else [])]))
+    windows, fusion_failed, measures_failed = {}, [], []
     settings_file = ROOT / "config" / "settings_v1.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8"))["settings"] if settings_file.exists() else []
     labels = read_labels(data_dir)
@@ -126,7 +145,15 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     found, failed = [], []
     for pid, day in sessions:
         try:
-            t, beats = _session(data_dir, pid, day, labels, m["features"], settings)
+            try:
+                t, beats = _session(data_dir, pid, day, labels, features, settings)
+            except Exception as err:                  # the answer without the extra measures
+                if not blend:
+                    raise
+                t, beats = _session(data_dir, pid, day, labels, m["features"], settings)
+                measures_failed.append(f"{pid}_day-{day}")
+                log_failure(out_dir, f"{pid}_day-{day}", f"measures {type(err).__name__}: {err}")
+                print(f"{pid}_day-{day}: measures FAILED {type(err).__name__}: {err}", flush=True)
             found.append(t.drop(columns="onset"))
             print(f"{pid}_day-{day}: ok", flush=True)
         except Exception as err:                      # one unreadable session must not stop the others
@@ -148,23 +175,30 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                      for p, d in zip(labels.participant_id, labels.day)]] if sessions else labels.iloc[0:0]
     wanted = wanted[[*keys, "video"]].astype({"day": int, "start_marker": int}) if len(wanted) else \
         pd.DataFrame(columns=[*keys, "video"])
-    measured = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=[*keys, *m["features"]])
+    measured = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=[*keys, *features])
+    measured = measured.reindex(columns=[*keys, *features])
     table = wanted.merge(measured.astype({"day": int, "start_marker": int}), on=keys, how="left", validate="many_to_one")
-    table[m["features"]] = table[m["features"]].astype(float)
+    table[features] = table[features].astype(float)
     pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
         columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
     pred["model"] = np.where(pred.n_signals.to_numpy() > 0, "heart_eda", "none") if len(pred) else []
     if multimodal is not None and len(table):
         p = fusion_answers(multimodal, table, windows)
         ok = np.isfinite(p)
+        name = np.where(ok, "fusion", pred.model.to_numpy())
+        if blend:
+            q = fusion.measures_proba(blend, table)
+            name = np.where(ok & np.isfinite(q), "fusion_measures", name)
+            p = fusion.blended(p, q)
         pred["p_high_arousal"] = np.where(ok, p, pred.p_high_arousal.to_numpy(float))
         pred["high_arousal"] = (pred.p_high_arousal > 0.5).astype(int)
-        pred["model"] = np.where(ok, "fusion", pred.model.to_numpy())
+        pred["model"] = name
     pred.to_csv(out_dir / "predictions.csv", index=False)
     summary = {"model": {k: m.get(k) for k in ("features", "set", "trained_on", "expected", "code_version")},
                "fusion": None if multimodal is None else {k: multimodal["meta"].get(k) for k in
-                                                          ("members", "trained_on", "expected", "code_version")},
-               "fusion_failed_sessions": fusion_failed,
+                                                          ("members", "regression", "changes", "trained_on",
+                                                           "expected", "code_version")},
+               "fusion_failed_sessions": fusion_failed, "measures_failed_sessions": measures_failed,
                "n_trials_by_model": {k: int(v) for k, v in pred.model.value_counts().items()} if len(pred) else {},
                "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),
                "n_trials_without_signal": int((pred.n_signals == 0).sum()) if len(pred) else 0,
