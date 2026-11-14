@@ -200,13 +200,17 @@ def train_isc(data: list[dict], win: dict[str, np.ndarray], pairs: dict, epochs:
 
 def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
-        names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False) -> dict:
+        names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
+        keep_embeddings: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
     `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
     participants; the videos of the test participants never enter it.
+    `keep_embeddings`: `keep` also receives, for each model, the input of the regression of every fold
+    (`emb_<model>`, folds x scored trials x features), the fold and the rating of the scored trials, so that
+    another regression can be tried on the same encoders (analysis/ranking.py).
     """
     names = [n for n in NAMES if n in names]
     torch.set_num_threads(4)
@@ -224,6 +228,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     more = [dense_windows(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
     n_windows = {n: [] for n in names}
+    inputs = {n: [] for n in names}
     for k in range(K_FOLDS):
         train, test = np.flatnonzero(scored & (fold != k)), np.flatnonzero(scored & (fold == k))
         pre = usable & (fold != k)
@@ -242,6 +247,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             emb = embed(enc, win)
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)
+            if keep_embeddings:
+                inputs[name].append(x[scored].astype("float32"))
             if name != "fusion":
                 torch.set_rng_state(state)               # the alignment of the next fold stays that of fusion.py
     rows = np.flatnonzero(scored)
@@ -251,6 +258,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
              for a, b in COMPARISONS if a in names and b in names}
     if keep is not None:
         keep.update(y=y[rows], who=who[rows], **{n: proba[n][rows] for n in names})
+        if keep_embeddings:
+            keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
+                        **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})
     return {"status": "complete", "exploratory": True, "window_s": [-PRE, POST], "step_s": STEP, "folds": K_FOLDS,
             "epochs": epochs, "n_sessions": len(sessions), "n_extra_sessions": len(extra),
             "n_extra_participants": len({s["pid"] for s in extra}),

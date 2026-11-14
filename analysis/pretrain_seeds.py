@@ -23,6 +23,9 @@ no value of a single participant or session.
 --isc trains `fusion_pre` alone, with the inter-subject term of analysis/pretrain.py; the seed files
 go next to the output named, no summary is written, and analysis/intersubject.py compares the sets.
 
+--embeddings trains `fusion_pre` alone and keeps, in the seed files, the input of its regression in
+every fold, so that analysis/ranking.py can try another regression on the same encoders; no summary.
+
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
 """
@@ -90,6 +93,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--seeds", type=int, nargs="+", default=list(NEW_SEEDS))
     p.add_argument("--epochs", type=int, default=EPOCHS)
     p.add_argument("--isc", action="store_true", help="fusion_pre only, with the inter-subject term")
+    p.add_argument("--embeddings", action="store_true", help="fusion_pre only, the inputs of its regression kept")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     cache = Path(a.out).with_suffix("")
@@ -106,13 +110,14 @@ def main(argv: Sequence[str] | None = None) -> None:
         print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
         for k in todo:
             keep = {}
-            pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if a.isc else MODELS, n_boot=200, keep=keep,
-                         epochs=a.epochs, isc=a.isc)
+            pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if a.isc or a.embeddings else MODELS, n_boot=200,
+                         keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings)
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
-                np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else float) for n, v in keep.items()})
+                np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else "float32" if n.startswith("emb_")
+                                                          else float) for n, v in keep.items()})
             (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
             print(f"seed {k} done", flush=True)
-    if a.isc:
+    if a.isc or a.embeddings:
         print(f"seed files in {cache}")
         return
     runs = {}
