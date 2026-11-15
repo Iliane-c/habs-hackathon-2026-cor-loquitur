@@ -29,6 +29,7 @@ from cor.extract import code_version  # noqa: E402
 Z = 1.959963984540054                      # two-sided 95 % normal quantile
 COVARIATES = ("emg_all_video", "order", "C(cohort)")
 EFFECTS = ("arousal_w", "valence_w")
+SIDE_TABLES = (".periph.csv.gz", ".extra.csv.gz", ".hep.csv.gz", ".sdg.csv.gz", ".series.csv.gz", ".body.csv.gz")   # exploratory tables written next to the session tables
 # Heart-rate plausibility (pre-launch amendment), for H3 and H2(b)'s hr_video covariate.
 MAX_RR_REJECTED = 0.10      # session excluded when the json rr_rejected_fraction is above this
 MAX_DHR = 20.0              # trial excluded when |hr_video - hr_pre| is above this (bpm)
@@ -71,7 +72,7 @@ def load_trials(sessions_dir: Path, split: dict, subset: str,
     Raises ValueError if any participant is not in split[subset]: confirmation and exploration
     tables must never be mixed.
     """
-    files = sorted(Path(sessions_dir).glob("*.csv.gz"))
+    files = sorted(f for f in Path(sessions_dir).glob("*.csv.gz") if not f.name.endswith(SIDE_TABLES))
     if not files:
         raise ValueError(f"no session tables in {sessions_dir}")
     t = pd.concat([pd.read_csv(f, na_values=["TESTSUBJECT"]).assign(session=f.name.removesuffix(".csv.gz"))
@@ -89,22 +90,26 @@ def coverage(folder: Path, expected: set) -> dict:
     """Expected session stems found as tables in `folder`, failed (in failed.tsv, not found) and missing.
 
     A failed download is logged as "batch:P1,P2": it counts for every expected session of those
-    participants.
+    participants. "periph ..." lines (exploratory peripheral file; the session keeps its table) are
+    not failures: they are counted apart as `periph_failed`.
     """
     folder = Path(folder)
     found = {f.name.removesuffix(".csv.gz") for f in folder.glob("*.csv.gz")} & expected
-    failed = set()
+    failed, periph = set(), set()
     log = folder / "failed.tsv"
     if log.exists():
         for line in log.read_text(encoding="utf-8").splitlines()[1:]:
-            stem = line.split("\t")[0]
-            if stem.startswith("batch:"):
+            stem, _, rest = line.partition("\t")
+            if rest.startswith(("periph", "extra", "hep", "sdg", "series", "chan")):      # exploratory side files: the session keeps its table
+                periph.add(stem)
+            elif stem.startswith("batch:"):
                 pids = set(stem.removeprefix("batch:").split(","))
                 failed |= {e for e in expected if e.split("_day-")[0] in pids}
             else:
                 failed.add(stem)
     failed = (failed & expected) - found
     return {"expected": len(expected), "found": len(found), "failed": len(failed),
+            "periph_failed": len(periph & expected),
             "missing": sorted(expected - found - failed)}
 
 

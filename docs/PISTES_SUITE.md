@@ -1,28 +1,34 @@
 # Après H1-H3 : respiration, multimodal et décodage d'abord
 
+Écrit le 11 novembre 2026, mis à jour le 15 novembre. Ce document ne contient aucun résultat : ils sont dans les fichiers de `out/confirmation/`, jamais commités. Tout ce qui suit le lancement unique de confirmation (11/11) est exploratoire.
+
 ## 1. Synthèse
 
-**Trois pistes dominent : contrôler la respiration, tester si l'EEG apporte quelque chose au-delà de la pupille et de la conductance, et décoder l'arousal sans fuite.** Elles réutilisent les colonnes par essai déjà calculées et les signaux enregistrés mais pas encore extraits. Elles restent lisibles que H1 à H3 sortent positives ou nulles. Les pistes cardiaques avancées (DFA regroupé, potentiel évoqué cardiaque, couplage dirigé) sont plus coûteuses et plus fragiles sur des vidéos de 10 s.
+**État au 15 novembre.** Les trois pistes prioritaires (respiration, apport de l'EEG au-delà du corps, décodage sans fuite) sont faites, ainsi que le potentiel évoqué cardiaque (piste 7). La piste 5 a été traitée autrement (couplage dans les deux sens, modèle SDG). Les pistes 4 et 6 ne sont pas faites. Depuis, le travail s'est surtout porté sur la prédiction de l'arousal noté et sur un modèle multimodal livrable, avec de nombreuses variantes testées une à une (section 2 bis).
 
-Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comprise. Nous proposons de réserver les 4 derniers jours à l'écriture, et 2 à 3 jours au socle de robustesse de la section 3, qui n'est pas optionnel. Avec deux ou trois personnes en parallèle, les pistes 1 à 4 tiennent. Les pistes 5 à 7 ne valent que si l'équipe est en avance.
+**Ce qui manque le plus : le socle de robustesse de la section 3.** Le décompte des tests et la correction de Holm sont faits, mais ni le plus petit effet d'intérêt, ni le test d'équivalence, ni la courbe de spécification, ni l'injection d'un effet connu. Le document du 11/11 le jugeait non optionnel et à faire avant les pistes 4 à 7.
+
+Il reste 15 jours calendaires jusqu'au 30 novembre 2026, rédaction comprise. Proposition : 2 à 3 jours pour le socle de robustesse, puis la figure 3, l'article et la présentation ; abandonner les pistes 4 et 6.
 
 **Contrainte commune.** La fidélité intra-essai de l'exposant (moitié contre moitié) vaut environ 0,24 après correction EMG. Par Spearman-Brown, l'essai entier atteint environ 0,39 (calcul de ce travail). Toute corrélation par essai sera donc fortement atténuée. Toute estimation sur une sous-fenêtre d'essai sera encore plus bruitée. Une vidéo de 10 s contient environ 13 battements.
 
-| Rang | Piste | Valeur pour le jury* | Coût (jours) | Dépend de |
-|---|---|---|---|---|
-| 1 | Respiration comme confondant de H1-H3 | 3,95 | 3 | Extraction respiration |
-| 2 | Modèle multimodal intra-personne | 4,40 | 5 | Extraction pupille et EDA |
-| 3 | Décodage sans fuite : bande, apériodique, périphérique | 4,10 | 3 | Piste 2 pour le bras périphérique |
-| 4 | Dynamique dans l'essai : début, plateau, fin | 3,65 | 2 | Colonnes par fenêtre existantes |
-| 5 | Modèle décalé entre essais cerveau-cœur | 3,40 | 2 | Colonnes existantes |
-| 6 | DFA alpha1 regroupé, validé par simulation | 2,75 | 4 | Temps des battements |
-| 7 | Potentiel évoqué cardiaque (HEP) par arousal | 2,65 | 4 | EEG non nettoyé du cœur |
+| Rang | Piste | Valeur pour le jury* | Coût prévu (jours) | État au 15/11 | Où |
+|---|---|---|---|---|---|
+| 1 | Respiration comme confondant de H1-H3 | 3,95 | 3 | Faite | `analysis/respiration.py` |
+| 2 | Modèle multimodal intra-personne | 4,40 | 5 | Faite, puis prolongée (section 2 bis) | `analysis/multimodal.py` |
+| 3 | Décodage sans fuite : bande, apériodique, périphérique | 4,10 | 3 | Faite | `analysis/decode.py` |
+| 4 | Dynamique dans l'essai : début, plateau, fin | 3,65 | 2 | Non faite (seule la forme de la réponse cardiaque l'est) | `analysis/heart_shape.py` |
+| 5 | Modèle décalé entre essais cerveau-cœur | 3,40 | 2 | Faite autrement : couplage dans les deux sens, modèle SDG, test placebo sur les essais voisins | `analysis/coupling.py`, `analysis/sdg.py`, `analysis/checks.py` |
+| 6 | DFA alpha1 regroupé, validé par simulation | 2,75 | 4 | Non faite ; remplacée par l'exposant 1/f du cœur par session, jour et bloc de 3 min | `analysis/exponents.py` |
+| 7 | Potentiel évoqué cardiaque (HEP) par arousal | 2,65 | 4 | Faite | `cor/hep.py`, `analysis/hep.py` |
 
 \*Notation de ce travail, sur 5 : méthode et preuve 35 %, apport 25 %, reproductibilité 25 %, question 15 %. Le rang pondère cette valeur par le coût. La piste 1 passe devant la 2 car elle protège directement le résultat confirmatoire pour un coût moindre.
 
 ## 2. Les pistes
 
 ### Piste 1. La respiration peut produire ou masquer l'effet d'arousal
+
+**État au 15/11.** Faite (`analysis/respiration.py`, sortie `respiration.json`) à partir des mesures périphériques par essai de `cor/peripheral.py`.
 
 **Ce qu'elle montrerait.** Si l'effet de l'arousal sur l'exposant, et le couplage exposant-cœur, survivent à un contrôle de la respiration. L'exposant EEG est verrouillé en phase sur le cycle respiratoire, dans 53 des 62 canaux EEG au repos, et la modulation grandit avec la respiration profonde ([Kluger et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404236/)). La fréquence et le volume respiratoires modifient aussi l'arythmie sinusale, donc la fréquence cardiaque, sans changement vagal ([Grossman et al. 2006](https://pubmed.ncbi.nlm.nih.gov/16868273/)). Une émotion qui change la respiration crée donc un chemin commun vers le cerveau et le cœur.
 
@@ -38,6 +44,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 
 ### Piste 2. L'EEG apporte-t-il quelque chose au-delà de la pupille et de la conductance ?
 
+**État au 15/11.** Faite (`analysis/multimodal.py`), avec la pupille, la conductance, le cœur et la respiration extraits pour les 418 sessions. Prolongée par le modèle multimodal appris (section 2 bis).
+
 **Ce qu'elle montrerait.** Si l'exposant EEG porte une information d'arousal absente des marqueurs périphériques, ou s'il n'en est qu'une lecture. Aucune étude trouvée ne confronte essai par essai l'exposant à ces marqueurs. En images de 6 s, pupille et conductance suivent l'arousal quelle que soit la valence, alors que la décélération cardiaque suit surtout la valence (−1,76 bpm pour le déplaisant, −0,81 pour le neutre) ([Bradley et al. 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC3612940/)).
 
 **Méthode.** Par essai : pupille de 2 s à la fin de la vidéo moins la ligne de base, car le réflexe lumineux occupe 0,6-1,6 s ; amplitude phasique EDA à 1-4 s (décomposition CDA ou cvxEDA) ; fréquence cardiaque précoce et tardive (déjà en colonnes) ; respiration (piste 1) ; exposant. Modèle mixte : `note_arousal ~ signaux centrés par personne + (signaux | participant) + (1 | vidéo)`. Comparer la variance propre de chaque signal, et tester le gain de l'exposant au-delà de pupille et EDA. Ce modèle est une proposition de ce travail, fondée sur les latences de Bradley.
@@ -51,6 +59,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 **Lecture.** Si H1 est positive, la piste dit si l'effet est propre au cortex ou redondant avec l'éveil autonome. Si H1 est nulle mais que pupille et EDA suivent la note, l'arousal noté est bien mesurable dans ces données : le nul de l'EEG devient informatif.
 
 ### Piste 3. Décoder l'arousal sans fuite comble un vide de la littérature
+
+**État au 15/11.** Faite (`analysis/decode.py`) : plis faits de personnes entières, nul par permutation, et mesure de ce qu'un protocole négligent gonfle.
 
 **Ce qu'elle montrerait.** Si l'exposant ajoute à la puissance de bande pour prédire l'arousal. Aucune comparaison directe apériodique contre bande pour l'arousal n'a été trouvée. Le seul travail apériodique-arousal sur DEAP ne décode pas ([Borah et al. 2024](https://www.biorxiv.org/content/10.1101/2024.03.11.584477v1)). La littérature DEAP est minée par la fuite : 87 % de 101 articles ont au moins un défaut, avec une précision gonflée jusqu'à 46 points ([Khan et al. 2025](https://arxiv.org/abs/2508.02417)).
 
@@ -66,6 +76,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 
 ### Piste 4. Séparer début, plateau et fin de la vidéo
 
+**État au 15/11.** Non faite pour l'exposant. Seule la forme de la réponse cardiaque (début et fin de la vidéo) est calculée (`analysis/heart_shape.py`). Proposition : l'abandonner faute de temps.
+
 **Ce qu'elle montrerait.** Si l'effet d'arousal change de sens au cours des 10 s. En images, l'exposant devient d'abord plus raide puis plus plat, dans un schéma biphasique ([Kałamała et al. 2024](https://pmc.ncbi.nlm.nih.gov/articles/PMC12235562/)). Un stimulus fait tourner le spectre même après retrait du potentiel évoqué ([Gyurkovics et al. 2022](https://www.jneurosci.org/content/42/37/7144)). Aucune étude trouvée ne suit l'exposant dans une vidéo émotionnelle.
 
 **Méthode.** Les colonnes par fenêtre existent déjà. Exclure la première seconde, contaminée par la réponse évoquée. Tester l'interaction arousal × fenêtre. Pour un décours fin, appliquer la version événementielle de SPRiNT (fenêtres de 500 ms) sur des spectres moyennés par tercile d'arousal, comme [Rawls et Sponheim 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12134716/), dont le code est ouvert.
@@ -77,6 +89,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 **Lecture.** Un effet confiné à la fin s'accorde avec une note qui reflète surtout la fin du clip. Un H1 nul sur l'essai entier peut masquer deux phases opposées : hypothèse exploratoire, pas un sauvetage.
 
 ### Piste 5. Un modèle décalé entre essais pour la direction cerveau-cœur
+
+**État au 15/11.** Traitée autrement. `analysis/coupling.py` teste si chaque organe prédit l'autre chez des personnes jamais vues, dans la même fenêtre, avec et sans le muscle. `analysis/sdg.py` applique le modèle SDG de Candia-Rivera sur les séries continues, avec un témoin décalé d'au moins 60 s. `analysis/checks.py` teste la note des essais voisins (placebo). Le modèle croisé décalé entre essais n'a pas été fait.
 
 **Ce qu'elle montrerait.** Si l'exposant d'un essai prédit la fréquence cardiaque du suivant mieux que l'inverse. Le modèle DiCa-BHI rapporte une causalité cœur → EEG apériodique renforcée sous émotion ([Catrambone et al. 2026](https://pubmed.ncbi.nlm.nih.gov/42636116/), [DOI](https://doi.org/10.1109/tbme.2026.3727058)), mais aucun code n'a été trouvé.
 
@@ -90,6 +104,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 
 ### Piste 6. DFA alpha1 regroupé par tercile, seulement après simulation
 
+**État au 15/11.** Non faite. `analysis/exponents.py` mesure à la place l'exposant 1/f du cœur sur des séries continues (session, jour à jour, blocs de 3 min), ce qui évite les jonctions entre essais. Proposition : l'abandonner.
+
 **Ce qu'elle montrerait.** Si la structure à court terme des intervalles RR change avec l'arousal. Aucun article ne valide alpha1 sur des segments concaténés de moins de 20 battements. La méthode transposable compte les motifs seulement à l'intérieur des segments ([Grandy et al. 2016](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4810375/)).
 
 **Méthode.** Proposition de ce travail : boîtes de 4 à 12 battements qui ne traversent pas d'essai, variances moyennées par tercile d'arousal, réponse cardiaque évoquée soustraite. Valider d'abord sur des séries synthétiques à alpha connu, découpées en segments de 13 battements, et comparer à des surrogats. Au niveau session, alpha1 et alpha2 sur la série continue.
@@ -102,6 +118,8 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 
 ### Piste 7. Le potentiel évoqué cardiaque, en dernier
 
+**État au 15/11.** Faite, extraite pour les 418 sessions (`cor/hep.py`) et analysée (`analysis/hep.py`) avec des battements tirés au hasard, l'onde T de l'ECG et la fréquence cardiaque comme témoins.
+
 **Ce qu'elle montrerait.** Une lecture du lien cerveau-cœur à l'échelle du battement. Sous arousal élevé, un cluster fronto-central à 328-360 ms est plus négatif ([Fourcade et al. 2024](https://www.biorxiv.org/content/10.1101/2024.01.04.574165v1.full)).
 
 **Méthode.** Époques verrouillées sur l'onde R, moyennées par tercile, avec des pics R surrogats comme contrôle.
@@ -112,9 +130,51 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 
 **Lecture.** Indépendante de H1-H3 ; utile seulement si les pistes 1 à 4 sont finies.
 
+## 2 bis. Ce qui s'est ajouté depuis le 11 novembre
+
+Toutes exploratoires, chacune avec sa règle écrite dans l'en-tête du script avant le lancement. Le détail
+est dans `docs/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
+
+| Travail | État au 15/11 | Où |
+|---|---|---|
+| Réplication de H1 sur FACED (Chen et al. 2023, *Scientific Data* 10, 740, doi:10.1038/s41597-023-02650-w ; Synapse syn50614194 ; copie BIDS NEMAR nm000112, CC-BY-4.0) | Lancée une seule fois le 12/11 | `analysis/faced.py` |
+| Inventaire de tous les tests, corrections de Holm, erreurs de type S et M | Fait, à relancer après tout nouveau test | `analysis/multiplicity.py` |
+| Explications concurrentes de H1 et H3 (artefact cardiaque, forme de l'effet, stabilité) ; ligne de base, clignements, lien au niveau des vidéos | Faites | `analysis/counter.py`, `analysis/checks.py`, `analysis/extras.py`, `analysis/levels.py` |
+| Couplage des exposants 1/f de l'EEG et du cœur | Fait | `analysis/exponents.py` |
+| Alignement contrastif du cerveau et du cœur, avec ses contrôles | Fait | `analysis/align.py` |
+| Modèle multimodal de l'arousal (cerveau, cœur, respiration, peau), comparé au modèle à deux signaux | Fait | `analysis/fusion.py` |
+| Modèle livrable pour les 29 participants mis à part | Livré le 13/11, modifié le 14/11 (ordre des notes, moyenne avec 24 mesures par essai) | `deliver/`, `process.py` |
+| Trois changements du modèle livré réunis, testés une seule fois sur les participants d'exploration | Fait le 14/11 | `analysis/holdout.py` |
+| Variantes de l'alignement testées une à une sur cinq graines : alignement sur plus d'enregistrements (dont BBBD), plus long, entre personnes, objectif propre à chaque modalité, modalité abandonnée, corps décalé de 2 s | Faites ; le modèle livré n'a pas changé depuis le 14/11 | `analysis/pretrain.py`, `analysis/pretrain_seeds.py`, `analysis/variants.py`, `analysis/longer.py`, `analysis/intersubject.py` |
+| Encodeurs pré-entraînés pour le corps : HuBERT-ECG pour le cœur (figé, puis deux couches réentraînées), Mantis pour la respiration et la peau (figé) | Faits ; le modèle livré n'a pas changé | `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
+| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées | En cours le 15/11 au soir | `analysis/body_tune.py` (pas encore commité) |
+
+**À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : huit avec
+le test en cours. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
+venir du hasard. Proposition : arrêter là les variantes de l'alignement.
+
+Sources des encodeurs, à citer à chaque usage : HuBERT-ECG, Coppola et al. 2024, medRxiv,
+doi:10.1101/2024.11.14.24317328, poids `Edoardo-BS/hubert-ecg-base` (CC BY-NC 4.0) ; Mantis, Feofanov et
+al. 2025, arXiv:2502.15637, poids `paris-noah/Mantis-8M` (Apache-2.0) ; BBBD, Madsen, Kuppa, Parra 2025,
+bioRxiv, doi:10.1101/2025.04.29.651259, Zenodo doi:10.5281/zenodo.19241964 (CC-BY-4.0). Aucun poids ni
+aucune donnée externe n'est dans le dépôt.
+
 ## 3. Robustesse et rapport
 
 **Le socle de robustesse transforme un résultat, positif ou nul, en preuve.** Il coûte 2 à 3 jours et passe avant les pistes 4 à 7.
+
+**État au 15/11.**
+
+| Élément | État |
+|---|---|
+| Plus petit effet d'intérêt, fixé avant d'ouvrir les résultats | Non fait. Les résultats sont ouverts depuis le 11/11 : s'il est fixé maintenant, le dire |
+| Verdict à trois issues (p, TOST, facteur de Bayes ou ROPE) | Non fait |
+| Courbe de spécification | Non faite |
+| Contrôle positif physiologique (pupille et conductance contre arousal) | Fait (`analysis/multimodal.py`) |
+| Contrôle positif technique (yeux ouverts contre fermés ; effet injecté) | Non fait |
+| Séparer confirmatoire et exploratoire | Fait : commit du plan gelé `faa3815`, section 5 bis de `docs/TRAVAIL_EN_COURS.md` |
+| Décompte de tous les tests, Holm, erreurs de type S et M (ajouté depuis) | Fait (`analysis/multiplicity.py`) |
+| Réplication sur des données indépendantes (ajoutée depuis) | Faite sur FACED (`analysis/faced.py`) |
 
 **Plus petit effet d'intérêt, fixé avant d'ouvrir les résultats.** Ancres proposées : |r| = 0,1 ou dz = 0,2 intra-personne ; pour le décodage, 2 à 3 points d'AUC. Ces ancres viennent de nos notes, pas d'une norme. Committer ce choix avec sa date. S'il est ajouté après le gel du plan confirmatoire, le dire.
 
@@ -125,6 +185,19 @@ Il reste environ 19 jours calendaires jusqu'au 30 novembre 2026, rédaction comp
 **Contrôles positifs.** Physiologique : pupille et EDA contre arousal (piste 2). Technique : exposant et alpha yeux ouverts contre yeux fermés sur le repos. Proposition de ce travail : injecter un changement d'exposant connu dans de vrais essais et mesurer le taux de récupération. Cela chiffre ce que la fidélité de 0,24 permet de détecter.
 
 **Séparer confirmatoire et exploratoire.** Citer les commits du plan gelé et du sous-ensemble de nettoyage. Toute la section 2 est exploratoire, sauf mention contraire.
+
+## 3 bis. Ce qui reste à faire d'ici le 30 novembre
+
+Par ordre de priorité proposé :
+
+1. Finir le test en cours (`analysis/body_tune.py`), le noter, puis arrêter les variantes de l'alignement.
+2. Le socle de robustesse manquant (section 3) : seuil d'équivalence, TOST, courbe de spécification.
+3. La figure 3, l'article et la présentation.
+4. Prévenir l'équipe que le modèle livré a changé le 14/11 et que la prédiction dure plus longtemps.
+5. Corriger la ligne périmée sur FACED dans la partie 9 de `docs/ETAT_DE_L_ART.md`.
+6. Fusionner la branche `confirmation` dans `main`, sur accord de l'équipe.
+7. À la fin du projet, supprimer toutes les données locales (HABS, FACED, BBBD, et les dossiers `out/`,
+   dont les tracés et les représentations du cœur et les poids des encodeurs).
 
 ## 4. Ce qu'il ne faut pas faire
 

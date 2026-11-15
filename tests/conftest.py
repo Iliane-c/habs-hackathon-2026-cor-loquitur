@@ -1,9 +1,13 @@
 """Shared test helpers: repo root and synthetic physiological signals."""
+import os
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
+
+# the tests train on the processor: two runs on a graphics card do not give the same numbers to the last digit
+os.environ["COR_DEVICE"] = "cpu"
 
 ROOT = Path(__file__).resolve().parents[1]
 
