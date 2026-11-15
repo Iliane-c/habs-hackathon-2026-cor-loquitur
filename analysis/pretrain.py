@@ -208,7 +208,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
-        pretrained_heart: bool = False) -> dict:
+        pretrained_heart: bool | str = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -224,7 +224,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     are those of the run without lag. `keep` then receives `n_without_lag`.
     `pretrained_heart`: the heart windows are those of analysis/heart_encoder.py (each session carries its
     embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
-    of the plain run. `keep` then receives `n_without_trace`. With `trainer`, `lag` or `pretrained_heart`,
+    of the plain run. `keep` then receives `n_without_trace`. `pretrained_heart="tuned"`: the windows are
+    those of analysis/heart_tune.py, with its `trainer`. With `trainer`, `lag` or `pretrained_heart`,
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
@@ -250,7 +251,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         win = {m: np.where(usable_later[:, None, None], later[m], win[m]) for m in MODALITIES}
     dense_of, n_without_trace = dense_windows, 0
     if pretrained_heart:
-        from heart_encoder import dense_with, trial_heart
+        import importlib
+        source = importlib.import_module("heart_tune" if pretrained_heart == "tuned" else "heart_encoder")
+        dense_with, trial_heart = source.dense_with, source.trial_heart
         heart, has = trial_heart(trials, sessions)
         win, dense_of, n_without_trace = {**win, "heart": heart}, dense_with, int((scored & ~has).sum())
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
