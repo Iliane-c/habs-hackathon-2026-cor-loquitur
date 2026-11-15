@@ -5,7 +5,4 @@ torch==2.15.0
 # analysis/heart_encoder.py only: reads the weights of the pre-trained heart encoder
 transformers==5.23.0
 safetensors==0.8.0
-# analysis/body_encoders.py only. Install these two with --no-deps: the dependencies of mantis-tsfm would
-# replace pandas 3 by pandas 2, and the encoder does not need them
-mantis-tsfm==1.1.0
-einops==0.8.2
+# analysis/body_encoders.py and analysis/body_tune.py also need requirements-mantis.txt, installed apart

@@ -1,4 +1,4 @@
-# Cor Loquitur — état du travail (14 novembre 2026)
+# Cor Loquitur — état du travail (15 novembre 2026)
 
 Ce document résume ce qui est déjà fait dans ce dépôt, pour que l'équipe puisse s'y retrouver et
 travailler sans se marcher dessus. Il ne contient aucune donnée de participant ni aucun résultat de la
@@ -54,7 +54,8 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections | `docs/ETAT_DE_L_ART.md` |
+| État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections ; parties 10 à 13 ajoutées depuis (alignement contrastif, données pour pré-entraîner, amélioration du modèle multimodal, réentraînement d'un encodeur pré-entraîné) | `docs/ETAT_DE_L_ART.md` |
+| Pistes de suite après H1 à H3, avec l'état de chacune et ce qui reste à faire | Écrites le 11/11, mises à jour le 15/11 | `docs/PISTES_SUITE.md` |
 | Extraction des mesures par essai | Fait, testé | `cor/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/explore.py`, `config/settings_v1.json` |
 | Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `analysis/clean_check.py` |
@@ -66,17 +67,19 @@ le lancement doit être présentée comme exploratoire.
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
 | Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
-| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration. Depuis le 14/11, par décision de l'équipe et sans qu'une règle le demande : la régression de chaque modèle apprend l'ordre des notes au lieu de deux classes, et la réponse est moyennée avec celle d'une régression sur 24 mesures par essai (corps, yeux, exposant, bandes) quand l'essai les a toutes. Repli sur le modèle à deux signaux (cœur et peau). La prédiction calcule donc aussi les mesures des yeux et des bandes, ce qui l'allonge ; appelé par `process.py` | `deliver/`, `process.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration. Depuis le 14/11, par décision de l'équipe et sans qu'une règle le demande : la régression de chaque modèle apprend l'ordre des notes au lieu de deux classes, et la réponse est moyennée avec celle d'une régression sur 24 mesures par essai (corps, yeux, exposant, bandes) quand l'essai les a toutes. Repli sur le modèle à deux signaux (cœur et peau). La prédiction calcule donc aussi les mesures des yeux et des bandes, ce qui l'allonge ; appelé par `process.py`. Inchangé depuis le 14/11 : aucune variante testée depuis ne remplit sa règle | `deliver/`, `process.py` |
 | Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `cor/series.py` |
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
 | Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
-| Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo, régression sur l'ordre des notes, moyenne avec le modèle des mesures par essai, objectif propre à chaque modalité, parties masquées avec une modalité abandonnée, corps lu 2 s après le cerveau, encodeur du cœur pré-entraîné (HuBERT-ECG) figé, puis avec ses deux dernières couches réentraînées, encodeurs pré-entraînés et figés pour tout le corps (HuBERT-ECG et Mantis) | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `analysis/intersubject.py`, `analysis/ranking.py`, `analysis/blend.py`, `analysis/variants.py`, `analysis/heart_raw.py`, `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
+| Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo, régression sur l'ordre des notes, moyenne avec le modèle des mesures par essai, objectif propre à chaque modalité, parties masquées avec une modalité abandonnée, corps lu 2 s après le cerveau, encodeur du cœur pré-entraîné (HuBERT-ECG) figé, puis avec ses deux dernières couches réentraînées, encodeurs pré-entraînés et figés pour tout le corps (HuBERT-ECG et Mantis), puis Mantis pour la respiration et la peau avec notre encodeur du cœur | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `analysis/intersubject.py`, `analysis/ranking.py`, `analysis/blend.py`, `analysis/variants.py`, `analysis/heart_raw.py`, `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
+| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées par l'alignement | En cours le 15/11 au soir, règle écrite avant le lancement | `analysis/body_tune.py` (pas encore commité) |
 | Trois changements du modèle livré réunis (seuil par personne, ordre des notes, moyenne avec les mesures), testés sur les participants d'exploration, dont les notes n'ont servi à aucun choix sur ce modèle | Lancé une seule fois le 14/11 (le script refuse de tourner une seconde fois), règle écrite avant, résultats en local | `analysis/holdout.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
 | Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
 | Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `analysis/sdg.py` |
 | Couplage des exposants 1/f de l'EEG et du cœur (session, jour à jour, blocs de 3 min) | Fait, sans téléchargement (battements déjà stockés), résultats en local | `analysis/exponents.py` |
-| Inventaire de tous les tests et corrections de Holm | À jour avec les analyses cerveau-cœur | `analysis/multiplicity.py` |
+| Inventaire de tous les tests et corrections de Holm | À jour avec les analyses cerveau-cœur ; les variantes du modèle multimodal n'y sont pas | `analysis/multiplicity.py` |
+| Socle de robustesse : plus petit effet d'intérêt, test d'équivalence, courbe de spécification, effet injecté | À faire (voir `docs/PISTES_SUITE.md`, section 3) | |
 | Réplication de H1 sur un jeu de données indépendant (FACED) | Lancée une seule fois le 12/11 sur les 123 participants (données hors du dépôt), résultats en local | `analysis/faced.py` |
 | Figures de l'article | Trois figures tirées des fichiers de résultats (effets, prédiction, modèle multimodal), en local | `analysis/figures.py` |
 | Article, présentation | À faire | |
@@ -207,8 +210,15 @@ Lancer les tests :
 
 ```bash
 VIRTUAL_ENV=.venv uv pip install -r requirements.txt -r requirements-dev.txt
+VIRTUAL_ENV=.venv uv pip install --no-deps -r requirements-mantis.txt
 .venv/Scripts/python -m pytest
 ```
+
+La seconde ligne n'est utile qu'aux scripts des encodeurs pré-entraînés du corps : sans `--no-deps`, Mantis
+demanderait pandas 2 alors que `requirements.txt` fixe pandas 3. La suite dure 12 à 15 minutes. Les tests
+s'entraînent toujours sur le processeur (`tests/conftest.py`) : deux entraînements sur la carte graphique ne
+donnent pas exactement les mêmes nombres. Les analyses, elles, utilisent la carte graphique si torch en voit
+une (`COR_DEVICE=cpu` pour l'éviter) ; n'en lancer qu'une à la fois.
 
 Extraire l'ensemble de confirmation en local (il faut l'accès Hugging Face) :
 
@@ -282,18 +292,29 @@ les sessions manquantes.
   est un rapport à la puissance EEG : les deux dépendent du niveau de la puissance, d'où le témoin décalé.
   Le code des auteurs est sous licence GPL ; le nôtre est écrit d'après les équations publiées, sans le
   copier. La fonction de nettoyage appelée par leur code n'est pas publiée, et nous n'en ajoutons pas.
+- **Variantes du modèle multimodal** : une vingtaine de changements ont été testés sur les mêmes essais de
+  confirmation, dont huit variantes de l'alignement sur cinq graines. Un écart proche du seuil peut venir du
+  hasard. Les graines du modèle de référence ont été entraînées sur le processeur, celles des variantes
+  récentes sur la carte graphique, qui n'est pas exactement reproductible.
+- **Encodeurs pré-entraînés** : HuBERT-ECG a été entraîné sur 12 dérivations cliniques, nous en avons une ;
+  son filtrage et la mise à l'échelle de ses segments sont une hypothèse tirée de l'article. Ses poids sont
+  sous licence non commerciale.
 - **Exposant cardiaque** : mesuré entre 0,02 et 0,15 Hz pour être atteignable sur 3 minutes, alors que la
   littérature classique le mesure souvent sous 0,04 Hz. L'âge n'est pas dans le modèle prévu ; il n'a été
   regardé qu'après coup.
 
 ## 9. Où l'aide est la bienvenue
 
-Les pistes de suite sont détaillées dans la section 9 de `docs/ETAT_DE_L_ART.md`. Par ordre de priorité :
+Les pistes de suite et leur état sont dans `docs/PISTES_SUITE.md`. Par ordre de priorité :
 
-1. **Mise en commun** des résultats cerveau-cœur (couplage entre essais, HEP, SDG, exposants 1/f) dans
+1. **Socle de robustesse** : seuil d'équivalence, test d'équivalence et courbe de spécification pour H1 et
+   H3 (2 à 3 jours).
+2. **Mise en commun** des résultats cerveau-cœur (couplage entre essais, HEP, SDG, exposants 1/f) dans
    l'article, avec l'inventaire des tests de `analysis/multiplicity.py`.
+3. **Fusion de la branche `confirmation` dans `main`**, poussée le 15/11, sur accord de l'équipe.
 
 Le potentiel évoqué cardiaque, le modèle SDG et le couplage des exposants 1/f sont faits (section 5 bis).
+Le modèle livré n'a pas changé depuis le 14/11, mais sa prédiction est plus longue qu'au 13/11.
 
 Ces pistes sont exploratoires : le lancement unique de H1 à H3 est fait, elles peuvent commencer, et se présentent comme telles.
 Autres besoins : mise en commun avec l'analyse d'Iliane, figures, article (2 à 5 pages, au moins 2 figures) et présentation.
