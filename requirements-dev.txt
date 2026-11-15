@@ -2,3 +2,6 @@ pytest==9.0.2
 # the alignment scripts of analysis/ only (exploratory). CPU build: --index-url https://download.pytorch.org/whl/cpu
 # CUDA build (the encoders then train on the graphics card): --index-url https://download.pytorch.org/whl/cu132
 torch==2.15.0
+# analysis/heart_encoder.py only: reads the weights of the pre-trained heart encoder
+transformers==5.23.0
+safetensors==0.8.0
