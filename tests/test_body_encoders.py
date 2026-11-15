@@ -9,7 +9,8 @@ from conftest import ROOT
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
 import pretrain  # noqa: E402
-from body_encoders import GENERAL, LENGTH, SIZE, attach, compare, dense_with, embedder, trial_body  # noqa: E402
+from body_encoders import (GENERAL, LENGTH, SIZE, attach, compare, dense_general, dense_with, embedder,  # noqa: E402
+                           trial_body, trial_general)
 from fusion import MODALITIES, all_windows  # noqa: E402
 from heart_encoder import SIZE as HEART_SIZE  # noqa: E402
 from test_fusion import session, table  # noqa: E402
@@ -85,6 +86,25 @@ def test_run_with_the_pretrained_body_scores_the_trials_of_the_plain_run():
     assert body["n_without_trace"] == 30
 
 
+def test_the_general_run_keeps_our_heart_and_every_window():
+    trials, sessions = table(10, True)
+    trials["arousal"] = trials.arousal_c + 5
+    sessions = prepared(sessions)
+    tr, win, _ = all_windows(trials, sessions)
+    general, has = trial_general(tr, sessions, win)
+    assert set(general) == set(GENERAL) and has.all() and general["resp"].shape == (len(tr), SIZE, 1)
+    dense, plain_dense = dense_general(sessions[0]), pretrain.dense_windows(sessions[0])
+    assert torch.equal(dense["heart"], plain_dense["heart"]) and torch.equal(dense["brain"], plain_dense["brain"])
+    assert dense["eda"].shape == (len(plain_dense["eda"]), SIZE, 1)
+    args = dict(summaries=("dhr", "eda", "s3"), epochs=2, n_boot=20, names=("fusion_pre",), seed=3)
+    plain, kept = {}, {}
+    pretrain.run(trials, sessions, [], keep=plain, **args)
+    pretrain.run(trials, sessions, [], keep=kept, pretrained_heart="general", **args)
+    assert np.array_equal(kept["y"], plain["y"]) and kept["n_without_trace"] == 0
+    assert not np.allclose(kept["fusion_pre"], plain["fusion_pre"]) and np.isfinite(kept["fusion_pre"]).all()
+
+
 def test_compare_applies_the_rule_of_the_other_variants():
     res = compare(runs(4.0), runs(1.5), n_boot=300)
     assert res["variant"] == "body_encoders" and res["rule"]["deliver_the_change"] is True
+    assert compare(runs(4.0), runs(1.5), n_boot=300, name="general_encoders")["variant"] == "general_encoders"

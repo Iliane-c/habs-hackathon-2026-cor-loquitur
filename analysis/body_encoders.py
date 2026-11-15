@@ -4,6 +4,10 @@
         --out out/confirmation/pretrain_seeds_body.json
     python analysis/body_encoders.py --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_body --out out/confirmation/variant_body.json
+    python analysis/pretrain_seeds.py ... --body-encoder out/mantis
+        --out out/confirmation/pretrain_seeds_general.json
+    python analysis/body_encoders.py --general --base out/confirmation/pretrain_seeds
+        --with out/confirmation/pretrain_seeds_general --out out/confirmation/variant_general.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory.
 analysis/heart_encoder.py gave the heart to a frozen pre-trained encoder. Here the three body
@@ -27,6 +31,11 @@ Only this setting is tried, written here before any run.
 Rule, written before the runs, the same as analysis/variants.py: the change is delivered only if
 the ensemble with it minus the ensemble without it is positive and its interval excludes zero
 (participants resampled). It is the sixth change of the alignment tested this way.
+
+Second run, written after the first and before it is run (`--general`): the heart alone did not
+help, so the same Mantis setting is run for the respiration and the skin with our own heart
+encoder, to see whether the two signals carry what the first run showed. Same rule. It is the
+seventh change tested on the same trials: its result is read with that in mind.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -102,6 +111,25 @@ def trial_body(trials: pd.DataFrame, sessions: list[dict], win: dict[str, np.nda
     return {"heart": heart, **out}, has
 
 
+def trial_general(trials: pd.DataFrame, sessions: list[dict], win: dict[str, np.ndarray]) -> tuple[dict, np.ndarray]:
+    """trial_body without the heart, which stays ours: every trial keeps its windows."""
+    out = {m: np.zeros((len(trials), SIZE, 1), np.float32) for m in GENERAL}
+    by_session = {s["session"]: s for s in sessions}
+    for name, tr in trials.groupby("session", sort=False):
+        idx, g = tr.index.to_numpy(), by_session[name]["general"]
+        for m in GENERAL:
+            out[m][idx, :, 0] = (g["embed"](win[m][idx]) - g["stats"][m][0]) / g["stats"][m][1]
+    return out, np.ones(len(trials), bool)
+
+
+def dense_general(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
+    """pretrain.dense_windows with the respiration and the skin of the general encoder; the heart stays ours."""
+    assert step == STEP, "the embeddings of the session are those of the windows taken every STEP s"
+    _, win, ok = _dense(s)
+    out = {**{m: win[m][ok] for m in MODALITIES}, **{m: s["general"]["dense"][m][:, :, None] for m in GENERAL}}
+    return {m: torch.from_numpy(out[m]) for m in MODALITIES}
+
+
 def dense_with(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
     """pretrain.dense_windows with the body of the pre-trained encoders; a window without a heart trace is left out."""
     assert step == STEP, "the embeddings of the session are those of the windows taken every STEP s"
@@ -112,9 +140,10 @@ def dense_with(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
     return {m: torch.from_numpy(out[m]) for m in MODALITIES}
 
 
-def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
+def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0,
+            name: str = "body_encoders") -> dict:
     from variants import compare as rule
-    return rule(base, changed, "body_encoders", n_boot, seed)
+    return rule(base, changed, name, n_boot, seed)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -122,13 +151,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--base", required=True, help="folder of the seed files of the delivered alignment")
     p.add_argument("--with", dest="changed", required=True, help="folder of the seed files with the change")
     p.add_argument("--out", required=True)
+    p.add_argument("--general", action="store_true", help="the run with our own heart encoder")
     a = p.parse_args(argv)
     from longer import load
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
-               "settings": {"heart": "HuBERT-ECG base (Edoardo-BS/hubert-ecg-base, CC BY-NC 4.0), frozen",
+               "settings": {"heart": "ours, trained by the alignment" if a.general else
+                                     "HuBERT-ECG base (Edoardo-BS/hubert-ecg-base, CC BY-NC 4.0), frozen",
                             "respiration_and_skin": "Mantis-8M (paris-noah/Mantis-8M, Apache-2.0), frozen",
                             "length": LENGTH, "output": "default"},
-               **compare(load(a.base), load(a.changed))}
+               **compare(load(a.base), load(a.changed), name="general_encoders" if a.general else "body_encoders")}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

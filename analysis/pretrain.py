@@ -226,7 +226,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
     of the plain run. `keep` then receives `n_without_trace`. `pretrained_heart="tuned"`: the windows are
     those of analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
-    respiration and the skin are those of analysis/body_encoders.py. With `trainer`, `lag` or `pretrained_heart`,
+    respiration and the skin are those of analysis/body_encoders.py; `"general"`: the respiration and the skin
+    only, the heart stays ours. With `trainer`, `lag` or `pretrained_heart`,
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
@@ -253,14 +254,17 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     dense_of, n_without_trace = dense_windows, 0
     if pretrained_heart:
         import importlib
-        source = importlib.import_module({"tuned": "heart_tune", "body": "body_encoders"}.get(pretrained_heart,
-                                                                                          "heart_encoder"))
-        if pretrained_heart == "body":
+        source = importlib.import_module({"tuned": "heart_tune", "body": "body_encoders",
+                                          "general": "body_encoders"}.get(pretrained_heart, "heart_encoder"))
+        dense_of = source.dense_with
+        if pretrained_heart == "general":
+            (body, has), dense_of = source.trial_general(trials, sessions, win), source.dense_general
+        elif pretrained_heart == "body":
             body, has = source.trial_body(trials, sessions, win)
         else:
             heart, has = source.trial_heart(trials, sessions)
             body = {"heart": heart}
-        win, dense_of, n_without_trace = {**win, **body}, source.dense_with, int((scored & ~has).sum())
+        win, n_without_trace = {**win, **body}, int((scored & ~has).sum())
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}

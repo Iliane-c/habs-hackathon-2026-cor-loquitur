@@ -33,7 +33,8 @@ seed files go next to the output named, no summary is written, and analysis/vari
 the embeddings of analysis/heart_encoder.py; analysis/heart_encoder.py compares. With --heart-tuned (the
 folder of `heart_tune.py cache`) and --weights, the last layers of that encoder are trained too
 (analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
-encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares).
+encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares);
+--body-encoder alone keeps our heart encoder.
 
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
@@ -108,12 +109,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--heart-encoder", help="fusion_pre only, folder of the embeddings of analysis/heart_encoder.py")
     p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of analysis/heart_tune.py cache")
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
-    p.add_argument("--body-encoder", help="with --heart-encoder: folder of the weights of analysis/body_encoders.py")
+    p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
-    assert not a.body_encoder or (a.heart_encoder and not a.heart_tuned and not a.variant), "--body-encoder needs --heart-encoder alone"
+    assert not a.body_encoder or not (a.heart_tuned or a.variant), "--body-encoder goes alone or with --heart-encoder"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
-    alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder)
+    alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
     trainer = None
     if a.variant in ("own", "robust"):
         def trainer(data, epochs, rng):
@@ -140,17 +141,18 @@ def main(argv: Sequence[str] | None = None) -> None:
             from heart_encoder import attach
             print(f"{attach(sessions, a.heart_encoder)} and {attach(extra, a.heart_encoder)} of them have a trace",
                   flush=True)
-            if a.body_encoder:
-                import body_encoders
-                from align import DEVICE
-                embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
-                body_encoders.attach(sessions, embed), body_encoders.attach(extra, embed)
-                print("respiration and skin embedded", flush=True)
+        if a.body_encoder:
+            import body_encoders
+            from align import DEVICE
+            embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
+            body_encoders.attach(sessions, embed), body_encoders.attach(extra, embed)
+            print("respiration and skin embedded", flush=True)
         for k in todo:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
-                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart="tuned" if a.heart_tuned else "body" if a.body_encoder else bool(a.heart_encoder))
+                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("tuned" if a.heart_tuned else "body" if a.body_encoder and a.heart_encoder else
+                                           "general" if a.body_encoder else bool(a.heart_encoder)))
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})
