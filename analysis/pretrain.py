@@ -225,7 +225,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     `pretrained_heart`: the heart windows are those of analysis/heart_encoder.py (each session carries its
     embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
     of the plain run. `keep` then receives `n_without_trace`. `pretrained_heart="tuned"`: the windows are
-    those of analysis/heart_tune.py, with its `trainer`. With `trainer`, `lag` or `pretrained_heart`,
+    those of analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
+    respiration and the skin are those of analysis/body_encoders.py. With `trainer`, `lag` or `pretrained_heart`,
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
@@ -252,10 +253,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     dense_of, n_without_trace = dense_windows, 0
     if pretrained_heart:
         import importlib
-        source = importlib.import_module("heart_tune" if pretrained_heart == "tuned" else "heart_encoder")
-        dense_with, trial_heart = source.dense_with, source.trial_heart
-        heart, has = trial_heart(trials, sessions)
-        win, dense_of, n_without_trace = {**win, "heart": heart}, dense_with, int((scored & ~has).sum())
+        source = importlib.import_module({"tuned": "heart_tune", "body": "body_encoders"}.get(pretrained_heart,
+                                                                                          "heart_encoder"))
+        if pretrained_heart == "body":
+            body, has = source.trial_body(trials, sessions, win)
+        else:
+            heart, has = source.trial_heart(trials, sessions)
+            body = {"heart": heart}
+        win, dense_of, n_without_trace = {**win, **body}, source.dense_with, int((scored & ~has).sum())
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
