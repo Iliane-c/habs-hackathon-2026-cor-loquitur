@@ -1,4 +1,4 @@
-# Cor Loquitur — is emotional arousal a joint brain–heart aperiodic state?
+# Cor Loquitur : is emotional arousal a joint brain-heart aperiodic state?
 
 **HABS Neuro-AI Hackathon 2026 · Université Paris-Saclay · Multimodal AI track**
 
