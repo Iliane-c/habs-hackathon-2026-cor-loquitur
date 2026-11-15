@@ -485,6 +485,103 @@ Par ordre d'intérêt pour notre modèle :
 4. **Abandon de modalité et augmentations**. Peu coûteux, gains attendus petits.
 5. **Encodeurs externes pré-entraînés**. Coûteux, gain incertain ; le cœur avant le cerveau.
 
+## 13. Réentraîner un encodeur pré-entraîné (fine-tuning)
+
+Ajouté le 15 novembre 2026. Question : quand on dispose d'un encodeur déjà entraîné ailleurs (du cœur ou du
+cerveau), comment le réentraîner sur peu de données étiquetées, pour prédire sur des personnes jamais vues,
+sans perdre ce qu'il a appris ? Un encodeur du cœur pré-entraîné et gelé a été testé chez nous
+(`analysis/heart_encoder.py`, voir `docs/TRAVAIL_EN_COURS.md`) ; cette partie porte sur l'étape suivante.
+
+Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
+n'ont pas été relus dans les articles.
+
+### 13.1 Gelé ou réentraîné : ce que disent les bancs d'essai
+
+- **EEG.** [Un banc d'essai de 2026](https://arxiv.org/abs/2601.17883) (résumé) compare la tête linéaire
+  seule et le réentraînement complet, entre personnes : la tête seule est nettement plus faible sur presque
+  tous les jeux, et les modèles spécialisés entraînés de zéro restent compétitifs. EEG-FM-Bench (partie
+  12.4) conclut de même.
+- [Kommineni et al. 2026](https://arxiv.org/abs/2605.28563) (résumé) évaluent LaBraM, CSBrain et CBraMod
+  avec peu de données, peu de canaux et peu de paramètres entraînés : les modèles pré-entraînés gagnent sur
+  les tâches à long contexte (sommeil, santé mentale), pas sur les fenêtres courtes ni avec peu de canaux,
+  où les modèles supervisés font aussi bien avec bien moins de paramètres.
+- **ECG.** HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328 ; fiche du modèle) est évalué
+  par réentraînement supervisé sur 21 jeux, pas gelé. [BenchECG](https://arxiv.org/abs/2509.10151) (extrait)
+  donne les réglages usuels : pas d'apprentissage de l'encodeur vers 1e-5, décroissance du pas par couche
+  de 0,75, abandon de chemins élevé.
+- Lecture : un encodeur gelé qui n'apporte rien n'est pas une surprise. Mais nos fenêtres sont courtes
+  (15 s) et notre cœur n'a qu'une dérivation : c'est le cas où ces modèles aident le moins.
+
+### 13.2 Le réentraînement complet peut abîmer l'encodeur
+
+- [Kumar et al. 2022](https://arxiv.org/abs/2202.10054) (ICLR ; résumé) : avec une tête initialisée au
+  hasard, les premières mises à jour déforment les couches pré-entraînées. Sur 10 jeux avec changement de
+  distribution, le réentraînement complet gagne 2 points sur des données semblables à l'entraînement et en
+  perd 7 sur des données différentes, par rapport à la tête seule. Remède : entraîner la tête d'abord,
+  puis tout le réseau (LP-FT). Résultats en vision.
+- [Lee et al. 2023](https://arxiv.org/abs/2210.11466) (ICLR ; extrait), « surgical fine-tuning » : ne
+  réentraîner qu'un sous-ensemble de couches égale ou dépasse le réentraînement complet sous changement
+  de distribution. Quand le changement porte sur l'entrée (capteur, bruit), ce sont les premières couches
+  qu'il faut réentraîner.
+- [WiSE-FT](https://arxiv.org/abs/2109.01903) (Wortsman et al. 2022 ; extrait) : faire la moyenne des
+  poids avant et après réentraînement garde la robustesse du modèle de départ.
+- La pénalité L2-SP retient les poids près de leur valeur pré-entraînée ;
+  [une variante de 2024](https://arxiv.org/abs/2411.01713) (NeurIPS ; extrait) ne l'applique qu'à
+  certaines couches et trouve ce choix décisif.
+- Lecture : prédire sur des personnes jamais vues est un changement de distribution. Le réentraînement
+  complet sans précaution est le réglage le plus risqué pour nous.
+
+### 13.3 Réentraîner peu de paramètres (LoRA, adaptateurs)
+
+- [Lee et al. 2025](https://arxiv.org/abs/2507.01196) (ICML ; résumé) : sur LaBraM, LoRA au rang 2 réduit
+  les paramètres entraînés d'environ 5,8 millions à 68 000 pour un score moyen comparable ; adapter aussi
+  les convolutions et les couches denses aide. Leur conclusion générale est sévère : ces grands modèles
+  dépassent à peine les modèles classiques.
+- [Un travail de 2026 sur l'ECG](https://arxiv.org/abs/2604.23385) (résumé) : LoRA sur les projections
+  d'attention reste loin du réentraînement partiel (les dernières couches), qui donne le meilleur score.
+  Jeu de 100 000 tracés : rien n'est dit du cas à peu d'étiquettes.
+- Lecture : LoRA réduit le coût et le risque de sur-apprentissage, sans avantage de score démontré. Le
+  réentraînement partiel des dernières couches est le concurrent sérieux.
+
+### 13.4 Adapter l'entrée : le cas d'une seule dérivation
+
+- [CogAdapt](https://arxiv.org/abs/2605.22774) (Mousavi et al. 2026, préprint ; résumé) : un encodeur ECG
+  clinique à 12 dérivations ne s'applique pas tel quel à un capteur porté. Un adaptateur appris projette
+  les 3 dérivations du capteur vers les 12 attendues, puis l'encodeur est dégelé couche par couche, de la
+  dernière à la première. Évaluation en laissant une personne de côté, charge cognitive : au-dessus des
+  modèles entraînés de zéro selon les auteurs.
+- C'est le travail le plus proche de notre cas (une dérivation, tâche non clinique, personnes jamais
+  vues). Préprint, deux jeux, pas de réplication.
+
+### 13.5 Réentraîner avec l'objectif du pré-entraînement
+
+- [FLYP](https://arxiv.org/abs/2212.00638) (Goyal et al. 2023, CVPR ; résumé) : pour un modèle de type
+  CLIP, continuer avec la perte contrastive du pré-entraînement, les étiquettes servant de seconde vue,
+  bat le réentraînement classique et LP-FT sur des données différentes de l'entraînement, et avec peu
+  d'exemples. Résultats en vision.
+- Pour l'émotion depuis le cœur, Sarkar et Etemad (partie 12.4) pré-entraînent puis réentraînent sur les
+  jeux cibles. [Behinaein et al. 2021](https://arxiv.org/abs/2108.09737) (extrait) : sur WESAD, calibrer
+  sur 10 % des données de la personne testée fait passer le score de 80 à 91 % ; ce gain vient de données
+  de la personne, que nous n'avons pas au moment de prédire.
+- Aucune comparaison contrôlée gelé contre réentraîné n'a été trouvée pour l'arousal entre personnes.
+
+### 13.6 Ce que nous en retenons
+
+Si nous réentraînons un encodeur externe, par ordre de prudence :
+
+1. **Tête d'abord, encodeur ensuite** (LP-FT), avec un pas d'apprentissage de l'encodeur très petit et
+   décroissant vers les premières couches.
+2. **Ne dégeler qu'une partie** : les dernières couches, ou la première (l'entrée) si l'écart vient du
+   capteur, ce qui est notre cas pour le cœur.
+3. **Garder l'objectif d'alignement** pendant le réentraînement plutôt que les notes seules : c'est ce que
+   notre modèle fait déjà avec ses propres encodeurs.
+4. **LoRA** si la mémoire ou le sur-apprentissage l'imposent ; pas de gain de score attendu.
+
+Attente réaliste : les bancs d'essai situent le gain du réentraînement sur les tâches longues et bien
+dotées en canaux. Sur des fenêtres de 15 s, une dérivation et le plafond de la partie 12.6, un gain est
+possible mais incertain. Un réentraînement ouvre aussi beaucoup de réglages : il faut en fixer un seul
+avant de lancer, comme pour les autres pistes.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
@@ -524,5 +621,14 @@ Les autres sources sont liées dans le texte, avec leur niveau de lecture.
 - Song, Zheng, Lu et al. (2019). MPED. *IEEE Access* 7, 12177-12191 (page du dépôt).
 - Miranda-Correa, Abadi, Sebe, Patras (2021). AMIGOS. *IEEE Trans. Affective Computing* 12(2), 479-493.
 - Pavlov, Kasanov, Kosachenko, Kotyusov, Busch (2022). *Scientific Data*. doi:10.1038/s41597-022-01414-2.
+- Kumar, Raghunathan, Jones, Ma, Liang (2022). LP-FT. ICLR. arXiv:2202.10054 (résumé).
+- Lee, Chen, Tajwar et al. (2023). Surgical fine-tuning. ICLR. arXiv:2210.11466 (extrait).
+- Wortsman et al. (2022). WiSE-FT. CVPR. arXiv:2109.01903 (extrait).
+- Goyal, Kumar, Garg, Kolter, Raghunathan (2023). FLYP. CVPR. arXiv:2212.00638 (résumé).
+- Lee et al. (2025). Are large brainwave foundation models capable yet? ICML. arXiv:2507.01196 (résumé).
+- Kommineni, Zhou, Avramidis, Feng, Narayanan (2026). arXiv:2605.28563 (résumé).
+- Mousavi et al. (2026). CogAdapt. arXiv:2605.22774 (résumé, préprint).
+- Coppola et al. (2024). HuBERT-ECG. medRxiv. doi:10.1101/2024.11.14.24317328 ; poids
+  `Edoardo-BS/hubert-ecg-base` (CC BY-NC 4.0 ; fiche du modèle).
 - Jeu de données : [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) ;
   [hackathon.habs.ai](https://hackathon.habs.ai/).
