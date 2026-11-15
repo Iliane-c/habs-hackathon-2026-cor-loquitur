@@ -29,6 +29,9 @@ every fold, so that analysis/ranking.py can try another regression on the same e
 --variant trains `fusion_pre` alone with one change of analysis/variants.py (own, robust, lag); the
 seed files go next to the output named, no summary is written, and analysis/variants.py compares.
 
+--heart-encoder trains `fusion_pre` alone with the heart of a frozen pre-trained encoder: the folder of
+the embeddings of analysis/heart_encoder.py; analysis/heart_encoder.py compares.
+
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
 """
@@ -99,9 +102,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--isc", action="store_true", help="fusion_pre only, with the inter-subject term")
     p.add_argument("--embeddings", action="store_true", help="fusion_pre only, the inputs of its regression kept")
     p.add_argument("--variant", choices=variants.NAMES, help="fusion_pre only, with a change of analysis/variants.py")
+    p.add_argument("--heart-encoder", help="fusion_pre only, folder of the embeddings of analysis/heart_encoder.py")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
-    alone = a.isc or a.embeddings or bool(a.variant)
+    alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder)
     trainer = None
     if a.variant in ("own", "robust"):
         def trainer(data, epochs, rng):
@@ -118,11 +122,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         allowed = set(json.loads(Path(a.split).read_text())["exploration"])
         extra = [s for s in pretrain.load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
         print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
+        if a.heart_encoder:
+            from heart_encoder import attach
+            print(f"{attach(sessions, a.heart_encoder)} and {attach(extra, a.heart_encoder)} of them have a trace",
+                  flush=True)
         for k in todo:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
-                         lag=variants.LAG if a.variant == "lag" else 0)
+                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=bool(a.heart_encoder))
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})

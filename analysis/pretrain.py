@@ -40,7 +40,8 @@ The output holds no value of a single participant or session.
 video are brought together, and those of different videos apart (`train_isc`).
 
 `run(..., trainer=...)` and `run(..., lag=...)` (analysis/variants.py) train `fusion_pre` alone with
-another training function, or with the body read later than the brain.
+another training function, or with the body read later than the brain. `run(..., pretrained_heart=True)`
+(analysis/heart_encoder.py) gives the heart as the output of a frozen pre-trained encoder.
 """
 import argparse
 import json
@@ -206,7 +207,8 @@ def train_isc(data: list[dict], win: dict[str, np.ndarray], pairs: dict, epochs:
 def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external: Sequence[dict] = (),
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
-        keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0) -> dict:
+        keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
+        pretrained_heart: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -219,11 +221,15 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     `trainer(data, epochs, rng)`: trains the encoders of `fusion_pre` instead of fusion.train_encoders.
     `lag`: the body windows start `lag` s after the brain window, in the alignment and for the scored
     trials; a trial whose later window cannot be used keeps its window without lag, so the scored trials
-    are those of the run without lag. `keep` then receives `n_without_lag`. With `trainer` or `lag`,
-    `names` must be `fusion_pre` alone.
+    are those of the run without lag. `keep` then receives `n_without_lag`.
+    `pretrained_heart`: the heart windows are those of analysis/heart_encoder.py (each session carries its
+    embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
+    of the plain run. `keep` then receives `n_without_trace`. With `trainer`, `lag` or `pretrained_heart`,
+    `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
-    assert not (trainer or lag) or names == ["fusion_pre"], "a variant is run for fusion_pre alone"
+    assert not (trainer or lag or pretrained_heart) or names == ["fusion_pre"], "a variant is run for fusion_pre alone"
+    assert not (lag and pretrained_heart), "the lag and the pre-trained heart are tested apart"
     torch.set_num_threads(4)
     torch.manual_seed(seed)
     rng = {n: np.random.default_rng(seed + i) for i, n in enumerate(NAMES)}
@@ -242,8 +248,13 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         _, later, usable_later = all_windows(trials, sessions)
         n_without_lag = int((scored & ~usable_later).sum())
         win = {m: np.where(usable_later[:, None, None], later[m], win[m]) for m in MODALITIES}
-    dense = [(fold_of.get(s["pid"]), dense_windows(s)) for s in sessions]
-    more = [dense_windows(s) for s in extra]
+    dense_of, n_without_trace = dense_windows, 0
+    if pretrained_heart:
+        from heart_encoder import dense_with, trial_heart
+        heart, has = trial_heart(trials, sessions)
+        win, dense_of, n_without_trace = {**win, "heart": heart}, dense_with, int((scored & ~has).sum())
+    dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
+    more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
     n_windows = {n: [] for n in names}
     inputs = {n: [] for n in names}
@@ -280,6 +291,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         keep.update(y=y[rows], who=who[rows], **{n: proba[n][rows] for n in names})
         if lag:
             keep.update(n_without_lag=n_without_lag)
+        if pretrained_heart:
+            keep.update(n_without_trace=n_without_trace)
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})

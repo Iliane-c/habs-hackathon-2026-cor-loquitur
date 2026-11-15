@@ -85,7 +85,9 @@ def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor
 def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.Generator) -> dict[str, Encoder]:
     """One encoder per modality, fitted on the windows of the training sessions (one dict per session)."""
     data = [d for d in data if len(d["brain"]) >= 4]
-    enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" else Encoder(1, 7, 2) for m in MODALITIES}
+    # a body modality given with several channels (analysis/heart_encoder.py) gets the encoder of the brain
+    enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" or data[0][m].shape[1] > 1 else Encoder(1, 7, 2)
+           for m in MODALITIES}
     enc = {m: e.to(DEVICE) for m, e in enc.items()}
     log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
     opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t], 1e-3, weight_decay=1e-4)
