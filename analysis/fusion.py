@@ -68,13 +68,18 @@ PROBES = {"brain": ("brain",), "body": ("heart", "resp", "eda"), "fusion": MODAL
 COMPARISONS = (("fusion_summaries", "heart_eda"), ("fusion_summaries", "summaries"), ("fusion", "heart_eda"))
 
 
-def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor) -> torch.Tensor:
+def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor,
+             time: torch.Tensor | None = None) -> torch.Tensor:
     """Mean over modalities of the symmetric InfoNCE between one embedding and the mean of the others.
 
     z: one windows x DIM tensor of unit rows per modality; windows of different groups (sessions)
-    are never compared.
+    are never compared. `time` (s, the start of each window): two other windows of a group that
+    overlap (less than PRE + POST s apart) are not compared either (analysis/negatives.py).
     """
     total, apart, target = sum(z), group[:, None] != group[None, :], torch.arange(len(group), device=group.device)
+    if time is not None:
+        near = (time[:, None] - time[None, :]).abs() < PRE + POST
+        apart = apart | (near & ~torch.eye(len(group), dtype=torch.bool, device=group.device))
     loss = 0.0
     for zm in z:
         logits = (zm @ F.normalize(total - zm, dim=1).T * log_t.exp()).masked_fill(apart, -1e9)
@@ -82,8 +87,11 @@ def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor
     return loss / len(z)
 
 
-def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.Generator) -> dict[str, Encoder]:
-    """One encoder per modality, fitted on the windows of the training sessions (one dict per session)."""
+def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.Generator,
+                   exclude_overlap: bool = False) -> dict[str, Encoder]:
+    """One encoder per modality, fitted on the windows of the training sessions (one dict per session).
+    `exclude_overlap`: each dict also holds `t`, the start of its windows, and overlapping windows are not
+    negatives of each other (loo_loss)."""
     data = [d for d in data if len(d["brain"]) >= 4]
     # a body modality given with several channels (analysis/heart_encoder.py) gets the encoder of the brain
     enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" or data[0][m].shape[1] > 1 else Encoder(1, 7, 2)
@@ -100,7 +108,8 @@ def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.ran
                 pick = torch.from_numpy(rng.choice(n, min(WINDOWS_PER_SESSION, n), replace=False))
                 picks.append((k, pick)), group.extend([j] * len(pick))
             z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks]).to(DEVICE)) for m in MODALITIES]
-            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t)
+            time = torch.cat([data[k]["t"][pick] for k, pick in picks]).to(DEVICE) if exclude_overlap else None
+            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t, time)
             opt.zero_grad()
             loss.backward()
             opt.step()
