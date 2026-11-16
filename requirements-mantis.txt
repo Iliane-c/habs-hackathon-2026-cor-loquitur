@@ -1,0 +1,6 @@
+# analysis/body_encoders.py and analysis/body_tune.py only (exploratory). Install apart and without the
+# dependencies of mantis-tsfm, which ask for pandas < 3 while requirements.txt pins pandas 3; the encoder
+# does not need them:
+#   uv pip install --no-deps -r requirements-mantis.txt
+mantis-tsfm==1.1.0
+einops==0.8.2
