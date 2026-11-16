@@ -582,6 +582,134 @@ dotées en canaux. Sur des fenêtres de 15 s, une dérivation et le plafond de l
 possible mais incertain. Un réentraînement ouvre aussi beaucoup de réglages : il faut en fixer un seul
 avant de lancer, comme pour les autres pistes.
 
+## 14. Entraîner correctement le modèle multimodal
+
+Ajouté le 16 novembre 2026. Question : comment entraîner et évaluer un modèle d'alignement
+contrastif sur peu de personnes, pour prédire sur des personnes jamais vues, sans se tromper sur
+son score ? Cette partie ne contient aucun résultat de nos données. Elle compare les pratiques
+publiées à notre recette, telle qu'elle est écrite dans le code.
+
+Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
+n'ont pas été relus dans les articles.
+
+**Notre recette** (`analysis/align.py`, `analysis/fusion.py`, `analysis/pretrain.py`) :
+- trois convolutions par modalité, espace commun de 32 dimensions ;
+- perte InfoNCE « une modalité contre la moyenne des autres », avec une température apprise ;
+- les négatifs d'une fenêtre sont les autres fenêtres **de la même session** dans le lot : 8 sessions et
+  16 fenêtres par session, donc 15 négatifs par fenêtre ;
+- fenêtres de 15 s prises toutes les 5 s, donc deux fenêtres voisines se recouvrent de 10 s ;
+- AdamW, pas de 10⁻³ constant, décroissance des poids de 10⁻⁴, 40 époques fixes, sans arrêt précoce ;
+- 5 groupes de participants, puis une régression logistique sur l'espace appris ; moyenne de 5 graines.
+
+### 14.1 Choisir les réglages sans toucher aux données de test
+
+- [Del Pup et al. 2025](https://arxiv.org/abs/2505.13021) (préprint ; résumé), plus de 100 000 modèles
+  EEG entraînés : il faut séparer par personne, et les validations imbriquées (une boucle interne pour
+  choisir, une boucle externe pour évaluer) sont plus fiables. Sans elles, la sélection fuit et
+  favorise les gros modèles qui sur-apprennent le jeu de validation.
+- [Cawley et Talbot 2010](https://www.jmlr.org/papers/v11/cawley10a.html) (*JMLR* 11 ; résumé) :
+  choisir un modèle sur un critère estimé sur peu de données sur-apprend ce critère, et la perte qui en
+  résulte peut être grande. Dans un chapitre de 2012, Cawley ajoute que le risque grandit quand les
+  données sont peu nombreuses et quand on règle beaucoup d'hyperparamètres. Remèdes : peu de réglages,
+  arrêt précoce de la sélection elle-même.
+- Lecture pour nous : chaque variante de l'alignement a été comparée sur les mêmes groupes de test.
+  Même avec une règle écrite avant chaque lancement, choisir parmi elles revient à sélectionner sur le
+  test. La règle stricte (intervalle excluant zéro) limite le risque ; elle ne l'annule pas.
+
+### 14.2 Mesurer la variance d'un entraînement à l'autre
+
+- [Bouthillier et al. 2021](https://arxiv.org/abs/2103.03098) (MLSys ; résumé) : le tirage des données,
+  l'initialisation et les hyperparamètres font varier les résultats de façon notable. Pour affirmer
+  qu'une méthode en bat une autre, il faut faire varier ces sources, pas seulement la graine.
+- [Morin et Willetts 2020](https://arxiv.org/abs/2001.11396) (résumé) : sur 50 réseaux entraînés avec la
+  même graine et le même ordre des lots, la seule non-reproductibilité de la carte graphique explique
+  environ 74 % de la variance de l'exactitude. Les petits écarts de calcul grossissent pendant
+  l'entraînement.
+- Lecture pour nous :
+  - comparer deux versions entraînées sur le même matériel (notre référence a été entraînée sur le
+    processeur, les variantes récentes sur la carte graphique) ;
+  - rapporter l'écart entre graines, pas seulement la moyenne ;
+  - garder les comparaisons appariées par graine, comme nous le faisons.
+
+### 14.3 La perte contrastive avec peu de négatifs
+
+- InfoNCE apprend en distinguant la bonne paire des négatifs du lot : il lui faut beaucoup de négatifs.
+- [SigLIP](https://arxiv.org/abs/2303.15343) (Zhai et al. 2023, ICCV ; résumé) : une perte sigmoïde, qui
+  juge chaque paire seule, fait nettement mieux que la perte softmax pour des lots de moins de 16 000
+  paires. [SigCLR](https://arxiv.org/abs/2410.17427) (préprint ; extrait) ne trouve qu'un petit avantage
+  en vision auto-supervisée.
+- Lecture pour nous : avec 15 négatifs par fenêtre, nous sommes très loin des lots où InfoNCE est
+  efficace. Deux leviers sans hyperparamètre nouveau : la perte sigmoïde, ou des négatifs pris dans
+  plusieurs sessions.
+- **Mais** les négatifs entre sessions ont été écartés exprès : deux personnes qui regardent la même
+  vidéo ont des réponses semblables (partie 12.1), et seraient de faux négatifs. Il faudrait alors
+  exclure les paires de même vidéo, comme le fait
+  [un travail de recherche de textes par l'EEG](https://arxiv.org/abs/2412.06695) (extrait), qui retire
+  des négatifs les essais d'autres personnes sur le même texte.
+
+### 14.4 Les faux négatifs dans la session
+
+- Aucun travail trouvé ne traite le cas exact de fenêtres de la même session qui se recouvrent.
+- Lecture pour nous, inférence de ce travail : deux fenêtres voisines partagent 10 s sur 15. Si elles
+  tombent dans le même lot, la perte demande de les séparer alors qu'elles se ressemblent par
+  construction : c'est un faux négatif. Avec 16 fenêtres tirées sur une centaine par session, cela
+  arrive dans une partie des lots.
+- Correction simple, sans réglage à choisir : retirer des négatifs les fenêtres qui se recouvrent, ou
+  tirer des fenêtres qui ne se recouvrent pas.
+
+### 14.5 La recette d'optimisation
+
+| | BENDR (EEG contrastif) | NeuralBench (banc d'essai EEG) | Nous |
+|---|---|---|---|
+| Optimiseur | Adam | AdamW | AdamW |
+| Pas d'apprentissage | selon le jeu | 10⁻⁴ | 10⁻³ |
+| Décroissance des poids | 0,01 | 0,05 | 10⁻⁴ |
+| Calendrier | montée linéaire sur 5 à 10 % des pas, puis cosinus | montée sur 10 %, puis cosinus | constant |
+| Arrêt | nombre de pas fixé | au plus 50 époques, arrêt précoce sur la validation (patience 10) | 40 époques fixes |
+| Température | 0,1 | | apprise, de 1 à 100 |
+
+Sources : [BENDR](https://arxiv.org/abs/2101.12037) (Kostas et al. 2021 ; extrait),
+[NeuralBench](https://arxiv.org/abs/2605.08495) (2026, préprint ; extrait).
+
+- Lecture pour nous : notre décroissance des poids est 100 à 500 fois plus faible que ces recettes, et
+  notre pas est constant. Une montée puis un cosinus, avec une décroissance de 0,01 à 0,05, est la
+  recette la plus courante.
+- L'arrêt précoce demande un jeu de validation pris dans les participants d'entraînement de chaque
+  groupe, jamais dans le groupe de test (partie 14.1).
+- Ces recettes viennent de grands jeux de données ; aucune n'est réglée pour un petit jeu.
+
+### 14.6 Généraliser à des personnes jamais vues
+
+- [Li et al. 2022](https://arxiv.org/abs/2204.09016) (résumé) comparent des méthodes de généralisation de
+  domaine pour l'émotion en EEG, chaque personne étant un domaine, avec l'entraînement simple sur toutes
+  les personnes (ERM) comme base.
+- Souvenir non vérifié par cette recherche : en vision, Gulrajani et Lopez-Paz (2021, *In search of lost
+  domain generalization*) trouvaient l'ERM aussi bon que la plupart des méthodes spécialisées, sous un
+  protocole commun.
+- [Cheng et al. 2020](https://arxiv.org/abs/2007.04871) (partie 10) : une perte contrastive propre à la
+  personne et un terme qui rend l'espace indépendant de la personne.
+- Lecture pour nous : nous centrons déjà chaque personne. Les méthodes spécialisées n'ont pas de gain
+  démontré face à un entraînement simple bien réglé.
+
+### 14.7 Ce que nous en retenons
+
+Par ordre d'importance :
+
+1. **Arrêter de choisir sur les groupes de test.** Tout nouveau réglage se choisit dans une boucle
+   interne, sur les seuls participants d'entraînement de chaque groupe, et le score final se lit une
+   seule fois. Nos participants d'exploration ont déjà servi une fois (14/11) ; il ne reste de données
+   jamais vues que les 29 participants de la plateforme.
+2. **Comparer sur le même matériel**, en mode déterministe, et rapporter l'écart entre graines.
+3. **Retirer les faux négatifs qui se recouvrent** (partie 14.4) : une correction de principe, sans
+   réglage à choisir.
+4. **Plus de négatifs ou une perte sigmoïde** (partie 14.3), en excluant les paires de même vidéo.
+5. **Montée puis cosinus, décroissance de 0,01 à 0,05, arrêt précoce sur une validation interne**
+   (partie 14.5).
+
+Les points 3 à 5 seraient de nouveaux essais sur les mêmes essais de confirmation. Pour qu'ils
+comptent, ils doivent être choisis dans une boucle interne (point 1). À défaut, les présenter dans
+l'article comme la recette à essayer sur de nouvelles données, pas comme un résultat.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
@@ -630,5 +758,12 @@ Les autres sources sont liées dans le texte, avec leur niveau de lecture.
 - Mousavi et al. (2026). CogAdapt. arXiv:2605.22774 (résumé, préprint).
 - Coppola et al. (2024). HuBERT-ECG. medRxiv. doi:10.1101/2024.11.14.24317328 ; poids
   `Edoardo-BS/hubert-ecg-base` (CC BY-NC 4.0 ; fiche du modèle).
+- Del Pup et al. (2025). arXiv:2505.13021 (résumé, préprint).
+- Cawley, Talbot (2010). *JMLR* 11, 2079-2107 (résumé).
+- Bouthillier et al. (2021). Accounting for variance in machine learning benchmarks. MLSys. arXiv:2103.03098 (résumé).
+- Morin, Willetts (2020). Non-determinism in TensorFlow ResNets. arXiv:2001.11396 (résumé).
+- Zhai, Mustafa, Kolesnikov, Beyer (2023). SigLIP. ICCV. arXiv:2303.15343 (résumé).
+- Kostas, Aroca-Ouellette, Rudzicz (2021). BENDR. arXiv:2101.12037 (extrait).
+- Li et al. (2022). Benchmarking domain generalization on EEG-based emotion recognition. arXiv:2204.09016 (résumé).
 - Jeu de données : [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) ;
   [hackathon.habs.ai](https://hackathon.habs.ai/).
