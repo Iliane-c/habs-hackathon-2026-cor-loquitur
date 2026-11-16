@@ -72,7 +72,7 @@ le lancement doit être présentée comme exploratoire.
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
 | Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
 | Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo, régression sur l'ordre des notes, moyenne avec le modèle des mesures par essai, objectif propre à chaque modalité, parties masquées avec une modalité abandonnée, corps lu 2 s après le cerveau, encodeur du cœur pré-entraîné (HuBERT-ECG) figé, puis avec ses deux dernières couches réentraînées, encodeurs pré-entraînés et figés pour tout le corps (HuBERT-ECG et Mantis), puis Mantis pour la respiration et la peau avec notre encodeur du cœur | Faites, règle écrite avant chaque lancement, résultats en local | `analysis/finetune.py`, `analysis/scalp.py`, `analysis/pretrain.py`, `analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `analysis/intersubject.py`, `analysis/ranking.py`, `analysis/blend.py`, `analysis/variants.py`, `analysis/heart_raw.py`, `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
-| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées par l'alignement | Fait le 16/11, règle écrite avant le lancement, résultats en local ; dernière variante de l'alignement | `analysis/body_tune.py` |
+| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées par l'alignement, puis avec des adaptateurs LoRA sur ces couches | Faits le 16/11, règle écrite avant chaque lancement, résultats en local ; dernières variantes de l'alignement | `analysis/body_tune.py`, `analysis/lora.py` |
 | Trois changements du modèle livré réunis (seuil par personne, ordre des notes, moyenne avec les mesures), testés sur les participants d'exploration, dont les notes n'ont servi à aucun choix sur ce modèle | Lancé une seule fois le 14/11 (le script refuse de tourner une seconde fois), règle écrite avant, résultats en local | `analysis/holdout.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `analysis/coupling.py`, `analysis/heart_shape.py` |
 | Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `analysis/hep.py` |
@@ -195,7 +195,8 @@ analysis/
                  heart_encoder.py, la respiration et la peau par un encodeur général de séries
                  temporelles (Mantis) ; testé sur cinq graines avec la règle de variants.py (torch,
                  transformers, mantis-tsfm)
-  body_tune.py   les mêmes encodeurs avec leurs deux dernières couches réentraînées par l'alignement
+  body_tune.py   les mêmes encodeurs avec leurs deux dernières couches réentraînées par l'alignement, ou
+                 avec des adaptateurs LoRA sur ces couches (--lora ; lora.py : les adaptateurs)
   bbbd.py        séries du jeu externe BBBD, calculées comme pour HABS
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
@@ -294,7 +295,7 @@ les sessions manquantes.
   Le code des auteurs est sous licence GPL ; le nôtre est écrit d'après les équations publiées, sans le
   copier. La fonction de nettoyage appelée par leur code n'est pas publiée, et nous n'en ajoutons pas.
 - **Variantes du modèle multimodal** : une vingtaine de changements ont été testés sur les mêmes essais de
-  confirmation, dont huit variantes de l'alignement sur cinq graines. Un écart proche du seuil peut venir du
+  confirmation, dont neuf variantes de l'alignement sur cinq graines. Un écart proche du seuil peut venir du
   hasard. Les graines du modèle de référence ont été entraînées sur le processeur, celles des variantes
   récentes sur la carte graphique, qui n'est pas exactement reproductible.
 - **Encodeurs pré-entraînés** : HuBERT-ECG a été entraîné sur 12 dérivations cliniques, nous en avons une ;
