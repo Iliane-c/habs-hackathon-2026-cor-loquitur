@@ -4,6 +4,9 @@
         --weights out/hubert_ecg --body-encoder out/mantis --out out/confirmation/pretrain_seeds_body_tuned.json
     python analysis/body_tune.py --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_body_tuned --out out/confirmation/variant_body_tuned.json
+    python analysis/pretrain_seeds.py ... (as above) --lora 4 --out out/confirmation/pretrain_seeds_body_lora.json
+    python analysis/body_tune.py --lora --base out/confirmation/pretrain_seeds
+        --with out/confirmation/pretrain_seeds_body_lora --out out/confirmation/variant_body_lora.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory.
 analysis/body_encoders.py kept the three body encoders frozen: the heart by HuBERT-ECG (Coppola et
@@ -27,6 +30,14 @@ Rule, written before the runs, the same as analysis/variants.py: the change is d
 the ensemble with it minus the ensemble without it is positive and its interval excludes zero
 (participants resampled). It is the eighth change of the alignment tested on the same trials: its
 result is read with that in mind.
+
+Second run (`--lora`), written after the first and before it is run: the same layers, but instead
+of training their weights, low-rank adapters are added to their attention projections (LoRA, Hu et
+al. 2022, arXiv:2106.09685): HuBERT-ECG q_proj, k_proj, v_proj, out_proj; Mantis to_qkv and
+to_out.0. Rank LORA_RANK, scale LORA_ALPHA / LORA_RANK, step LORA_LR; the second matrix starts at
+zero, so the model again starts as the frozen one. Only the adapters are trained, after the head as
+before. Part 13.3 of docs/ETAT_DE_L_ART.md: fewer trained values, so less overfitting, with no
+proven gain. Same rule. It is the ninth change tested on the same trials.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -49,9 +60,16 @@ import confirm  # noqa: E402
 import heart_tune  # noqa: E402
 from align import DEVICE, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder  # noqa: E402
 from body_encoders import GENERAL, LENGTH, SIZE  # noqa: E402
+from lora import add_lora  # noqa: E402
 from fusion import loo_loss  # noqa: E402
 from heart_tune import HEAD_FIRST, LAYERS, LR, TunedHeart  # noqa: E402
 from inputs import MODALITIES  # noqa: E402
+
+
+LORA_RANK = 4
+LORA_ALPHA = 8
+LORA_LR = 1e-4
+LORA_TARGETS = ("q_proj", "k_proj", "v_proj", "out_proj", "to_qkv", "to_out.0")
 
 
 def pack(win: np.ndarray, stats: tuple[np.ndarray, np.ndarray]) -> np.ndarray:
@@ -103,22 +121,29 @@ def dense_with(s: dict, step: int = heart_tune.STEP) -> dict:
     return {**dense, **{m: torch.from_numpy(pack(dense[m].numpy(), s["general"]["stats"][m])) for m in GENERAL}}
 
 
-def trainer(layers: nn.ModuleList, general: nn.Module) -> Callable:
-    """heart_tune.trainer with the respiration and the skin read by a `TunedGeneral` each."""
+def trainer(layers: nn.ModuleList, general: nn.Module, lora: int = 0) -> Callable:
+    """heart_tune.trainer with the respiration and the skin read by a `TunedGeneral` each. With `lora` (a rank),
+    adapters of that rank are trained in the last layers instead of their weights."""
     def train(data: list[dict], epochs: int, rng: np.random.Generator) -> dict[str, nn.Module]:
         data = [d for d in data if len(d["brain"]) >= 4]
         enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" else TunedHeart(layers) if m == "heart"
                else TunedGeneral(general) for m in MODALITIES}
+        body = [m for m in MODALITIES if m != "brain"]
+        for m in body:
+            enc[m].layers.requires_grad_(False)
+        tuned = [p for m in body for p in (add_lora(enc[m].layers, LORA_TARGETS, lora, LORA_ALPHA) if lora
+                                           else enc[m].layers.parameters())]
         enc = {m: e.to(DEVICE) for m, e in enc.items()}
         log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
         small = [p for m, e in enc.items() for p in (e if m == "brain" else e.head).parameters()]
-        tuned = [p for m, e in enc.items() if m != "brain" for p in e.layers.parameters()]
-        opt = torch.optim.AdamW([{"params": [*small, log_t], "lr": 1e-3}, {"params": tuned, "lr": LR}], weight_decay=1e-4)
+        opt = torch.optim.AdamW([{"params": [*small, log_t], "lr": 1e-3},
+                                 {"params": tuned, "lr": LORA_LR if lora else LR}], weight_decay=1e-4)
         for epoch in range(epochs):
             tune = epoch >= int(epochs * HEAD_FIRST)
-            enc["heart"].layers.train(tune).requires_grad_(tune)
-            for m in GENERAL:
-                enc[m].tune(tune)
+            for m in body:
+                enc[m].layers.train(tune)
+            for p in tuned:
+                p.requires_grad_(tune)
             order = rng.permutation(len(data))
             for i in range(0, len(order), SESSIONS_PER_BATCH):
                 picks, group = [], []
@@ -137,9 +162,10 @@ def trainer(layers: nn.ModuleList, general: nn.Module) -> Callable:
     return train
 
 
-def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
+def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0,
+            name: str = "body_tuned") -> dict:
     from variants import compare as rule
-    return rule(base, changed, "body_tuned", n_boot, seed)
+    return rule(base, changed, name, n_boot, seed)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -147,13 +173,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--base", required=True, help="folder of the seed files of the delivered alignment")
     p.add_argument("--with", dest="changed", required=True, help="folder of the seed files with the change")
     p.add_argument("--out", required=True)
+    p.add_argument("--lora", action="store_true", help="the run with the adapters")
     a = p.parse_args(argv)
     from longer import load
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                "settings": {"heart": "HuBERT-ECG base (Edoardo-BS/hubert-ecg-base, CC BY-NC 4.0)",
                             "respiration_and_skin": "Mantis-8M (paris-noah/Mantis-8M, Apache-2.0)",
-                            "trained_layers": LAYERS, "lr": LR, "head_first": HEAD_FIRST},
-               **compare(load(a.base), load(a.changed))}
+                            "trained_layers": LAYERS, "head_first": HEAD_FIRST,
+                            **({"lora_rank": LORA_RANK, "lora_alpha": LORA_ALPHA, "lr": LORA_LR,
+                                "lora_targets": list(LORA_TARGETS)} if a.lora else {"lr": LR})},
+               **compare(load(a.base), load(a.changed), name="body_lora" if a.lora else "body_tuned")}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 
