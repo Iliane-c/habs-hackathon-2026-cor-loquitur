@@ -35,7 +35,8 @@ folder of `heart_tune.py cache`) and --weights, the last layers of that encoder 
 (analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
 encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares);
 --body-encoder alone keeps our heart encoder. With --heart-tuned and --body-encoder, the last layers of the
-three body encoders are trained (analysis/body_tune.py, which compares).
+three body encoders are trained (analysis/body_tune.py, which compares); with --lora, adapters of that rank
+are trained in those layers instead.
 
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
@@ -111,10 +112,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of analysis/heart_tune.py cache")
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
+    p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
+    assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
     alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
     trainer = None
     if a.variant in ("own", "robust"):
@@ -151,7 +154,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             if a.heart_tuned:
                 import body_tune
                 trainer = body_tune.trainer(load_model(a.weights).encoder.layers[-heart_tune.LAYERS:],
-                                            body_encoders.load_model(a.body_encoder))
+                                            body_encoders.load_model(a.body_encoder), a.lora)
         for k in todo:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
