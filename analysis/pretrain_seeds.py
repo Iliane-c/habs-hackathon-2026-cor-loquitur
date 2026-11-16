@@ -38,6 +38,9 @@ encoder), the respiration and the skin are pre-trained too (analysis/body_encode
 three body encoders are trained (analysis/body_tune.py, which compares); with --lora, adapters of that rank
 are trained in those layers instead.
 
+--exclude-overlap trains `fusion_pre` alone with overlapping windows of a session left out of the
+negatives; analysis/negatives.py compares, with the choice made in an inner loop.
+
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
 """
@@ -113,12 +116,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
+    p.add_argument("--exclude-overlap", action="store_true",
+                   help="fusion_pre only, overlapping windows are not negatives (analysis/negatives.py)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
-    alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
+    alone = (a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
+             or a.exclude_overlap)
+    assert not a.exclude_overlap or not (a.variant or a.heart_encoder or a.body_encoder or a.isc), \
+        "--exclude-overlap is tested apart"
     trainer = None
     if a.variant in ("own", "robust"):
         def trainer(data, epochs, rng):
@@ -159,6 +167,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
+                         exclude_overlap=a.exclude_overlap,
                          lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))

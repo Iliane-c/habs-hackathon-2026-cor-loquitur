@@ -73,10 +73,19 @@ OPTIONAL = ("resp", "eda")      # columns of the body table that an external dat
 NO_TRIALS = pd.DataFrame({"onset": [], "video": []})
 
 
-def dense_windows(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
-    """Per modality, the usable windows of PRE + POST s taken every `step` s through the session."""
-    win, ok = trial_windows(s, np.arange(PRE, len(s["clean"]) - POST + 2, step))
-    return {m: torch.from_numpy(win[m][ok]) for m in MODALITIES}
+def dense_windows(s: dict, step: int = STEP, timed: bool = False) -> dict[str, torch.Tensor]:
+    """Per modality, the usable windows of PRE + POST s taken every `step` s through the session; with
+    `timed`, also `t`, the second where the video of each window starts."""
+    starts = np.arange(PRE, len(s["clean"]) - POST + 2, step)
+    win, ok = trial_windows(s, starts)
+    out = {m: torch.from_numpy(win[m][ok]) for m in MODALITIES}
+    return {**out, "t": torch.from_numpy(starts[ok].astype(np.float32))} if timed else out
+
+
+def folds_of(pids: Sequence[str], seed: int) -> dict[str, int]:
+    """The group (0 .. K_FOLDS - 1) of each participant in `run` with this seed."""
+    pids = sorted(set(pids))
+    return dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))
 
 
 def load_extra(folder: Path) -> list[dict]:
@@ -208,7 +217,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
-        pretrained_heart: bool | str = False) -> dict:
+        pretrained_heart: bool | str = False, exclude_overlap: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -228,11 +237,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     those of analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
     respiration and the skin are those of analysis/body_encoders.py; `"general"`: the respiration and the skin
     only, the heart stays ours; `"body_tuned"`: the windows of analysis/body_tune.py, with its `trainer`.
-    With `trainer`, `lag` or `pretrained_heart`,
+    `exclude_overlap`: overlapping windows of a session are not negatives of each other in the alignment
+    (analysis/negatives.py). With `trainer`, `lag`, `pretrained_heart` or `exclude_overlap`,
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
-    assert not (trainer or lag or pretrained_heart) or names == ["fusion_pre"], "a variant is run for fusion_pre alone"
+    assert not (trainer or lag or pretrained_heart or exclude_overlap) or names == ["fusion_pre"], \
+        "a variant is run for fusion_pre alone"
+    assert not exclude_overlap or not (trainer or lag or pretrained_heart), "the overlap is tested apart"
     assert not (lag and pretrained_heart), "the lag and the pre-trained heart are tested apart"
     torch.set_num_threads(4)
     torch.manual_seed(seed)
@@ -241,7 +253,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     who, sess = trials.participant_id.to_numpy(), trials.session.to_numpy()
     pids = sorted(set(who))
     assert not {s["pid"] for s in extra} & set(pids), "an extra participant is in the scored set"
-    fold_of = dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))
+    fold_of = folds_of(pids, seed)
     fold = np.array([fold_of[p] for p in who])
     y = trials.y.to_numpy(float)
     scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
@@ -253,6 +265,12 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         n_without_lag = int((scored & ~usable_later).sum())
         win = {m: np.where(usable_later[:, None, None], later[m], win[m]) for m in MODALITIES}
     dense_of, n_without_trace = dense_windows, 0
+    if exclude_overlap:
+        def dense_of(s):
+            return dense_windows(s, timed=True)
+
+        def trainer(data, epochs, rng):
+            return train_encoders(data, epochs, rng, exclude_overlap=True)
     if pretrained_heart:
         import importlib
         source = importlib.import_module({"tuned": "heart_tune", "body": "body_encoders",
