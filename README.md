@@ -1,121 +1,131 @@
-# HABS Neuro-AI Hackathon
+# Cor Loquitur : is emotional arousal a joint brain-heart aperiodic state?
 
-**Build advanced AI models on real EEG data and contribute to the next generation of neurotechnology.**
+**HABS Neuro-AI Hackathon 2026 · Université Paris-Saclay · Multimodal AI track**
 
-Université Paris-Saclay · 2–30 November 2026 · [hackathon.habs.ai](https://hackathon.habs.ai/)
+> Does emotional arousal change the aperiodic (1/f) activity of the brain, and does it do so
+> jointly with the heart?
 
-You write `process.py`. Run it on your own machine against data you download, or
-send it to one of our H100s when you want one. **The GPU is optional** — a lot of
-good work in this hackathon will never need it.
-
----
-
-## 0 · Three accounts
-
-All free, all quick. Make them before anything else.
-
-|   |   |
-| - | - |
-| [**GitHub**](https://github.com/signup) | Your team's code lives here, and it is what a GPU run is authorised against. |
-| [**Hugging Face**](https://huggingface.co/join) | Where you download the dataset from. |
-| **Slack** | Mentors, announcements, and where your team key comes back. We email you the invitation — there is no public join link. |
-
-## 1 · Setup, once
-
-|   |   |
-| - | - |
-| **Copy this repo** | **Use this template** → *Create a new repository*. Call it anything, public or private. |
-| **Join Slack** | Accept the invitation we email you. Mentors, announcements and everyone else are there. Nothing to find: if it has not arrived, ask us. |
-| **DM `@HABS Bot` your repo** | Send your repo link, or `your-name/your-repo`. One message per team. Your **team key** and **results link** come back in that DM. Tell us even if you never plan to use a GPU: it is also how we know where your results belong. |
-| **Paste the key** | In [`.github/workflows/submit.yml`](.github/workflows/submit.yml), replace `PASTE-YOUR-TEAM-KEY-HERE`, keeping the quotes. Only needed for GPU runs. |
-
-> **Do not rename or move the repository afterwards.** Your key is bound to its exact
-> address, so renaming it silently breaks GPU runs. If you must, tell `@HABS Bot` and
-> we will issue a new key.
-
-## 2 · The data
-
-📖 **[DATASET.md](DATASET.md)** — 355 participants, three tasks, EEG with ECG, skin
-conductance, respiration, gaze and pupil size, plus trial labels.
-**Read it before you write anything.**
-
-|   |   |
-| - | - |
-| [`sample/`](sample) | P001, day 1 — already here. Enough to write code against. |
-| [🤗 the full dataset](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) | Pull what you want onto your own machine: one file, one folder, or all 351 GB. |
-| `/data` | The whole dataset, mounted read-only on the GPU. Nothing to download. |
-
-Access is per person. Open the dataset page with a Hugging Face account, accept
-the terms, and HABS approves your request — so ask early, not the night before.
-
-```bash
-pip install huggingface_hub && hf auth login
-
-hf download HABSteam/multimodal-eeg-emotion --repo-type dataset --local-dir ./data \
-    --include "CURATED/P001/*"                 # one participant
-#   --include "CURATED/*/*resting-state*"      # one task, everyone
-#   --include "*.csv"                          # the tables only
-#   (no --include)                             # everything, 351 GB
-```
-
-This download is for working on your own machine. A GPU run needs none of it —
-`/data` is already mounted there.
-
-## 3 · Your code
-
-[`process.py`](process.py) is the only file you have to change.
-
-```python
-def process(data_dir: Path, out_dir: Path) -> None:
-```
-
-We call it once. `data_dir` is the dataset root, read-only and identical for every
-team. Everything you write into `out_dir` is kept and is yours.
-
-Put dependencies in [`requirements.txt`](requirements.txt) — CUDA and PyTorch are
-already in the image. For examples and setup instructions, see the
-[starting notebooks](starting_notebooks/README.md).
-
-## 4 · Run it on your machine
-
-This is the normal way to work, and for many projects it is the only way you need.
-
-```bash
-pip install -r requirements.txt
-pip install "habs-hack[storage] @ git+https://github.com/HABS-BRAIN/habs-hack@main"
-
-habs run --data ./sample --out ./out
-```
-
-Same contract, no queue. Worth doing before every submission.
-
-## 5 · Run it on a GPU — optional
-
-Only if your work needs one: heavy training, or the whole 351 GB at once. Everything
-else belongs on your own machine, where the loop is faster anyway.
-
-**Actions** → **HABS** → **Run workflow**. That is the submission — pushing does not
-spend GPU time, so commit as often as you like. Jobs share a pool of H100s with every
-other team.
-
-|   |   |   |
-| - | - | - |
-| **build your image** | red here means `requirements.txt` | seconds |
-| **run on a GPU** | red here means your code; the log is your own output | minutes to an hour |
-
-
-## 6 · Your results
-
-Open them with your **results link**:
-
-- **[Azure Storage Explorer](https://azure.microsoft.com/products/storage/storage-explorer)**
-  → *Connect to a resource* → *Blob container* → *SAS URL* → paste.
-  `out/` holds a folder per job, `logs/` the full output.
-- or `export HABS_SAS='<your link>'`, then `habs status` · `habs watch` · `habs ls` ·
-  `habs logs` · `habs get`.
+We test, at the scale of ~300 participants and single 10-s video trials, whether the EEG
+aperiodic exponent tracks rated arousal within each person, whether this survives the control
+of cardiac artefacts, and whether it covaries with the cardiac response beyond what the video
+itself imposes. The project is framed as a **test and extension** of Catrambone et al. (2026,
+IEEE TBME), who reported enhanced heart-to-brain aperiodic coupling during emotional videos in
+27 adults. We add trial-by-trial arousal ratings, the arousal–valence distinction, an explicit
+control of cardiac leakage into the EEG, and a sample about ten times larger.
 
 ---
 
-**Stuck?** Contact your mentor on Slack.
+## Hypotheses (frozen on 2026-11-11, before any confirmatory result)
 
-Good luck!
+| | Hypothesis | Decision rule |
+|---|---|---|
+| H1 | The EEG exponent of a video varies with rated arousal, within each person | 95 % CI of the within-person effect excludes 0 |
+| H1b | …more than with valence | CI of \|β arousal\| − \|β valence\| above 0 |
+| H2 | The H1 effect survives the control of cardiac artefacts | Same sign and CI excluding 0 in both controls (cleaned subset; leak and heart-rate covariates) |
+| H3 | EEG exponent and cardiac response covary beyond the video watched | CI excluding 0 **and** above the "same video, other person" null (p < 0.05) |
+
+Any analysis added after the confirmatory run is labelled exploratory.
+Amendments made before the run are dated in the commit history.
+
+## Design
+
+- **Data.** HABS multimodal EEG emotion dataset (PREPROCESSED): 64-channel EEG at 1 kHz with
+  ECG, skin conductance, respiration and eye-tracking, recorded while participants watched
+  10-s emotional clips and rated arousal and valence (1–9).
+- **Exploration / confirmation split.** Participants are split once, per cohort
+  (`config/split_v1.json`): 63 for exploration (all tuning), 253 for confirmation, analysed
+  **once** with frozen code and settings.
+- **EEG measure.** Censored log-log regression over 3–30 Hz (alpha 7–14 Hz excluded), mean over
+  electrodes; chosen on the exploration set **blind to the ratings**, by split-half reliability
+  (`config/settings_v1.json`).
+- **Cardiac measures.** R-peak detection and RR acceptance rules; heart-rate change from the 5 s
+  before to the 10 s of the video.
+- **Cardiac leakage.** Heartbeat-locked template subtraction on a random cohort-stratified subset
+  of 30 confirmation participants (`config/clean_subset_v1.json`).
+- **Statistics.** Linear mixed models with ratings centred per participant, video as a fixed
+  effect, EMG proxy, trial order and cohort as covariates; BIC Bayes factors; permutation null
+  for H3.
+
+## Results
+
+*To be completed after the confirmatory run.* Each result below is produced by one command
+(see "Reproduce").
+
+| | Result | Figure |
+|---|---|---|
+| H1 / H1b | TBD | `out/figures/fig2_h1.png` |
+| H2 | TBD | `out/figures/fig4_cardiac_leak.png` |
+| H3 | TBD | TBD |
+| Track 2 — multimodal | TBD | `out/figures/fig3_multimodal.png` |
+
+## Repository layout
+
+```
+cor/        extraction library (BDF reading, trials, aperiodic fits, cardiac cleaning, batching)
+analysis/   explore.py (blind setting choice), clean_check.py, confirm.py (H1–H3),
+            multimodal_explore.py (track 2, exploration only)
+config/     frozen split, settings and cleaning subset — do not edit
+docs/       state of the art, follow-up tracks, work log, hackathon platform guide
+process.py  entry point for the HABS GPU platform
+```
+
+## Reproduce
+
+**Environment** (Python ≥ 3.11):
+
+```bash
+conda create -n cor python=3.12 -y && conda activate cor
+pip install -r requirements.txt huggingface_hub
+python -m pytest
+```
+
+**Data access.** Request access to
+[HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion)
+(gated, data use agreement), then `hf auth login`. The data are never committed (`data/` and
+`out/` are git-ignored) and must be deleted at the end of the project.
+
+**Extraction of the confirmation set** (downloads, extracts and deletes raw files in batches):
+
+```bash
+python -m cor.batch --split config/split_v1.json --subset confirmation \
+    --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json \
+    --batch 6 --out out/confirmation --data data --workers 3
+```
+
+**Confirmatory tests (run once):**
+
+```bash
+python analysis/confirm.py --sessions out/confirmation --split config/split_v1.json \
+    --out out/confirmation/results.json
+```
+
+**Exploration tools** (exploration participants only):
+
+```bash
+python analysis/explore.py --sessions out/exploration/sessions --out out/exploration/report.csv
+python analysis/clean_check.py --data data --pids P067 P119 --out out/exploration/clean_check.csv
+python analysis/multimodal_explore.py --pid P067 --day 1
+```
+
+## Known limitations
+
+- The split mixes the 5 cohorts, while one person may hold several IDs across cohorts.
+- Cardiac cleaning also removes brain activity locked to the heartbeat (heartbeat-evoked
+  potential).
+- Sessions stored at 998 or 999 Hz are excluded (about 2 %).
+- Split-half reliability of the per-trial exponent is low (~0.24 after EMG correction), which
+  attenuates any per-trial association.
+
+## Data and ethics
+
+Pseudonymised human neurophysiological data, used under the HABS data use agreement: no
+re-identification, no redistribution, deletion at the end of the project. This repository holds
+code, configuration and aggregate results only; it contains no participant-level data.
+
+## Team
+
+Cor Loquitur — *TBD: names*
+
+## Acknowledgements
+
+HABS (Human Augmented Brain Systems) for the dataset and mentoring, and Université Paris-Saclay.
