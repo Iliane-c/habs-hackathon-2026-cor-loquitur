@@ -34,7 +34,8 @@ the embeddings of analysis/heart_encoder.py; analysis/heart_encoder.py compares.
 folder of `heart_tune.py cache`) and --weights, the last layers of that encoder are trained too
 (analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
 encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares);
---body-encoder alone keeps our heart encoder.
+--body-encoder alone keeps our heart encoder. With --heart-tuned and --body-encoder, the last layers of the
+three body encoders are trained (analysis/body_tune.py, which compares).
 
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
@@ -112,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
-    assert not a.body_encoder or not (a.heart_tuned or a.variant), "--body-encoder goes alone or with --heart-encoder"
+    assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     alone = a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
     trainer = None
@@ -147,11 +148,16 @@ def main(argv: Sequence[str] | None = None) -> None:
             embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
             body_encoders.attach(sessions, embed), body_encoders.attach(extra, embed)
             print("respiration and skin embedded", flush=True)
+            if a.heart_tuned:
+                import body_tune
+                trainer = body_tune.trainer(load_model(a.weights).encoder.layers[-heart_tune.LAYERS:],
+                                            body_encoders.load_model(a.body_encoder))
         for k in todo:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
-                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("tuned" if a.heart_tuned else "body" if a.body_encoder and a.heart_encoder else
+                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
+                                           "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n == "who" else "float32" if n.startswith("emb_")
