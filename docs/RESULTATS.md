@@ -218,6 +218,13 @@ Changements testés un à un (écart avec la référence, IC 95 %) :
 | Les trois pré-entraînés, adaptateurs LoRA (rang 4) sur les deux mêmes couches | +0,009 [−0,001 ; +0,020] | non |
 | Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne (gardé dans 11 groupes sur 25) | −0,001 [−0,007 ; +0,005] ; partout, pour information : −0,002 [−0,009 ; +0,005] | non |
 
+**Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
+processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
+graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
+et avec LoRA, +0,012 [+0,002 ; +0,023]. La référence ayant été changée après coup, le corps pré-entraîné
+figé a été vérifié sur cinq nouvelles graines (6 à 10, référence et variante sur la carte graphique, règle
+écrite avant) : +0,009 [−0,002 ; +0,020]. **Le gain n'est pas confirmé** ; le modèle livré reste inchangé.
+
 **Test sur les participants d'exploration** (une seule fois, le 14/11) :
 - modèle livré au 13/11 : 0,543 [0,521 ; 0,566] ;
 - avec l'ordre des notes : 0,546 [0,526 ; 0,569] ;
