@@ -214,7 +214,7 @@ Changements testés un à un (écart avec la référence, IC 95 %) :
 | Cœur par HuBERT-ECG, deux couches réentraînées | −0,003 [−0,012 ; +0,007] | non |
 | Cœur, respiration, peau pré-entraînés (HuBERT-ECG, Mantis), figés | +0,011 [−0,000 ; +0,022] | non (l'IC touche 0) |
 | Respiration et peau par Mantis, notre cœur | +0,001 [−0,008 ; +0,011] | non |
-| Les trois pré-entraînés, deux couches réentraînées | en cours le 15/11 | |
+| Les trois pré-entraînés, deux couches réentraînées | +0,006 [−0,005 ; +0,016] | non |
 
 **Test sur les participants d'exploration** (une seule fois, le 14/11) :
 - modèle livré au 13/11 : 0,543 [0,521 ; 0,566] ;

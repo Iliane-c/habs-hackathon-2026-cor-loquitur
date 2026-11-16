@@ -147,10 +147,10 @@ est dans `docs/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
 | Trois changements du modèle livré réunis, testés une seule fois sur les participants d'exploration | Fait le 14/11 | `analysis/holdout.py` |
 | Variantes de l'alignement testées une à une sur cinq graines : alignement sur plus d'enregistrements (dont BBBD), plus long, entre personnes, objectif propre à chaque modalité, modalité abandonnée, corps décalé de 2 s | Faites ; le modèle livré n'a pas changé depuis le 14/11 | `analysis/pretrain.py`, `analysis/pretrain_seeds.py`, `analysis/variants.py`, `analysis/longer.py`, `analysis/intersubject.py` |
 | Encodeurs pré-entraînés pour le corps : HuBERT-ECG pour le cœur (figé, puis deux couches réentraînées), Mantis pour la respiration et la peau (figé) | Faits ; le modèle livré n'a pas changé | `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
-| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées | En cours le 15/11 au soir | `analysis/body_tune.py` (pas encore commité) |
+| Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées | Fait le 16/11 ; le modèle livré n'a pas changé | `analysis/body_tune.py` |
 
 **À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : huit avec
-le test en cours. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
+ce dernier test. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
 venir du hasard. Proposition : arrêter là les variantes de l'alignement.
 
 Sources des encodeurs, à citer à chaque usage : HuBERT-ECG, Coppola et al. 2024, medRxiv,
@@ -190,7 +190,8 @@ aucune donnée externe n'est dans le dépôt.
 
 Par ordre de priorité proposé :
 
-1. Finir le test en cours (`analysis/body_tune.py`), le noter, puis arrêter les variantes de l'alignement.
+1. ~~Finir le test en cours (`analysis/body_tune.py`)~~ : fait le 16/11. Les variantes de l'alignement
+   s'arrêtent là.
 2. Le socle de robustesse manquant (section 3) : seuil d'équivalence, TOST, courbe de spécification.
 3. La figure 3, l'article et la présentation.
 4. Prévenir l'équipe que le modèle livré a changé le 14/11 et que la prédiction dure plus longtemps.
