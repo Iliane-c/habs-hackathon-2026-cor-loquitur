@@ -55,6 +55,16 @@ alike (part 12.1), so such a pair is not a negative. A window has a video when a
 temperature, the optimiser and the epochs do not change, and there is no setting to choose; the sigmoid
 loss is not tried. Chosen and judged as the others, in the inner loop, against the reference
 retrained on the graphics card. It is the twelfth change tested on these trials.
+
+Fourth change (`--change sigmoid`), written on 17 November after the third and before this one. Part
+14.3: the sigmoid loss of SigLIP (Zhai et al. 2023) does better than the softmax one when the
+negatives are few. Here each allowed pair of the batch (same session, windows apart) is judged alone:
++1 for the pair of the same window, -1 for the others, logit = similarity x temperature + a bias, the
+bias learned and starting at -10 as in SigLIP; the loss is summed over the allowed pairs and divided
+by the number of windows (fusion.loo_loss with `bias`). The temperature keeps its start (10) and its
+range; the negatives, the optimiser and the epochs do not change. Chosen and judged as the others, in
+the inner loop, against the reference retrained on the graphics card. It is the thirteenth change
+tested on these trials.
 The outputs hold no value of a single participant or session (the choice file, kept in `out/`,
 holds the group of each participant, needed by `compare`).
 """
@@ -76,7 +86,7 @@ from align import EPOCHS, K_FOLDS  # noqa: E402
 from fusion import all_windows  # noqa: E402
 
 SEEDS = (1, 2, 3, 4, 5)
-CHANGES = {"overlap": "exclude_overlap", "schedule": "schedule", "cross": "cross_session"}   # name -> argument of pretrain.run
+CHANGES = {"overlap": "exclude_overlap", "schedule": "schedule", "cross": "cross_session", "sigmoid": "sigmoid"}   # name -> argument of pretrain.run
 
 
 def inner_score(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], keep_pids: set, seed: int,
