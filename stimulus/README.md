@@ -29,7 +29,7 @@ Every analysis on the confirmation participants comes after the team's single co
 
 | | Question | Output | Decision rule |
 |---|---|---|---|
-| **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). | `audit.json`, `clip_presentation.csv` | Descriptive |
+| **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
 | **Q1** | Does the content of a clip predict how arousing it is, for **clips never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | 95 % bootstrap interval of *r* above 0 **and** permutation *p* < 0.05; semantic vs low-level by paired bootstrap of Δ*r* |
 | **Q4a** | How often does the felt emotion match the expected one, by emotion and theme, compared with chance for the same person? | `expectation.json` | Observed congruence above the 97.5th percentile of the within-person shuffle |
 
@@ -62,7 +62,7 @@ seconds, RMS contrast, saturation, colourfulness (Hasler & Süsstrunk 2003), clu
 motion energy, shot cuts per second.
 
 **Semantic** (`semantic.py`): mean CLIP image embedding (Radford et al. 2021) of 8 frames spread
-over the clip. Vision–language representations carry visual sentiment and affect information that
+over the 10 seconds shown. Vision–language representations carry visual sentiment and affect information that
 a linear read-out can use (study of CLIP for visual sentiment, arXiv 2310.12062; EMOIS, arXiv
 2609.06870). Weights are downloaded by `transformers`, kept out of the repository, and cited.
 
@@ -81,21 +81,104 @@ All outputs go to `out/stimulus/` (git-ignored, deleted with the data at the end
 Each step also writes `<step>.manifest.json`: time, git version, full settings and their digest,
 inputs.
 
-## Run
+## How to run it, step by step
+
+All commands run from the repository root, in the project environment (`conda activate cor`).
+Every step writes into `out/stimulus/` (git-ignored) with a `<step>.manifest.json` beside it.
 
 ```bash
-pip install opencv-python scikit-learn          # torch and transformers only for `embed`
-python -m stimulus audit                        # needs some PREPROCESSED/*/*_metadata.json under data/
-python -m stimulus features
-python -m stimulus embed                        # CLIP; uses the GPU if torch sees one
-python -m stimulus expect
-python -m stimulus predict                      # Q1, reads config/split_v1.json
-python -m pytest tests/stimulus                 # about 5 s, synthetic clips only
+pip install opencv-python scikit-learn      # once; torch and transformers are needed by `embed` only
+python -m pytest tests/stimulus -q          # 21 tests, synthetic clips only, a few seconds
 ```
 
-Options: `--data`, `--out`, `--config` (default `config/stimulus_v1.json`), `--split`, `--model`.
-Before the run on the evaluation raters: set `frozen_on` in `config/stimulus_v1.json` and commit.
-Never edit a frozen config; write `stimulus_v2.json`.
+Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
+`--config` (default `config/stimulus_v1.json`), `--split` (default `config/split_v1.json`),
+`--model` (CLIP model, for `embed`).
+
+### Phase 1 — the clips alone (no recording needed)
+
+**Step 0 · Check what was on screen**
+
+```bash
+python -m stimulus audit
+```
+
+Output: `audit.json`, `clip_presentation.csv`. Reads the session metadata found under `data/`
+(at least one `PREPROCESSED/<participant>/*_metadata.json`). It compares each file's duration
+with the duration recorded for its presentation. First result (3 sessions, 152 clips): every
+presentation is recorded as 10.0 s, while files last 7–490 s (median 15 s), and the next event
+always comes more than 13 s later (the rating screen). Clips were therefore cut to 10 s on screen,
+which confirms the 0–10 s windows of `cor/trials.py`, and is why `window_s` is 10.
+
+**Step 1 · Describe the 10 seconds each clip showed**
+
+```bash
+python -m stimulus features
+```
+
+Output: `clip_features.csv`, one row per clip: luminance and its change, contrast, saturation,
+colourfulness, clutter, motion, shot cuts. A progress line every 25 clips; a few minutes for 256.
+
+What it gives: a description of the stimuli. Are arousing clips darker, busier, more cut?
+Descriptive on its own, it is the input of Q1 and of the confound control of phase 2.
+
+**Step 2 · Describe what each clip means (CLIP)**
+
+```bash
+python -m stimulus embed
+```
+
+Output: `clip_embeddings.npz`. Needs `torch` and `transformers` (in `requirements-dev.txt`). The
+CLIP weights (about 600 MB) are downloaded once from Hugging Face and stay out of the repository.
+About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees one.
+
+**Step 3 · Q1: does the content of a clip predict its arousal, for clips never seen?**
+
+Before running it on the evaluation raters, set `"frozen_on"` in `config/stimulus_v1.json` to
+the date and commit: the rule is written before the result is seen.
+
+```bash
+python -m stimulus predict
+```
+
+Output: `stimulus_q1.json`, `clip_predictions.csv`. Uses whatever features exist (low-level,
+semantic, both). The model learns clip means from the exploration raters and is scored on clip
+means from the confirmation raters, for clips absent from its training folds.
+
+How to read it:
+
+| What you see | What it means |
+|---|---|
+| Semantic features predict well, low-level ones little | Arousal comes from what the scene means (a war, a baby), not from light or motion |
+| Low-level features predict as well as semantic ones | Part of the measured "emotion" is an effect of the image itself, to control in body and pupil analyses |
+| *r* close to `human_benchmark` | The clip's content explains nearly all that viewers share |
+| Nothing predicts | What arouses depends mostly on the person, which strengthens the case for individual signals |
+
+`supported` in each feature set applies the decision rule; `semantic_minus_lowlevel` compares the
+two kinds of content on the same clips.
+
+**Step 4 · Q4a: does the personalisation work?**
+
+```bash
+python -m stimulus expect
+```
+
+Output: `trial_expectation.csv`, `expectation.json`. How often the first reported emotion is the
+expected one, against chance for the same person (felt emotions shuffled within each participant),
+per expected emotion and per theme, with Wilson intervals. For example: "fear is felt as intended
+in 70 % of trials, guilt in 20 %". A new description of the dataset, useful to HABS's protocol.
+
+### Phase 2 — joining the team's measures
+
+Needs the team's per-trial tables (`out/confirmation/`), shared within the team and never through
+GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `marker`).
+
+| Question | What is tested | What it can show |
+|---|---|---|
+| **Q2** | Clip content against brain and body, on the folds of `analysis/decode.py` | Whether what is watched predicts emotion better than what the EEG measures, for new videos |
+| **Q3** | Do signals predict the personal part of a rating (rating − what the clip predicts)? | The real value of a sensor: reading what the video does not already tell |
+| **Q4b–c** | Do incongruent trials (felt ≠ expected) dilate the pupil or slow the heart more? Does H1 differ? | A physiological marker of emotional surprise |
+| **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
 
 ## Layout
 

@@ -54,9 +54,15 @@ def compare_with_files(events: pd.DataFrame, videos: pd.DataFrame) -> pd.DataFra
 
 
 def summary(table: pd.DataFrame, tolerance_s: float = 1.0) -> dict:
-    """Share of clips whose file is longer than the time to the next event (so cut on screen)."""
-    longer = table.file_minus_interval_s > tolerance_s
-    return {"n_clips": int(len(table)), "n_clips_longer_than_interval": int(longer.sum()),
-            "median_interval_s": float(table.to_next_median_s.median()),
-            "median_file_duration_s": float(table.duration_s.median()),
-            "stored_duration_available": bool(table.stored_median_s.notna().any())}
+    """What was shown: the recorded presentation duration, when the metadata store one, is the
+    reference; the time to the next event also includes the rating screen, so it only bounds it."""
+    stored = table.stored_median_s
+    out = {"n_clips": int(len(table)),
+           "median_file_duration_s": float(table.duration_s.median()),
+           "median_time_to_next_event_s": float(table.to_next_median_s.median()),
+           "min_time_to_next_event_s": float(table.to_next_median_s.min()),
+           "stored_duration_available": bool(stored.notna().any())}
+    if out["stored_duration_available"]:
+        out.update({"stored_durations_s": sorted(float(v) for v in stored.dropna().unique())[:10],
+                    "n_clips_longer_than_shown": int((table.duration_s > stored + tolerance_s).sum())})
+    return out

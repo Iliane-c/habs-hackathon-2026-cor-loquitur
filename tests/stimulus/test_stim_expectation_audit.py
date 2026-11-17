@@ -44,7 +44,8 @@ def test_audit_measures_time_to_next_event(dataset):
     assert np.allclose(events.to_next_event_s, 2.5)          # each clip is followed by a rating at +2.5 s
     table = audit.compare_with_files(events, load_videos(dataset))
     summary = audit.summary(table)
-    assert summary["n_clips"] == 6 and summary["n_clips_longer_than_interval"] == 0
+    assert summary["n_clips"] == 6 and summary["min_time_to_next_event_s"] == 2.5
+    assert not summary["stored_duration_available"]
 
 
 def test_clip_path_tolerates_a_case_mismatch(tmp_path):
@@ -54,3 +55,11 @@ def test_clip_path_tolerates_a_case_mismatch(tmp_path):
     (folder / "Injustice_2.mp4").write_bytes(b"")
     assert clip_path("injustice/injustice_2.mp4", tmp_path).is_file()
     assert clip_path("videos/injustice/injustice_2.mp4", tmp_path).is_file()
+
+
+def test_audit_summary_uses_the_recorded_presentation_duration():
+    table = pd.DataFrame({"duration_s": [7.3, 15.0, 490.0], "to_next_median_s": [17.0, 18.5, 20.0],
+                          "stored_median_s": [10.0, 10.0, 10.0]})
+    s = audit.summary(table)
+    assert s["stored_durations_s"] == [10.0]
+    assert s["n_clips_longer_than_shown"] == 2          # the 15-s and 490-s files were cut to 10 s
