@@ -149,9 +149,10 @@ est dans `docs/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
 | Encodeurs pré-entraînés pour le corps : HuBERT-ECG pour le cœur (figé, puis deux couches réentraînées), Mantis pour la respiration et la peau (figé) | Faits ; le modèle livré n'a pas changé | `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
 | Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées, puis avec des adaptateurs LoRA | Faits le 16/11 ; le modèle livré n'a pas changé | `analysis/body_tune.py`, `analysis/lora.py` |
 | Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne | Fait le 16/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
+| Recette d'optimisation, puis négatifs entre sessions sauf même vidéo, chacun dans la boucle interne | Faits le 17/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
 
-**À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : dix avec
-la correction des négatifs, la seule choisie dans une boucle interne. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
+**À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : douze avec
+les trois derniers, choisis dans une boucle interne. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
 venir du hasard. Proposition : arrêter là les variantes de l'alignement.
 
 Sources des encodeurs, à citer à chaque usage : HuBERT-ECG, Coppola et al. 2024, medRxiv,
