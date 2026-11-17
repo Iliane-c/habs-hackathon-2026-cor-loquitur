@@ -2,6 +2,8 @@
 
 Design, chosen to rule out both kinds of leakage:
   - clips:  repeated K-fold over clips, so every prediction is for a clip absent from training;
+            with `groups` (the clip's theme), whole themes are held out, so a clip is never
+            predicted from a sibling clip of the same theme (injustice_1 from injustice_2);
   - people: the model is trained on clip means from one group of raters (`fit_subset`) and scored
             against clip means from a disjoint group (`eval_subset`).
 The regularisation of the ridge regression is chosen inside each training fold (RidgeCV), and
@@ -10,7 +12,9 @@ features are standardised inside the fold. Out-of-fold predictions are averaged 
 Inference:
   - `r` is the Pearson correlation of out-of-fold predictions with the evaluation clip means;
   - its 95 % interval resamples clips (bootstrap);
-  - its p value compares it with the same pipeline refitted on clip targets shuffled across clips;
+  - its p value compares it with the same pipeline, same folds and same number of repeats,
+    refitted on clip targets shuffled across clips;
+  - several feature sets are corrected together by Holm (`holm`);
   - two feature sets are compared on the same folds by a paired bootstrap of the difference in r.
 The human benchmark is the agreement between the two rater groups (targets.rater_agreement).
 """
@@ -26,15 +30,30 @@ from sklearn.preprocessing import StandardScaler
 from stimulus.config import Config
 
 
+def folds(n: int, n_folds: int, seed: int, groups=None):
+    """Train / test indices. Without groups, shuffled K-fold over items; with groups, every group
+    is held out whole, groups being shuffled then dealt into at most n_folds folds."""
+    if groups is None:
+        yield from KFold(n_splits=min(n_folds, n), shuffle=True, random_state=seed).split(np.arange(n))
+        return
+    groups = np.asarray(groups)
+    unique = np.random.default_rng(seed).permutation(np.unique(groups))
+    if len(unique) < 2:
+        raise ValueError("grouped folds need at least two groups")
+    for held in np.array_split(unique, min(n_folds, len(unique))):
+        test = np.isin(groups, held)
+        yield np.flatnonzero(~test), np.flatnonzero(test)
+
+
 def out_of_fold(X: np.ndarray, y_fit: np.ndarray, cfg: Config, n_repeats: int | None = None,
-                seed: int | None = None) -> np.ndarray:
-    """Predictions for every clip from models that never saw it, averaged over repeats."""
+                seed: int | None = None, groups=None) -> np.ndarray:
+    """Predictions for every clip from models that never saw it (nor, with groups, its group),
+    averaged over repeats."""
     n_repeats = cfg.n_repeats if n_repeats is None else n_repeats
     seed = cfg.seed if seed is None else seed
     preds = np.zeros((n_repeats, len(y_fit)))
     for r in range(n_repeats):
-        folds = KFold(n_splits=min(cfg.n_folds, len(y_fit)), shuffle=True, random_state=seed + r)
-        for train, test in folds.split(X):
+        for train, test in folds(len(y_fit), cfg.n_folds, seed + r, groups):
             model = make_pipeline(StandardScaler(), RidgeCV(alphas=cfg.alphas))
             model.fit(X[train], y_fit[train])
             preds[r, test] = model.predict(X[test])
@@ -51,14 +70,18 @@ def bootstrap_r(pred: np.ndarray, y: np.ndarray, n_boot: int, seed: int) -> tupl
     return float(np.nanquantile(rs, 0.025)), float(np.nanquantile(rs, 0.975))
 
 
-def evaluate(X: np.ndarray, y_fit: np.ndarray, y_eval: np.ndarray, cfg: Config) -> dict:
-    """Out-of-fold r against the evaluation raters, its bootstrap interval and permutation p."""
-    pred = out_of_fold(X, y_fit, cfg)
+def evaluate(X: np.ndarray, y_fit: np.ndarray, y_eval: np.ndarray, cfg: Config, groups=None) -> dict:
+    """Out-of-fold r against the evaluation raters, its bootstrap interval and permutation p.
+
+    The null refits the same pipeline (same folds, same number of repeats) on targets shuffled
+    across clips: averaging over repeats smooths predictions, so a null with fewer repeats than
+    the observed model would make the observed r look better than it is."""
+    pred = out_of_fold(X, y_fit, cfg, groups=groups)
     r = _r(pred, y_eval)
     lo, hi = bootstrap_r(pred, y_eval, cfg.n_boot, cfg.seed)
     rng = np.random.default_rng(cfg.seed + 1)
-    null = np.array([_r(out_of_fold(X, rng.permutation(y_fit), cfg, n_repeats=1, seed=cfg.seed + 1000 + i), y_eval)
-                     for i in range(cfg.n_perm)])
+    null = np.array([_r(out_of_fold(X, rng.permutation(y_fit), cfg, groups=groups), y_eval)
+                     for _ in range(cfg.n_perm)])
     p = float((1 + np.sum(null >= r)) / (cfg.n_perm + 1))
     ss_res = np.sum((y_eval - pred) ** 2)
     ss_tot = np.sum((y_eval - y_eval.mean()) ** 2)
@@ -79,6 +102,16 @@ def compare(pred_a: np.ndarray, pred_b: np.ndarray, y: np.ndarray, n_boot: int, 
             "ci": [float(np.nanquantile(diffs, 0.025)), float(np.nanquantile(diffs, 0.975))]}
 
 
-def decide(result: dict) -> bool:
-    """Decision rule, written before any run: the interval of r excludes 0 and p_perm < 0.05."""
-    return bool(result["ci"][0] > 0 and result["p_perm"] < 0.05)
+def holm(pvalues: dict[str, float]) -> dict[str, float]:
+    """Holm-adjusted p values, same keys."""
+    names = sorted(pvalues, key=pvalues.get)
+    m, out, running = len(names), {}, 0.0
+    for k, name in enumerate(names):
+        running = max(running, min(1.0, (m - k) * pvalues[name]))
+        out[name] = running
+    return out
+
+
+def decide(result: dict, p_key: str = "p_perm") -> bool:
+    """Decision rule, written before any run: the interval of r excludes 0 and p < 0.05."""
+    return bool(result["ci"][0] > 0 and result[p_key] < 0.05)

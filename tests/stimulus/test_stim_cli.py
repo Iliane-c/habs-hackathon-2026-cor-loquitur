@@ -35,7 +35,9 @@ def test_full_pipeline(dataset, tmp_path, monkeypatch):
         assert (out / name).exists(), name
     q1 = json.loads((out / "stimulus_q1.json").read_text())
     assert set(q1["feature_sets"]) == {"lowlevel", "semantic", "both"}
-    assert q1["n_clips"] == 6
+    assert q1["n_clips"] == 6 and q1["n_themes"] == 3
+    assert q1["feature_sets"]["both"]["role"] == "primary" and "p_holm" in q1["feature_sets"]["lowlevel"]
+    assert {"r_theme", "r_theme_plus_content", "ci", "supported"} <= set(q1["beyond_theme"])
     manifest = json.loads((out / "predict.manifest.json").read_text())
     assert manifest["config"]["n_perm"] == 20 and manifest["config_digest"]
 

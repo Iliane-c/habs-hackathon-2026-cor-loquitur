@@ -5,7 +5,8 @@ Steps (each writes into --out, default out/stimulus/, with a <step>.manifest.jso
     features   low-level features of every clip           -> clip_features.csv
     embed      CLIP embedding of every clip (needs torch)  -> clip_embeddings.npz
     expect     expected versus felt emotion               -> trial_expectation.csv, expectation.json
-    predict    Q1: clip content -> clip arousal            -> stimulus_q1.json, clip_predictions.csv
+    predict    Q1: clip content -> clip arousal, unseen themes, and beyond the theme
+                                                         -> stimulus_q1.json, clip_predictions.csv
 """
 from __future__ import annotations
 
@@ -94,7 +95,23 @@ def _available_sets(a) -> list[str]:
     return [s for s, ok in (("lowlevel", have_low), ("semantic", have_sem), ("both", have_low and have_sem)) if ok]
 
 
+def _themes(clips, a, cfg: Config) -> pd.Series:
+    """The group of each clip (cfg.group_by column of videos.csv), in the order of `clips`."""
+    videos = load_videos(a.data).set_index("video")
+    if cfg.group_by not in videos:
+        raise SystemExit(f"videos.csv has no column {cfg.group_by!r} to group the folds by")
+    return videos.loc[clips, cfg.group_by].fillna("none").astype(str)
+
+
 def run_predict(a, cfg: Config) -> None:
+    """Q1 in two parts, both written before the run.
+
+    unseen_themes (primary): whole themes are held out, so the model predicts the arousal of a
+        kind of clip it has never seen; cfg.primary_set answers Q1, the other sets are secondary,
+        and all are Holm-corrected together.
+    beyond_theme (secondary): clips are held out one by one; does the content of cfg.primary_set
+        add to knowing the clip's theme? Paired bootstrap of r(theme + content) - r(theme).
+    """
     split = load_split(a.split)
     labels = rated(load_labels(a.data), cfg.rating)
     fit = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters)
@@ -102,6 +119,8 @@ def run_predict(a, cfg: Config) -> None:
     sets = _available_sets(a)
     if not sets:
         raise SystemExit("run `features` (and optionally `embed`) first")
+    if cfg.primary_set not in sets:
+        raise SystemExit(f"the primary feature set {cfg.primary_set!r} needs `features` and `embed` first")
     clips = fit.index.intersection(ev.index)
     if "lowlevel" in sets:
         f = pd.read_csv(a.out / "clip_features.csv").set_index("video")
@@ -109,21 +128,45 @@ def run_predict(a, cfg: Config) -> None:
     if "semantic" in sets:
         clips = clips.intersection(semantic.load_embeddings(a.out / "clip_embeddings.npz").index)
     clips = clips.sort_values()
+    themes = _themes(clips, a, cfg)
     y_fit, y_eval = fit.loc[clips, "target"].to_numpy(), ev.loc[clips, "target"].to_numpy()
-    result = {"question": "Q1: does clip content predict clip arousal for unseen clips and unseen raters?",
-              "decision_rule": "95 % bootstrap interval of r above 0 and permutation p < 0.05",
+    result = {"question": "Q1: does clip content predict clip arousal for unseen themes and unseen raters?",
+              "decision_rule": f"primary set {cfg.primary_set!r}, themes held out: 95 % bootstrap interval "
+                               "of r above 0 and Holm-corrected permutation p < 0.05",
               "fit_subset": cfg.fit_subset, "eval_subset": cfg.eval_subset, "n_clips": int(len(clips)),
+              "n_themes": int(themes.nunique()), "group_by": cfg.group_by, "primary_set": cfg.primary_set,
               "human_benchmark": targets.rater_agreement(fit.loc[clips], ev.loc[clips]), "feature_sets": {}}
-    preds = pd.DataFrame({"video": clips, "target_fit": y_fit, "target_eval": y_eval})
+    preds = pd.DataFrame({"video": clips, "theme": themes.to_numpy(), "target_fit": y_fit, "target_eval": y_eval})
+
+    # Primary: whole themes held out
     for name in sets:
-        res = models.evaluate(_design(name, clips, a), y_fit, y_eval, cfg)
+        res = models.evaluate(_design(name, clips, a), y_fit, y_eval, cfg, groups=themes.to_numpy())
         preds[f"pred_{name}"] = res.pop("prediction")
-        res["supported"] = models.decide(res)
         result["feature_sets"][name] = res
-        log.info("Q1 %-8s r=%.3f [%.3f, %.3f] p=%.3g", name, res["r"], *res["ci"], res["p_perm"])
+    adjusted = models.holm({k: v["p_perm"] for k, v in result["feature_sets"].items()})
+    for name, res in result["feature_sets"].items():
+        res["p_holm"] = adjusted[name]
+        res["supported"] = models.decide(res, "p_holm")
+        res["role"] = "primary" if name == cfg.primary_set else "secondary"
+        log.info("Q1 unseen themes %-8s r=%.3f [%.3f, %.3f] p_holm=%.3g", name, res["r"], *res["ci"], res["p_holm"])
+    result["q1_supported"] = result["feature_sets"][cfg.primary_set]["supported"]
     if {"lowlevel", "semantic"} <= set(sets):
         result["semantic_minus_lowlevel"] = models.compare(preds.pred_semantic.to_numpy(), preds.pred_lowlevel.to_numpy(),
                                                            y_eval, cfg.n_boot, cfg.seed)
+
+    # Secondary: does content add to the theme, clips held out one by one
+    theme_x = pd.get_dummies(themes).to_numpy(float)
+    by_theme = models.out_of_fold(theme_x, y_fit, cfg)
+    with_content = models.out_of_fold(np.hstack([theme_x, _design(cfg.primary_set, clips, a)]), y_fit, cfg)
+    diff = models.compare(with_content, by_theme, y_eval, cfg.n_boot, cfg.seed)
+    result["beyond_theme"] = {"feature_set": cfg.primary_set, "r_theme": models._r(by_theme, y_eval),
+                              "r_theme_plus_content": models._r(with_content, y_eval), **diff,
+                              "supported": bool(diff["ci"][0] > 0),
+                              "decision_rule": "95 % paired-bootstrap interval of the difference above 0"}
+    preds["pred_theme"], preds["pred_theme_plus_content"] = by_theme, with_content
+    log.info("Q1 beyond theme: r %.3f -> %.3f, difference %.3f [%.3f, %.3f]", result["beyond_theme"]["r_theme"],
+             result["beyond_theme"]["r_theme_plus_content"], diff["difference"], *diff["ci"])
+
     write_csv(preds, a.out / "clip_predictions.csv")
     write_json(result, a.out / "stimulus_q1.json")
     write_manifest(a.out, "predict", cfg, {"data": a.data, "split": a.split})

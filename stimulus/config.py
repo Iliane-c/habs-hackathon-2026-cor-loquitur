@@ -28,6 +28,8 @@ class Config:
     min_raters: int = 5                # clips rated by fewer people are left out
     fit_subset: str = "exploration"    # split subset whose ratings train the model
     eval_subset: str = "confirmation"  # split subset whose ratings score it
+    primary_set: str = "both"         # feature set that answers Q1; the others are secondary
+    group_by: str = "video_theme"      # videos.csv column whose groups are held out whole
     n_folds: int = 10
     n_repeats: int = 5
     n_perm: int = 500

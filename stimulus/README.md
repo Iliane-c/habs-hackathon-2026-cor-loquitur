@@ -30,7 +30,7 @@ Every analysis on the confirmation participants comes after the team's single co
 | | Question | Output | Decision rule |
 |---|---|---|---|
 | **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
-| **Q1** | Does the content of a clip predict how arousing it is, for **clips never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | 95 % bootstrap interval of *r* above 0 **and** permutation *p* < 0.05; semantic vs low-level by paired bootstrap of Δ*r* |
+| **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
 | **Q4a** | How often does the felt emotion match the expected one, by emotion and theme, compared with chance for the same person? | `expectation.json` | Observed congruence above the 97.5th percentile of the within-person shuffle |
 
 Questions that need the team's per-trial tables (Q2: clip content against brain and body on the
@@ -40,10 +40,18 @@ through the keys below.
 
 ## Design choices, and why
 
-- **Two leakages ruled out in Q1.** Clips: repeated K-fold over clips, so every prediction is for a
-  clip absent from training. People: the model learns clip means from the exploration raters and is
+- **Two leakages ruled out in Q1.** Clips: whole themes are held out (`group_by = video_theme`),
+  so a clip is never predicted from a sibling clip of the same theme (`injustice_1` from
+  `injustice_2`); with clip-level folds a model could score well by recognising the theme alone,
+  which a test of the module reproduces on synthetic clips. People: the model learns clip means from the exploration raters and is
   scored against clip means from the confirmation raters (`fit_subset`, `eval_subset`). The
   `mean_arousal` column of `videos.csv` is **not** used: it averages everybody.
+- **Content beyond the category.** Knowing a clip's theme already says much about its arousal. A
+  second analysis holds clips out one by one and asks whether the content adds to a model that
+  only knows the theme (`beyond_theme`).
+- **One primary test, written before the run.** `primary_set = "both"` answers Q1; the other
+  feature sets are secondary, and all are Holm-corrected together. The permutation null refits the
+  same pipeline with the same folds and the same number of repeats as the observed model.
 - **A human benchmark.** The agreement between the two rater groups' clip means
   (`human_benchmark` in `stimulus_q1.json`) tells how far any model of the clip can go.
 - **Person-centred clip means.** Viewers are pre-selected by their own associations, so each person's
@@ -141,9 +149,10 @@ the date and commit: the rule is written before the result is seen.
 python -m stimulus predict
 ```
 
-Output: `stimulus_q1.json`, `clip_predictions.csv`. Uses whatever features exist (low-level,
-semantic, both). The model learns clip means from the exploration raters and is scored on clip
-means from the confirmation raters, for clips absent from its training folds.
+Output: `stimulus_q1.json`, `clip_predictions.csv`. Needs both `features` and `embed` (the
+primary set is `both`). The model learns clip means from the exploration raters and is scored on
+clip means from the confirmation raters, for themes absent from its training folds. About ten
+minutes on a laptop (500 permutations per feature set).
 
 How to read it:
 
@@ -153,9 +162,12 @@ How to read it:
 | Low-level features predict as well as semantic ones | Part of the measured "emotion" is an effect of the image itself, to control in body and pupil analyses |
 | *r* close to `human_benchmark` | The clip's content explains nearly all that viewers share |
 | Nothing predicts | What arouses depends mostly on the person, which strengthens the case for individual signals |
+| `beyond_theme` supported | The content says more than the category of the clip: what is shown matters, not only what it is about |
+| `beyond_theme` not supported, `r_theme` high | The category carries the information; the content adds nothing measurable to it |
 
-`supported` in each feature set applies the decision rule; `semantic_minus_lowlevel` compares the
-two kinds of content on the same clips.
+`q1_supported` is the answer to Q1 (the primary set). `supported` in each feature set applies the
+rule with Holm-corrected *p* (`p_holm`); `semantic_minus_lowlevel` compares the two kinds of
+content on the same clips; `beyond_theme` compares theme + content with theme alone.
 
 **Step 4 · Q4a: does the personalisation work?**
 
@@ -191,7 +203,7 @@ stimulus/
   targets.py      clip means from a chosen group of raters; agreement between groups
   expectation.py  expected vs felt emotion, Wilson intervals, within-person chance
   audit.py        on-screen duration of the clips from the session metadata
-  models.py       Q1: out-of-fold ridge, bootstrap, permutation, paired comparison
+  models.py       Q1: out-of-fold ridge (folds by clip or by theme), bootstrap, permutation, Holm, paired comparison
   cli.py          python -m stimulus <step>
 tests/stimulus/   synthetic clips and tables with known answers
 ```

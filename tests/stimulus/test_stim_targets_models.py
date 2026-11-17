@@ -69,3 +69,31 @@ def test_compare_finds_the_better_feature_set():
 def test_rater_agreement_is_perfect_for_identical_groups():
     t = pd.DataFrame({"target": [1.0, 2.0, 4.0]}, index=["a", "b", "c"])
     assert abs(targets.rater_agreement(t, t)["pearson"] - 1) < 1e-12
+
+
+def test_grouped_folds_hold_out_whole_groups():
+    groups = np.repeat(np.arange(12), 3)
+    for train, test in models.folds(len(groups), 5, 0, groups):
+        assert not set(groups[train]) & set(groups[test])
+
+
+def _siblings(n_themes=100, per_theme=3, seed=0):
+    """Clips of a theme look alike and share an arousal unrelated to how they look."""
+    rng = np.random.default_rng(seed)
+    look = rng.normal(size=(n_themes, 200))
+    arousal = rng.normal(size=n_themes)
+    theme = np.repeat(np.arange(n_themes), per_theme)
+    X = look[theme] + rng.normal(0, 0.1, (len(theme), 200))
+    return X, arousal[theme] + rng.normal(0, 0.2, len(theme)), arousal[theme] + rng.normal(0, 0.2, len(theme)), theme
+
+
+def test_holding_out_themes_removes_the_sibling_shortcut():
+    X, y_fit, y_eval, theme = _siblings()
+    by_clip = models._r(models.out_of_fold(X, y_fit, FAST), y_eval)
+    by_theme = models._r(models.out_of_fold(X, y_fit, FAST, groups=theme), y_eval)
+    assert by_clip > 0.8 and by_theme < by_clip - 0.5   # siblings, not content, carried the score
+
+
+def test_holm_adjusts_in_order():
+    adj = models.holm({"a": 0.01, "b": 0.04, "c": 0.03})
+    assert adj == {"a": 0.03, "b": 0.06, "c": 0.06}
