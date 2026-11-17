@@ -73,13 +73,33 @@ OPTIONAL = ("resp", "eda")      # columns of the body table that an external dat
 NO_TRIALS = pd.DataFrame({"onset": [], "video": []})
 
 
-def dense_windows(s: dict, step: int = STEP, timed: bool = False) -> dict[str, torch.Tensor]:
+def window_videos(s: dict, starts: np.ndarray) -> np.ndarray:
+    """An integer per window: the video whose onset is within STEP / 2 s of the start of the window, -1
+    when there is none (or no onset is known, as for the sessions without ratings)."""
+    import zlib
+    onset, video = np.asarray(s["onset"], float), np.asarray(s.get("video", []))
+    if len(video) != len(onset):
+        onset = onset[:0]
+    out = np.full(len(starts), -1, np.int64)
+    if len(onset):
+        near = np.abs(starts[:, None] - onset[None, :])
+        j = near.argmin(1)
+        hit = near[np.arange(len(starts)), j] <= STEP / 2
+        out[hit] = [zlib.crc32(str(video[k]).encode()) for k in j[hit]]
+    return out
+
+
+def dense_windows(s: dict, step: int = STEP, timed: bool = False, videos: bool = False) -> dict[str, torch.Tensor]:
     """Per modality, the usable windows of PRE + POST s taken every `step` s through the session; with
-    `timed`, also `t`, the second where the video of each window starts."""
+    `timed`, also `t`, the second where the video of each window starts; with `videos`, also `v`."""
     starts = np.arange(PRE, len(s["clean"]) - POST + 2, step)
     win, ok = trial_windows(s, starts)
     out = {m: torch.from_numpy(win[m][ok]) for m in MODALITIES}
-    return {**out, "t": torch.from_numpy(starts[ok].astype(np.float32))} if timed else out
+    if timed:
+        out["t"] = torch.from_numpy(starts[ok].astype(np.float32))
+    if videos:
+        out["v"] = torch.from_numpy(window_videos(s, starts)[ok])
+    return out
 
 
 def folds_of(pids: Sequence[str], seed: int) -> dict[str, int]:
@@ -217,7 +237,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
-        pretrained_heart: bool | str = False, exclude_overlap: bool = False) -> dict:
+        pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
+        cross_session: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -238,13 +259,21 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     respiration and the skin are those of analysis/body_encoders.py; `"general"`: the respiration and the skin
     only, the heart stays ours; `"body_tuned"`: the windows of analysis/body_tune.py, with its `trainer`.
     `exclude_overlap`: overlapping windows of a session are not negatives of each other in the alignment
-    (analysis/negatives.py). With `trainer`, `lag`, `pretrained_heart` or `exclude_overlap`,
+    (analysis/negatives.py). `schedule`: the step of the alignment rises then follows a cosine, with a stronger
+    weight decay (fusion.train_encoders). `cross_session`: the negatives of a window come from every session of
+    the batch, except windows of the same video (fusion.loo_loss; the extra sessions have no video, so they
+    keep their own session as negatives). With `trainer`, `lag`, `pretrained_heart`, `exclude_overlap`,
+    `schedule` or `cross_session`,
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
-    assert not (trainer or lag or pretrained_heart or exclude_overlap) or names == ["fusion_pre"], \
+    assert not (trainer or lag or pretrained_heart or exclude_overlap or schedule or cross_session) \
+        or names == ["fusion_pre"], \
         "a variant is run for fusion_pre alone"
-    assert not exclude_overlap or not (trainer or lag or pretrained_heart), "the overlap is tested apart"
+    assert not exclude_overlap or not (trainer or lag or pretrained_heart or schedule), "the overlap is tested apart"
+    assert not schedule or not (trainer or lag or pretrained_heart), "the schedule is tested apart"
+    assert not cross_session or not (trainer or lag or pretrained_heart or exclude_overlap or schedule), \
+        "the cross-session negatives are tested apart"
     assert not (lag and pretrained_heart), "the lag and the pre-trained heart are tested apart"
     torch.set_num_threads(4)
     torch.manual_seed(seed)
@@ -271,6 +300,15 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
 
         def trainer(data, epochs, rng):
             return train_encoders(data, epochs, rng, exclude_overlap=True)
+    if cross_session:
+        def dense_of(s):
+            return dense_windows(s, videos=True)
+
+        def trainer(data, epochs, rng):
+            return train_encoders(data, epochs, rng, cross_session=True)
+    if schedule:
+        def trainer(data, epochs, rng):
+            return train_encoders(data, epochs, rng, schedule=True)
     if pretrained_heart:
         import importlib
         source = importlib.import_module({"tuned": "heart_tune", "body": "body_encoders",
