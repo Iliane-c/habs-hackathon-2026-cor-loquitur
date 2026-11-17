@@ -218,13 +218,14 @@ Changements testés un à un (écart avec la référence, IC 95 %) :
 | Les trois pré-entraînés, adaptateurs LoRA (rang 4) sur les deux mêmes couches | +0,009 [−0,001 ; +0,020] | non |
 | Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne (gardé dans 11 groupes sur 25) | −0,001 [−0,007 ; +0,005] ; partout, pour information : −0,002 [−0,009 ; +0,005] | non |
 
-Deux changements de l'entraînement, jugés contre la référence réentraînée sur la carte graphique (0,551),
+Trois changements de l'entraînement, jugés contre la référence réentraînée sur la carte graphique (0,551),
 choisis pour chaque groupe dans une boucle interne sur les seuls participants d'entraînement :
 
 | Changement | Gardé dans | Écart (score honnête) | Partout, pour information |
 |---|---|---|---|
 | Montée puis cosinus du pas, décroissance des poids de 0,05 | 11 groupes sur 25 | −0,002 [−0,008 ; +0,005] | −0,003 [−0,011 ; +0,006] |
 | Négatifs pris dans toutes les sessions du lot, sauf même vidéo | 11 groupes sur 25 | +0,005 [−0,001 ; +0,010] | −0,003 [−0,010 ; +0,005] |
+| Perte sigmoïde (SigLIP) à la place de la perte softmax | 10 groupes sur 25 | −0,002 [−0,008 ; +0,004] | −0,005 [−0,014 ; +0,004] |
 
 Aucun ne remplit la règle ; le modèle livré reste inchangé.
 
