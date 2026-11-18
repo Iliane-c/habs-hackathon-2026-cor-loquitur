@@ -136,7 +136,10 @@ Descriptive on its own, it is the input of Q1 and of the confound control of pha
 python -m stimulus embed
 ```
 
-Output: `clip_embeddings.npz`. Needs `torch` and `transformers` (in `requirements-dev.txt`). The
+Output: `clip_embeddings.npz`. Needs `torch` and `transformers` (in `requirements-dev.txt`). On an Intel Mac, torch
+stops at 2.2.2, which needs NumPy 1: run this one step in its own environment
+(`pip install "numpy<2" "pandas<2.3" torch==2.2.2 "transformers<4.46" opencv-python scikit-learn pillow`),
+then come back to the main one. The
 CLIP weights (about 600 MB) are downloaded once from Hugging Face and stay out of the repository.
 About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees one.
 
@@ -165,6 +168,8 @@ How to read it:
 | `beyond_theme` supported | The content says more than the category of the clip: what is shown matters, not only what it is about |
 | `beyond_theme` not supported, `r_theme` high | The category carries the information; the content adds nothing measurable to it |
 
+Then draw the figure (no recomputation): `python -m stimulus plot` writes `stimulus_q1.png`.
+
 `q1_supported` is the answer to Q1 (the primary set). `supported` in each feature set applies the
 rule with Holm-corrected *p* (`p_holm`); `semantic_minus_lowlevel` compares the two kinds of
 content on the same clips; `beyond_theme` compares theme + content with theme alone.
@@ -191,6 +196,39 @@ GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `mar
 | **Q3** | Do signals predict the personal part of a rating (rating − what the clip predicts)? | The real value of a sensor: reading what the video does not already tell |
 | **Q4b–c** | Do incongruent trials (felt ≠ expected) dilate the pupil or slow the heart more? Does H1 differ? | A physiological marker of emotional surprise |
 | **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
+
+## Results (run of 17 November 2026, config frozen the same day before the run)
+
+245 clips from 82 themes, rated by at least 5 people in each group (63 exploration raters fit the
+model, 253 confirmation raters score it). Correlations with the evaluation raters' clip means:
+
+| Model | Folds | *r* | 95 % CI | Verdict |
+|---|---|---|---|---|
+| **Low-level + CLIP (primary)** | whole themes held out | **0.66** | 0.60 – 0.71 | **Q1 supported**, Holm *p* = 0.006 |
+| CLIP only | whole themes held out | 0.64 | 0.57 – 0.70 | supported |
+| Low-level only | whole themes held out | 0.28 | 0.18 – 0.47 | supported |
+| Theme only | clips held out, theme seen | 0.905 | | reference |
+| Theme + content | clips held out, theme seen | 0.849 | difference −0.056 (−0.087 – −0.029) | not supported |
+| Raters vs raters (human benchmark) | | 0.945 | | ceiling |
+
+*p* = 0.006 is the smallest value 500 permutations allow after Holm correction.
+
+What it says:
+1. **The content of a clip predicts how arousing it is, for kinds of clips never seen in training
+   and for other viewers** (*r* = 0.66, against a human ceiling of 0.95: about half of the variance
+   that viewers share, *r*² 0.44 against 0.89).
+2. **Meaning, not the physical image.** CLIP alone reaches 0.64, luminance, colour, clutter and
+   motion 0.28. The low-level part is small but real, so it is controlled in the pupil and body
+   analyses of phase 2.
+3. **The category carries almost everything.** Knowing a clip's theme reaches 0.905, 96 % of the
+   human ceiling; adding the content does not help, and costs a little (525 features for 245
+   clips). By the rule written beforehand, "content beyond the theme" is not supported; the drop is
+   most likely a cost of dimensionality, not evidence that content misleads, and no variant was run
+   afterwards to test it.
+4. **For the project**: the average arousal of a trial is largely set by what is shown, down to its
+   category. The question left for brain and body is whether they read the personal part of a
+   response, the part the clip does not predict (Q3, phase 2). The authors of the dataset reached the
+   same caution about stimulus recognition on FACED (Gerster et al. 2026).
 
 ## Layout
 
@@ -221,6 +259,8 @@ tests/stimulus/   synthetic clips and tables with known answers
 
 - Armstrong, K. L., & Cutting, J. E. (2023). On the physical variables filmmakers use to engage
   viewers. *Psychology of Aesthetics, Creativity, and the Arts*, 17(5), 541–552.
+- Gerster et al. (2026), on stimulus recognition inflating emotion decoding in FACED; cited by the
+  dataset paper (`docs/Dataset_Paper.pdf`, Introduction).
 - Hasler, D., & Süsstrunk, S. (2003). Measuring colourfulness in natural images. *Proc. SPIE* 5007.
 - Pansara, Z., et al. (2025). Quantifying emotional arousal through pupillary response: isolating
   the luminosity effect. arXiv:2504.13886.

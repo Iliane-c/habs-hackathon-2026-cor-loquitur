@@ -29,9 +29,10 @@ def test_full_pipeline(dataset, tmp_path, monkeypatch):
     for step in ("audit", "features", "embed", "expect"):
         cli.main([step, *common])
     cli.main(["predict", *common, "--split", str(tmp_path / "split.json")])
+    cli.main(["plot", *common])
 
     for name in ("clip_presentation.csv", "clip_features.csv", "clip_embeddings.npz", "trial_expectation.csv",
-                 "expectation.json", "stimulus_q1.json", "clip_predictions.csv", "predict.manifest.json"):
+                 "expectation.json", "stimulus_q1.json", "clip_predictions.csv", "predict.manifest.json", "stimulus_q1.png"):
         assert (out / name).exists(), name
     q1 = json.loads((out / "stimulus_q1.json").read_text())
     assert set(q1["feature_sets"]) == {"lowlevel", "semantic", "both"}

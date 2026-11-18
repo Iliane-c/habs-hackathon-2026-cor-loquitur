@@ -7,10 +7,12 @@ Steps (each writes into --out, default out/stimulus/, with a <step>.manifest.jso
     expect     expected versus felt emotion               -> trial_expectation.csv, expectation.json
     predict    Q1: clip content -> clip arousal, unseen themes, and beyond the theme
                                                          -> stimulus_q1.json, clip_predictions.csv
+    plot       figure of Q1 from the outputs of predict    -> stimulus_q1.png
 """
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
@@ -172,8 +174,49 @@ def run_predict(a, cfg: Config) -> None:
     write_manifest(a.out, "predict", cfg, {"data": a.data, "split": a.split})
 
 
+def run_plot(a, cfg: Config) -> None:
+    """Figure of Q1 from the outputs of `predict` (no recomputation)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    q1 = json.loads((a.out / "stimulus_q1.json").read_text(encoding="utf-8"))
+    preds = pd.read_csv(a.out / "clip_predictions.csv")
+    primary, human = q1["primary_set"], q1["human_benchmark"]["pearson"]
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4.2), gridspec_kw={"width_ratios": [1, 1.25]})
+
+    x, y = preds[f"pred_{primary}"], preds.target_eval
+    left.scatter(x, y, s=12, alpha=0.6, color="#3b6ea5", edgecolor="none")
+    lim = [min(x.min(), y.min()) - 0.2, max(x.max(), y.max()) + 0.2]
+    left.plot(lim, lim, color="grey", lw=0.8, ls="--")
+    left.set(xlim=lim, ylim=lim, xlabel="Predicted from content (themes never seen in training)",
+             ylabel="Observed (other raters), centred", title=f"A  Clip arousal, r = {q1['feature_sets'][primary]['r']:.2f}")
+
+    sets = q1["feature_sets"]
+    bt = q1["beyond_theme"]
+    rows = [("Low-level", sets.get("lowlevel")), ("CLIP", sets.get("semantic")), ("Low-level + CLIP", sets.get("both"))]
+    names = [n for n, r in rows if r] + ["Theme only*", "Theme + content*"]
+    values = [r["r"] for n, r in rows if r] + [bt["r_theme"], bt["r_theme_plus_content"]]
+    n_blue = len(names) - 2
+    errors = np.array([[r["r"] - r["ci"][0], r["ci"][1] - r["r"]] for n, r in rows if r]).T
+    pos = np.arange(len(names))
+    right.barh(pos[:n_blue], values[:n_blue], xerr=errors, color="#3b6ea5", capsize=3)
+    right.barh(pos[n_blue:], values[n_blue:], color="#b0b0b0")
+    right.axvline(human, color="#c0392b", lw=1.2, label=f"Raters vs raters, r = {human:.2f}")
+    right.legend(loc="upper right", fontsize=8, frameon=False)
+    right.set(yticks=pos, yticklabels=names, xlim=(0, 1), xlabel="Correlation with the evaluation raters' clip means",
+              title="B  What predicts how arousing a clip is")
+    right.invert_yaxis()
+    fig.text(0.01, 0.01, f"{q1['n_clips']} clips, {q1['n_themes']} themes. Blue: whole themes held out (95 % CI). "
+             "*Grey: clips held out one by one, their theme seen in training.", fontsize=7, color="grey")
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(a.out / "stimulus_q1.png", dpi=200)
+    plt.close(fig)
+    log.info("figure -> %s", a.out / "stimulus_q1.png")
+
+
 STEPS = {"audit": run_audit, "features": run_features, "embed": run_embed, "expect": run_expect,
-         "predict": run_predict}
+         "predict": run_predict, "plot": run_plot}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -189,7 +232,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     cfg = Config.load(a.config) if a.config.exists() else Config()
     a.out.mkdir(parents=True, exist_ok=True)
-    for step in (["features", "embed", "expect", "predict"] if a.step == "all" else [a.step]):
+    for step in (["features", "embed", "expect", "predict", "plot"] if a.step == "all" else [a.step]):
         STEPS[step](a, cfg)
 
 
