@@ -94,10 +94,29 @@ inputs.
 All commands run from the repository root, in the project environment (`conda activate cor`).
 Every step writes into `out/stimulus/` (git-ignored) with a `<step>.manifest.json` beside it.
 
+Install the dependencies, once (torch and transformers are only needed by `embed`, see step 2):
+
 ```bash
-pip install opencv-python scikit-learn      # once; torch and transformers are needed by `embed` only
-python -m pytest tests/stimulus -q          # 21 tests, synthetic clips only, a few seconds
+pip install opencv-python scikit-learn matplotlib
 ```
+
+Check that everything works: 32 tests on synthetic clips and tables, a few seconds, no data needed.
+
+```bash
+python -m pytest tests/stimulus -q
+```
+
+At a glance (each step is explained in detail below):
+
+| Step | What it does | Needs | Writes |
+|---|---|---|---|
+| `audit` | Measures how long each clip was on screen | `PREPROCESSED/*/*_metadata.json` | `audit.json` |
+| `features` | Light, colour, clutter, motion and cuts of each clip | the videos | `clip_features.csv` |
+| `embed` | What each clip shows, as a CLIP vector | the videos, torch | `clip_embeddings.npz` |
+| `expect` | How often the felt emotion is the expected one | `labels_train.csv` | `expectation.json` |
+| `predict` | Q1: clip content -> clip arousal, for unseen themes | `features`, `embed`, the split | `stimulus_q1.json` |
+| `plot` | Figure of Q1 | `predict` | `stimulus_q1.png` |
+| `personal` | Q3: does each signal follow the clip or the person? | a per-trial table of the team | `q3_personal_*.json` |
 
 Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
 `--config` (default `config/stimulus_v1.json`), `--split` (default `config/split_v1.json`),
@@ -106,6 +125,9 @@ Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
 ### Phase 1 — the clips alone (no recording needed)
 
 **Step 0 · Check what was on screen**
+
+Reads the session metadata and measures how long each clip was actually shown, to know which
+part of the video files to analyse. Needs no recording.
 
 ```bash
 python -m stimulus audit
@@ -120,6 +142,9 @@ which confirms the 0–10 s windows of `cor/trials.py`, and is why `window_s` is
 
 **Step 1 · Describe the 10 seconds each clip showed**
 
+Opens every video and measures, over the 10 seconds shown, the physical properties of the image:
+light, contrast, colour, clutter, motion and shot cuts.
+
 ```bash
 python -m stimulus features
 ```
@@ -131,6 +156,9 @@ What it gives: a description of the stimuli. Are arousing clips darker, busier, 
 Descriptive on its own, it is the input of Q1 and of the confound control of phase 2.
 
 **Step 2 · Describe what each clip means (CLIP)**
+
+Passes 8 frames of each clip through CLIP, a vision-language model, and keeps their mean as a
+512-number description of what the clip shows (a crowd, a baby, a weapon...).
 
 ```bash
 python -m stimulus embed
@@ -144,6 +172,9 @@ CLIP weights (about 600 MB) are downloaded once from Hugging Face and stay out o
 About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees one.
 
 **Step 3 · Q1: does the content of a clip predict its arousal, for clips never seen?**
+
+Trains a ridge regression on the exploration raters to predict each clip's arousal from its content,
+with whole themes held out, and scores it on the confirmation raters. Decision rule above.
 
 Before running it on the evaluation raters, set `"frozen_on"` in `config/stimulus_v1.json` to
 the date and commit: the rule is written before the result is seen.
@@ -168,13 +199,20 @@ How to read it:
 | `beyond_theme` supported | The content says more than the category of the clip: what is shown matters, not only what it is about |
 | `beyond_theme` not supported, `r_theme` high | The category carries the information; the content adds nothing measurable to it |
 
-Then draw the figure (no recomputation): `python -m stimulus plot` writes `stimulus_q1.png`.
+Then draw the figure of Q1 from these outputs (nothing is recomputed); it writes `stimulus_q1.png`:
+
+```bash
+python -m stimulus plot
+```
 
 `q1_supported` is the answer to Q1 (the primary set). `supported` in each feature set applies the
 rule with Holm-corrected *p* (`p_holm`); `semantic_minus_lowlevel` compares the two kinds of
 content on the same clips; `beyond_theme` compares theme + content with theme alone.
 
 **Step 4 · Q4a: does the personalisation work?**
+
+Compares, trial by trial, the emotion each clip was chosen to evoke with the emotion the participant
+reported, and compares the rate of matches with chance for the same person. Only reads the labels.
 
 ```bash
 python -m stimulus expect
