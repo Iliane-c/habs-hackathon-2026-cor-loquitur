@@ -197,6 +197,36 @@ GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `mar
 | **Q4b–c** | Do incongruent trials (felt ≠ expected) dilate the pupil or slow the heart more? Does H1 differ? | A physiological marker of emotional surprise |
 | **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
 
+
+**Step 5 · Q3: do brain and body follow the clip's part of arousal, or the person's own part?**
+
+Each confirmation rating is split into a **clip part** (the clip's mean among the exploration
+raters, person-centred) and a **personal part** (the rating minus its clip part); both are centred
+within each person. Each signal, z-scored within person, is regressed on the two parts; intervals
+resample people and videos together (pigeonhole bootstrap), so neither is counted as 20 000
+independent trials. The rule was written on 18 November 2026, before any run: the first signal
+given is primary, all slopes are Holm-corrected over signals, and a signal "follows" a part when
+the interval excludes 0 and the corrected *p* is below 0.05.
+
+```bash
+python -m stimulus personal --trials out/confirmation/<per-trial table>.csv --signals exponent,<heart rate column>,<skin>,<breathing>,<pupil>
+python -m stimulus personal ... --order <trial order column>      # same, with the session drift as covariate
+python -m stimulus personal ... --clip-part content                # clip part from content (Q1) instead of raters
+```
+
+The table needs `participant_id` and the signal columns, plus either `video` and `rating_arousal`
+or the keys `day`, `start_marker` (or `marker`) to take them from `labels_train.csv`. Output:
+`q3_personal_<clip part>.json`.
+
+How to read it:
+
+| What you see | What it means |
+|---|---|
+| Exponent follows the person, not the clip | The brain reads what each viewer feels beyond what the video sets: the strongest form of H1 |
+| Exponent follows the clip only | H1 is carried by what is shown; the brain tracks the stimulus, not the person |
+| Skin and breathing follow the clip | Consistent with their video-level link in `levels.py`; check against luminance and motion (control below) |
+| Nothing follows the person | Signals add nothing to the video for this viewer's own arousal: the decoding result, explained |
+
 ## Results (run of 17 November 2026, config frozen the same day before the run)
 
 245 clips from 82 themes, rated by at least 5 people in each group (63 exploration raters fit the
@@ -243,6 +273,7 @@ stimulus/
   audit.py        on-screen duration of the clips from the session metadata
   models.py       Q1: out-of-fold ridge (folds by clip or by theme), bootstrap, permutation, Holm, paired comparison
   cli.py          python -m stimulus <step>
+  personal.py     Q3: clip part vs personal part of arousal, pigeonhole bootstrap
 tests/stimulus/   synthetic clips and tables with known answers
 ```
 
