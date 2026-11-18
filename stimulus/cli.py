@@ -8,6 +8,8 @@ Steps (each writes into --out, default out/stimulus/, with a <step>.manifest.jso
     predict    Q1: clip content -> clip arousal, unseen themes, and beyond the theme
                                                          -> stimulus_q1.json, clip_predictions.csv
     plot       figure of Q1 from the outputs of predict    -> stimulus_q1.png
+    personal   Q3: clip part vs personal part of arousal, on a per-trial table of the team
+                                                         -> q3_personal_<clip part>.json
 """
 from __future__ import annotations
 
@@ -20,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stimulus import audit, expectation, features, models, semantic, targets
+from stimulus import audit, expectation, features, models, personal, semantic, targets
 from stimulus.config import Config
 from stimulus.tables import (REPO, load_labels, load_split, load_videos, rated, write_csv, write_json,
                              write_manifest)
@@ -215,8 +217,46 @@ def run_plot(a, cfg: Config) -> None:
     log.info("figure -> %s", a.out / "stimulus_q1.png")
 
 
+def run_personal(a, cfg: Config) -> None:
+    """Q3 on a per-trial table of the team (see stimulus/personal.py for the design and the rule)."""
+    if a.trials is None or not a.signals:
+        raise SystemExit("personal needs --trials <per-trial csv> and --signals <col1,col2,...>")
+    split = load_split(a.split)
+    labels = rated(load_labels(a.data), cfg.rating)
+    trials = pd.read_csv(a.trials).rename(columns={"marker": "start_marker"})
+    signals = [s.strip() for s in a.signals.split(",")]
+    missing = [c for c in ["participant_id"] + signals if c not in trials]
+    if missing:
+        raise SystemExit(f"columns missing from {a.trials}: {missing}")
+    needed = [c for c in ("video", cfg.rating) if c not in trials]
+    if needed:                                   # take video and rating from the labels
+        if not set(personal.KEYS) <= set(trials):
+            raise SystemExit(f"{a.trials} lacks {needed} and the keys {personal.KEYS} to join the labels")
+        trials = trials.merge(labels[personal.KEYS + needed], on=personal.KEYS, how="inner")
+    trials = trials[trials.participant_id.isin(set(split[cfg.eval_subset]))]
+    if a.clip_part == "raters":
+        fit = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters)
+        clip = fit.target
+    else:
+        pred = pd.read_csv(a.out / "clip_predictions.csv").set_index("video")
+        clip = pred[f"pred_{cfg.primary_set}"]
+    d = personal.decompose(trials, clip, cfg.rating)
+    result = {"question": "Q3: do signals follow the clip's part of arousal or the person's own part?",
+              "clip_part": a.clip_part, "order_covariate": a.order, "primary_signal": signals[0],
+              "eval_subset": cfg.eval_subset, "n_boot": cfg.n_boot,
+              "signals": personal.analyse(d, signals, signals[0], a.order, cfg.n_boot, cfg.seed)}
+    name = f"q3_personal_{a.clip_part}" + ("_order" if a.order else "")
+    write_json(result, a.out / f"{name}.json")
+    write_manifest(a.out, "personal", cfg, {"data": a.data, "trials": a.trials, "split": a.split},
+                   {"signals": signals, "clip_part": a.clip_part, "order": a.order})
+    for sig, r in result["signals"].items():
+        log.info("Q3 %-12s clip %+.3f [%+.3f, %+.3f]  personal %+.3f [%+.3f, %+.3f]  (%d trials)", sig,
+                 r["clip"]["slope"], *r["clip"]["ci"], r["personal"]["slope"], *r["personal"]["ci"], r["n_trials"])
+
+
 STEPS = {"audit": run_audit, "features": run_features, "embed": run_embed, "expect": run_expect,
-         "predict": run_predict, "plot": run_plot}
+         "predict": run_predict, "plot": run_plot,
+         "personal": run_personal}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -228,6 +268,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     ap.add_argument("--split", type=Path, default=REPO / "config" / "split_v1.json")
     ap.add_argument("--model", help="CLIP model name (default: the config's clip_model)")
+    ap.add_argument("--trials", type=Path, help="personal: per-trial table of the team (csv)")
+    ap.add_argument("--signals", help="personal: signal columns, the primary one first (e.g. exponent,hr_change)")
+    ap.add_argument("--clip-part", choices=["raters", "content"], default="raters",
+                    help="personal: clip part from other raters' means (default) or from content (Q1)")
+    ap.add_argument("--order", help="personal: column of the trial's order in the session, as a covariate")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     cfg = Config.load(a.config) if a.config.exists() else Config()

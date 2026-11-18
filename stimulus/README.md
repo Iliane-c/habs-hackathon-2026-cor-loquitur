@@ -1,4 +1,4 @@
-# `stimulus` : what the clip carries, what the person expected, what they felt
+# `stimulus` — what the clip carries, what the person expected, what they felt
 
 *Track 8 of Cor Loquitur. Self-contained module: it reads the dataset tables and the stimulus clips,
 never a recording, and writes tables keyed like the rest of the repository so they can be joined
@@ -29,21 +29,29 @@ Every analysis on the confirmation participants comes after the team's single co
 
 | | Question | Output | Decision rule |
 |---|---|---|---|
-| **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). | `audit.json`, `clip_presentation.csv` | Descriptive |
-| **Q1** | Does the content of a clip predict how arousing it is, for **clips never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | 95 % bootstrap interval of *r* above 0 **and** permutation *p* < 0.05; semantic vs low-level by paired bootstrap of Δ*r* |
+| **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
+| **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
+| **Q3** | Do brain and body follow the part of arousal the clip sets, or the person's own part? Needs a per-trial table of the team. | `q3_personal_<clip part>.json` | Written 18 Nov 2026, before any run: exponent primary; a signal follows a part when the interval of its slope excludes 0 and its Holm-corrected bootstrap *p* < 0.05 |
 | **Q4a** | How often does the felt emotion match the expected one, by emotion and theme, compared with chance for the same person? | `expectation.json` | Observed congruence above the 97.5th percentile of the within-person shuffle |
 
-Questions that need the team's per-trial tables (Q2: clip content against brain and body on the
-folds of `decode.py`; Q3: do signals read the personal part of the rating; Q4b–c: physiology of
-incongruent trials; control of low-level confounds in `levels.py`) are the second phase, joined
-through the keys below.
+Other questions that need the team's per-trial tables (Q2: clip content against brain and body on
+the folds of `decode.py`; Q4b–c: physiology of incongruent trials; control of low-level confounds
+in `levels.py`) are the second phase, joined through the keys below.
 
 ## Design choices, and why
 
-- **Two leakages ruled out in Q1.** Clips: repeated K-fold over clips, so every prediction is for a
-  clip absent from training. People: the model learns clip means from the exploration raters and is
+- **Two leakages ruled out in Q1.** Clips: whole themes are held out (`group_by = video_theme`),
+  so a clip is never predicted from a sibling clip of the same theme (`injustice_1` from
+  `injustice_2`); with clip-level folds a model could score well by recognising the theme alone,
+  which a test of the module reproduces on synthetic clips. People: the model learns clip means from the exploration raters and is
   scored against clip means from the confirmation raters (`fit_subset`, `eval_subset`). The
   `mean_arousal` column of `videos.csv` is **not** used: it averages everybody.
+- **Content beyond the category.** Knowing a clip's theme already says much about its arousal. A
+  second analysis holds clips out one by one and asks whether the content adds to a model that
+  only knows the theme (`beyond_theme`).
+- **One primary test, written before the run.** `primary_set = "both"` answers Q1; the other
+  feature sets are secondary, and all are Holm-corrected together. The permutation null refits the
+  same pipeline with the same folds and the same number of repeats as the observed model.
 - **A human benchmark.** The agreement between the two rater groups' clip means
   (`human_benchmark` in `stimulus_q1.json`) tells how far any model of the clip can go.
 - **Person-centred clip means.** Viewers are pre-selected by their own associations, so each person's
@@ -62,7 +70,7 @@ seconds, RMS contrast, saturation, colourfulness (Hasler & Süsstrunk 2003), clu
 motion energy, shot cuts per second.
 
 **Semantic** (`semantic.py`): mean CLIP image embedding (Radford et al. 2021) of 8 frames spread
-over the clip. Vision–language representations carry visual sentiment and affect information that
+over the 10 seconds shown. Vision–language representations carry visual sentiment and affect information that
 a linear read-out can use (study of CLIP for visual sentiment, arXiv 2310.12062; EMOIS, arXiv
 2609.06870). Weights are downloaded by `transformers`, kept out of the repository, and cited.
 
@@ -81,12 +89,14 @@ All outputs go to `out/stimulus/` (git-ignored, deleted with the data at the end
 Each step also writes `<step>.manifest.json`: time, git version, full settings and their digest,
 inputs.
 
-## Run
+## How to run it, step by step
 
 All commands run from the repository root, in the project environment (`conda activate cor`).
-Every step writes into `out/stimulus/` (git-ignored), with a `<step>.manifest.json` beside it.
+Every step writes into `out/stimulus/` (git-ignored) with a `<step>.manifest.json` beside it.
 
-Install the dependencies, once. `torch` and `transformers` are only needed by `embed`.
+### Run
+
+Install the dependencies, once. `torch` and `transformers` are only needed by `embed` (step 2).
 
 ```bash
 pip install opencv-python scikit-learn matplotlib
@@ -140,9 +150,187 @@ Run the tests: synthetic clips and tables only, a few seconds, no data needed.
 python -m pytest tests/stimulus -q
 ```
 
-Options: `--data`, `--out`, `--config` (default `config/stimulus_v1.json`), `--split`, `--model`.
-Before the run on the evaluation raters: set `frozen_on` in `config/stimulus_v1.json` and commit.
-Never edit a frozen config; write `stimulus_v2.json`.
+Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
+`--config` (default `config/stimulus_v1.json`), `--split` (default `config/split_v1.json`),
+`--model` (CLIP model, for `embed`).
+
+Each step is detailed below, with what it writes and how to read it.
+
+### Phase 1 — the clips alone (no recording needed)
+
+**Step 0 · Check what was on screen**
+
+Reads the session metadata and measures how long each clip was actually shown, to know which
+part of the video files to analyse. Needs no recording.
+
+```bash
+python -m stimulus audit
+```
+
+Output: `audit.json`, `clip_presentation.csv`. Reads the session metadata found under `data/`
+(at least one `PREPROCESSED/<participant>/*_metadata.json`). It compares each file's duration
+with the duration recorded for its presentation. First result (3 sessions, 152 clips): every
+presentation is recorded as 10.0 s, while files last 7–490 s (median 15 s), and the next event
+always comes more than 13 s later (the rating screen). Clips were therefore cut to 10 s on screen,
+which confirms the 0–10 s windows of `cor/trials.py`, and is why `window_s` is 10.
+
+**Step 1 · Describe the 10 seconds each clip showed**
+
+Opens every video and measures, over the 10 seconds shown, the physical properties of the image:
+light, contrast, colour, clutter, motion and shot cuts.
+
+```bash
+python -m stimulus features
+```
+
+Output: `clip_features.csv`, one row per clip: luminance and its change, contrast, saturation,
+colourfulness, clutter, motion, shot cuts. A progress line every 25 clips; a few minutes for 256.
+
+What it gives: a description of the stimuli. Are arousing clips darker, busier, more cut?
+Descriptive on its own, it is the input of Q1 and of the confound control of phase 2.
+
+**Step 2 · Describe what each clip means (CLIP)**
+
+Passes 8 frames of each clip through CLIP, a vision-language model, and keeps their mean as a
+512-number description of what the clip shows (a crowd, a baby, a weapon...).
+
+```bash
+python -m stimulus embed
+```
+
+Output: `clip_embeddings.npz`. Needs `torch` and `transformers` (in `requirements-dev.txt`). On an Intel Mac, torch
+stops at 2.2.2, which needs NumPy 1: run this one step in its own environment
+(`pip install "numpy<2" "pandas<2.3" torch==2.2.2 "transformers<4.46" opencv-python scikit-learn pillow`),
+then come back to the main one. The
+CLIP weights (about 600 MB) are downloaded once from Hugging Face and stay out of the repository.
+About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees one.
+
+**Step 3 · Q1: does the content of a clip predict its arousal, for clips never seen?**
+
+Trains a ridge regression on the exploration raters to predict each clip's arousal from its content,
+with whole themes held out, and scores it on the confirmation raters. Decision rule above.
+
+Before running it on the evaluation raters, set `"frozen_on"` in `config/stimulus_v1.json` to
+the date and commit: the rule is written before the result is seen.
+
+```bash
+python -m stimulus predict
+```
+
+Output: `stimulus_q1.json`, `clip_predictions.csv`. Needs both `features` and `embed` (the
+primary set is `both`). The model learns clip means from the exploration raters and is scored on
+clip means from the confirmation raters, for themes absent from its training folds. About ten
+minutes on a laptop (500 permutations per feature set).
+
+How to read it:
+
+| What you see | What it means |
+|---|---|
+| Semantic features predict well, low-level ones little | Arousal comes from what the scene means (a war, a baby), not from light or motion |
+| Low-level features predict as well as semantic ones | Part of the measured "emotion" is an effect of the image itself, to control in body and pupil analyses |
+| *r* close to `human_benchmark` | The clip's content explains nearly all that viewers share |
+| Nothing predicts | What arouses depends mostly on the person, which strengthens the case for individual signals |
+| `beyond_theme` supported | The content says more than the category of the clip: what is shown matters, not only what it is about |
+| `beyond_theme` not supported, `r_theme` high | The category carries the information; the content adds nothing measurable to it |
+
+Then draw the figure of Q1 from these outputs (nothing is recomputed); it writes `stimulus_q1.png`:
+
+```bash
+python -m stimulus plot
+```
+
+`q1_supported` is the answer to Q1 (the primary set). `supported` in each feature set applies the
+rule with Holm-corrected *p* (`p_holm`); `semantic_minus_lowlevel` compares the two kinds of
+content on the same clips; `beyond_theme` compares theme + content with theme alone.
+
+**Step 4 · Q4a: does the personalisation work?**
+
+Compares, trial by trial, the emotion each clip was chosen to evoke with the emotion the participant
+reported, and compares the rate of matches with chance for the same person. Only reads the labels.
+
+```bash
+python -m stimulus expect
+```
+
+Output: `trial_expectation.csv`, `expectation.json`. How often the first reported emotion is the
+expected one, against chance for the same person (felt emotions shuffled within each participant),
+per expected emotion and per theme, with Wilson intervals. For example: "fear is felt as intended
+in 70 % of trials, guilt in 20 %". A new description of the dataset, useful to HABS's protocol.
+
+### Phase 2 — joining the team's measures
+
+Needs the team's per-trial tables (`out/confirmation/`), shared within the team and never through
+GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `marker`).
+
+| Question | What is tested | What it can show |
+|---|---|---|
+| **Q2** | Clip content against brain and body, on the folds of `analysis/decode.py` | Whether what is watched predicts emotion better than what the EEG measures, for new videos |
+| **Q3** | Do signals predict the personal part of a rating (rating − what the clip predicts)? | The real value of a sensor: reading what the video does not already tell |
+| **Q4b–c** | Do incongruent trials (felt ≠ expected) dilate the pupil or slow the heart more? Does H1 differ? | A physiological marker of emotional surprise |
+| **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
+
+
+**Step 5 · Q3: do brain and body follow the clip's part of arousal, or the person's own part?**
+
+Each confirmation rating is split into a **clip part** (the clip's mean among the exploration
+raters, person-centred) and a **personal part** (the rating minus its clip part); both are centred
+within each person. Each signal, z-scored within person, is regressed on the two parts; intervals
+resample people and videos together (pigeonhole bootstrap), so neither is counted as 20 000
+independent trials. The rule was written on 18 November 2026, before any run: the first signal
+given is primary, all slopes are Holm-corrected over signals, and a signal "follows" a part when
+the interval excludes 0 and the corrected *p* is below 0.05.
+
+```bash
+python -m stimulus personal --trials out/confirmation/<per-trial table>.csv --signals exponent,<heart rate column>,<skin>,<breathing>,<pupil>
+python -m stimulus personal ... --order <trial order column>      # same, with the session drift as covariate
+python -m stimulus personal ... --clip-part content                # clip part from content (Q1) instead of raters
+```
+
+The table needs `participant_id` and the signal columns, plus either `video` and `rating_arousal`
+or the keys `day`, `start_marker` (or `marker`) to take them from `labels_train.csv`. Output:
+`q3_personal_<clip part>.json`.
+
+How to read it:
+
+| What you see | What it means |
+|---|---|
+| Exponent follows the person, not the clip | The brain reads what each viewer feels beyond what the video sets: the strongest form of H1 |
+| Exponent follows the clip only | H1 is carried by what is shown; the brain tracks the stimulus, not the person |
+| Skin and breathing follow the clip | Consistent with their video-level link in `levels.py`; check against luminance and motion (control below) |
+| Nothing follows the person | Signals add nothing to the video for this viewer's own arousal: the decoding result, explained |
+
+## Results (run of 17 November 2026, config frozen the same day before the run)
+
+245 clips from 82 themes, rated by at least 5 people in each group (63 exploration raters fit the
+model, 253 confirmation raters score it). Correlations with the evaluation raters' clip means:
+
+| Model | Folds | *r* | 95 % CI | Verdict |
+|---|---|---|---|---|
+| **Low-level + CLIP (primary)** | whole themes held out | **0.66** | 0.60 – 0.71 | **Q1 supported**, Holm *p* = 0.006 |
+| CLIP only | whole themes held out | 0.64 | 0.57 – 0.70 | supported |
+| Low-level only | whole themes held out | 0.28 | 0.18 – 0.47 | supported |
+| Theme only | clips held out, theme seen | 0.905 | | reference |
+| Theme + content | clips held out, theme seen | 0.849 | difference −0.056 (−0.087 – −0.029) | not supported |
+| Raters vs raters (human benchmark) | | 0.945 | | ceiling |
+
+*p* = 0.006 is the smallest value 500 permutations allow after Holm correction.
+
+What it says:
+1. **The content of a clip predicts how arousing it is, for kinds of clips never seen in training
+   and for other viewers** (*r* = 0.66, against a human ceiling of 0.95: about half of the variance
+   that viewers share, *r*² 0.44 against 0.89).
+2. **Meaning, not the physical image.** CLIP alone reaches 0.64, luminance, colour, clutter and
+   motion 0.28. The low-level part is small but real, so it is controlled in the pupil and body
+   analyses of phase 2.
+3. **The category carries almost everything.** Knowing a clip's theme reaches 0.905, 96 % of the
+   human ceiling; adding the content does not help, and costs a little (525 features for 245
+   clips). By the rule written beforehand, "content beyond the theme" is not supported; the drop is
+   most likely a cost of dimensionality, not evidence that content misleads, and no variant was run
+   afterwards to test it.
+4. **For the project**: the average arousal of a trial is largely set by what is shown, down to its
+   category. The question left for brain and body is whether they read the personal part of a
+   response, the part the clip does not predict (Q3, phase 2). The authors of the dataset reached the
+   same caution about stimulus recognition on FACED (Gerster et al. 2026).
 
 ## Layout
 
@@ -155,8 +343,9 @@ stimulus/
   targets.py      clip means from a chosen group of raters; agreement between groups
   expectation.py  expected vs felt emotion, Wilson intervals, within-person chance
   audit.py        on-screen duration of the clips from the session metadata
-  models.py       Q1: out-of-fold ridge, bootstrap, permutation, paired comparison
+  models.py       Q1: out-of-fold ridge (folds by clip or by theme), bootstrap, permutation, Holm, paired comparison
   cli.py          python -m stimulus <step>
+  personal.py     Q3: clip part vs personal part of arousal, pigeonhole bootstrap
 tests/stimulus/   synthetic clips and tables with known answers
 ```
 
@@ -173,6 +362,8 @@ tests/stimulus/   synthetic clips and tables with known answers
 
 - Armstrong, K. L., & Cutting, J. E. (2023). On the physical variables filmmakers use to engage
   viewers. *Psychology of Aesthetics, Creativity, and the Arts*, 17(5), 541–552.
+- Gerster et al. (2026), on stimulus recognition inflating emotion decoding in FACED; cited by the
+  dataset paper (`docs/Dataset_Paper.pdf`, Introduction).
 - Hasler, D., & Süsstrunk, S. (2003). Measuring colourfulness in natural images. *Proc. SPIE* 5007.
 - Pansara, Z., et al. (2025). Quantifying emotional arousal through pupillary response: isolating
   the luminosity effect. arXiv:2504.13886.

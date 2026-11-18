@@ -12,6 +12,7 @@ Complète `docs/AMELIORATIONS.md` (17/11) sans le modifier, avec les premiers co
 | 5 | Stimulus dans le modèle livré | Moyenne | Basse | Les scores ne sont comparés qu'entre tâches comparables |
 | 6 | Exposant au repos comme trait | — | Moyenne | Des segments de repos existent |
 | 7 | Sensibilité à `flagged_outliers` | — | Moyenne | Colonne fournie par les auteurs |
+| 8 | Dérive au cours de la séance (H1, H3) | — | **Haute** | Seul témoin manquant contre une corrélation sans lien émotionnel |
 
 ## 0. Le moins de code possible
 
@@ -45,9 +46,17 @@ L'EEG est filtré de 0,5 à 48 Hz par un FIR **à phase nulle** de type EEGLAB, 
 
 **Règle.** Robuste si le signe est le même et l'IC 95 % exclut 0.
 
+## 8. La dérive au cours de la séance
+
+**Pourquoi.** Au fil d'une séance, la fatigue, l'habituation ou des électrodes qui sèchent peuvent faire évoluer lentement l'exposant **et** la fréquence cardiaque, et aussi la façon de noter. Deux mesures qui dérivent ensemble sont corrélées d'un essai à l'autre sans aucun lien émotionnel. Le témoin « même vidéo, autre personne » de H3 ne corrige pas cela, et le placebo « note de l'essai voisin » de H1 ne le corrige qu'en partie.
+
+**À faire.** Relancer les modèles de H1 et de H3 en ajoutant le rang de l'essai dans la séance (linéaire et au carré, centré par séance) comme covariable. En complément, la même chose après avoir retiré à l'exposant, à la fréquence cardiaque et à la note leur tendance linéaire dans chaque séance.
+
+**Règle.** H1 et H3 sont robustes à la dérive si les deux versions gardent le même signe avec un IC 95 % excluant 0. Sinon, le dire comme limite principale : une partie du lien serait temporelle et non émotionnelle.
+
 ## Ce qui vient du module `stimulus` (17/11)
 
 Résultats détaillés dans `stimulus/README.md`. Pour le reste du projet, retenir :
 - le contenu d'un clip prédit son arousal moyen pour des thèmes jamais vus (*r* = 0,66), et son thème seul atteint *r* = 0,905, pour un accord entre spectateurs de 0,945 ;
-- la part « vidéo » de l'arousal est donc presque entièrement prévisible ; ce qui reste aux signaux, c'est la part personnelle (Q3, phase 2) ;
+- la part « vidéo » de l'arousal est donc presque entièrement prévisible ; ce qui reste aux signaux, c'est la part personnelle. Q3 (`python -m stimulus personal`, règle écrite le 18/11 avant tout lancement, voir `stimulus/README.md`) sépare, pour chaque signal, ce qui suit la part du clip et ce qui suit la part propre à la personne. Avec `--order`, il inclut aussi la dérive de séance ;
 - les auteurs du jeu de données font la même mise en garde sur la reconnaissance du stimulus dans FACED (Gerster et al. 2026, cité dans l'introduction de l'article).
