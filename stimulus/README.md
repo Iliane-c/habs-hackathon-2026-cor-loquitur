@@ -31,8 +31,43 @@ Every analysis on the confirmation participants comes after the team's single co
 |---|---|---|---|
 | **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
 | **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
+| **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`config/stimulus_v2.json`): see below |
+| **Q1c** | Does a vision-language model already know what arouses people, **with no training and no rating**? | `stimulus_q1b.json` | Written 19 Nov 2026, before any text code: see below |
 | **Q3** | Do brain and body follow the part of arousal the clip sets, or the person's own part? Needs a per-trial table of the team. | `q3_personal_<clip part>.json` | Written 18 Nov 2026, before any run: exponent primary; a signal follows a part when the interval of its slope excludes 0 and its Holm-corrected bootstrap *p* < 0.05 |
 | **Q4a** | How often does the felt emotion match the expected one, by emotion and theme, compared with chance for the same person? | `expectation.json` | Observed congruence above the 97.5th percentile of the within-person shuffle |
+
+### Q1b and Q1c, written on 19 November 2026 before any code or run
+
+The dataset paper describes the stimuli as audiovisual, and every clip file carries a soundtrack,
+but Q1 only looked at the image. Q1b adds the sound; Q1c asks a vision-language model directly.
+Both are **secondary** to Q1 and **exploratory**; they use exactly the clips, the clip targets
+(exploration raters fit, confirmation raters score), the folds by theme, the repeats and the seeds
+of Q1, with the settings of `config/stimulus_v2.json`, and are run **once**.
+
+**Q1b · Sound.** Over the 10 seconds shown, the soundtrack (mono, 16 kHz) is cut into 50-ms frames
+of loudness (RMS, dBFS). Seven features per clip: mean loudness, its standard deviation, its 95th
+percentile, the change between the first and last 2 s, the share of silent frames (below −50 dBFS),
+the rate of sound onsets (frames 10 dB above the median of the previous 0.5 s, per second) and the
+mean spectral centroid (brightness of the sound). A clip without a soundtrack counts as silent;
+their number is reported.
+- `audio`: these seven features alone, ridge as in Q1, whole themes held out.
+- `both_audio`: low-level + CLIP + sound, against `both` of Q1 on the same folds.
+- **Rule**: sound **adds to image and meaning** if the 95 % paired-bootstrap interval of
+  *r*(`both_audio`) − *r*(`both`) is above 0. `audio` alone is reported with its interval and
+  permutation *p*.
+
+**Q1c · Zero-shot vision-language probe.** No model is trained and no rating is used. Each clip's
+CLIP image embedding (from `embed`) is compared with CLIP text embeddings of three "high arousal"
+descriptions (an intense and exciting scene, a shocking scene, a thrilling and alarming scene) and
+three "low arousal" ones (a calm and peaceful scene, a boring scene, a relaxing and soothing scene),
+each in the template "a frame from a video of …". The clip's score is its mean cosine similarity
+to the high descriptions minus that to the low ones.
+- **Rule**: the model "knows" what arouses people if the correlation of this score with the
+  confirmation raters' clip means has a 95 % bootstrap interval above 0 **and** a permutation
+  *p* < 0.05.
+
+The permutation *p* of `audio` and of the zero-shot score are Holm-corrected together. The prompts
+above were chosen before any text embedding was computed and will not be changed after the run.
 
 Other questions that need the team's per-trial tables (Q2: clip content against brain and body on
 the folds of `decode.py`; Q4b–c: physiology of incongruent trials; control of low-level confounds

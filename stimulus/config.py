@@ -1,4 +1,5 @@
-"""Run settings of the stimulus module, read from a frozen JSON file (config/stimulus_v1.json).
+"""Run settings of the stimulus module, read from a frozen JSON file
+(config/stimulus_v1.json for Q1, config/stimulus_v2.json for Q1b and Q1c).
 
 Every analysis reads its parameters from one `Config`, and every output records the config it
 used (see `stimulus.io.write_manifest`), so a result can always be traced back to its settings.
@@ -38,6 +39,15 @@ class Config:
     seed: int = 0
     # Expectation (expectation.py)
     expected_source: str | None = None  # keep only this expected_emotion_source (None: all)
+    # Sound (audio.py, Q1b; stimulus_v2.json)
+    audio_rate: int = 16000            # mono resampling rate of the soundtrack (Hz)
+    audio_frame_s: float = 0.05        # loudness frame length (s)
+    silence_db: float = -50.0          # frames quieter than this (dBFS) count as silence
+    onset_db: float = 10.0             # a sound onset: loudness this far above the previous 0.5 s
+    # Zero-shot vision-language probe (Q1c; stimulus_v2.json)
+    prompt_template: str = "a frame from a video of {}"
+    prompts_high: tuple[str, ...] = ("an intense and exciting scene", "a shocking scene", "a thrilling and alarming scene")
+    prompts_low: tuple[str, ...] = ("a calm and peaceful scene", "a boring scene", "a relaxing and soothing scene")
 
     @classmethod
     def load(cls, path: str | Path) -> "Config":
@@ -47,7 +57,7 @@ class Config:
         if unknown:
             raise ValueError(f"unknown config keys in {path}: {unknown}")
         values = {k: v for k, v in raw.items() if k in known}
-        for key in ("frame_size", "alphas"):
+        for key in ("frame_size", "alphas", "prompts_high", "prompts_low"):
             if key in values:
                 values[key] = tuple(values[key])
         return cls(**values)
