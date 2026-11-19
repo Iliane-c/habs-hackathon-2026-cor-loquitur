@@ -247,6 +247,13 @@ Le 19/11 aussi, deux essais sans réentraînement :
 participants d'entraînement fait 0,697 sur des vidéos déjà vues ; avec tous les signaux en plus, 0,696.
 Les signaux n'ajoutent rien à ce que la vidéo dit déjà ; le modèle ne reçoit pas la vidéo.
 
+**Le candidat combiné** (19/11, seizième test, règle écrite avant dans `analysis/stack.py`) réunit
+l'alignement au corps pré-entraîné ET aux négatifs entre sessions, la moyenne des quatre modèles, puis le
+recentrage par séance. Contre la moyenne livrée : +0,008 [+0,001 ; +0,016] sur les graines 1 à 5
+(0,561 contre 0,553) et +0,010 [+0,003 ; +0,018] sur les graines 6 à 10 (0,562 contre 0,552).
+**La règle est remplie sur les deux séries.** Le recentrage par séance n'y ajoute rien (moyenne seule :
+0,562 et 0,563) ; le gain vient du nouveau membre (0,559 et 0,564 seul).
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

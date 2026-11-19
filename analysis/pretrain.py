@@ -279,7 +279,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
                                          or cross_session or sigmoid), "the external sessions are tested apart"
     assert not sigmoid or not (trainer or lag or pretrained_heart or exclude_overlap or schedule or cross_session), \
         "the sigmoid loss is tested apart"
-    assert not cross_session or not (trainer or lag or pretrained_heart or exclude_overlap or schedule), \
+    assert not cross_session or not (trainer or lag or (pretrained_heart and pretrained_heart != "body")
+                                     or exclude_overlap or schedule), \
         "the cross-session negatives are tested apart"
     assert not (lag and pretrained_heart), "the lag and the pre-trained heart are tested apart"
     torch.set_num_threads(4)
@@ -329,6 +330,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             (body, has), dense_of = source.trial_general(trials, sessions, win), source.dense_general
         elif pretrained_heart in ("body", "body_tuned"):
             body, has = source.trial_body(trials, sessions, win)
+            if cross_session:      # the combined candidate of analysis/stack.py
+                def dense_of(s):
+                    return source.dense_with(s, videos=True)
         else:
             heart, has = source.trial_heart(trials, sessions)
             body = {"heart": heart}

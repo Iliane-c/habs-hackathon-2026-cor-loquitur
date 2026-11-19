@@ -151,6 +151,7 @@ est dans `docs/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
 | Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne | Fait le 16/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
 | Recette d'optimisation, négatifs entre sessions sauf même vidéo, puis perte sigmoïde, chacun dans la boucle interne | Faits le 17/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
 | Pavlov et al. 2022 dans l'alignement (boucle interne), recentrage par séance, moyenne de quatre modèles | Faits le 19/11 ; aucun ne remplit la règle, le modèle livré n'a pas changé | `analysis/negatives.py --change external`, `analysis/stack.py` |
+| Candidat combiné (corps pré-entraîné + négatifs entre sessions, moyenne de quatre, recentrage par séance) | Fait le 19/11 ; règle remplie sur les graines 1 à 5 et 6 à 10 | `analysis/stack.py --session-shift` |
 
 **À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : treize avec
 les quatre suivants et Pavlov, choisis dans une boucle interne, puis la moyenne de quatre modèles. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
