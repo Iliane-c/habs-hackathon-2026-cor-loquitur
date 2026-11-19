@@ -367,7 +367,27 @@ How to read it:
 | Skin and breathing follow the clip | Consistent with their video-level link in `levels.py`; check against luminance and motion (control below) |
 | Nothing follows the person | Signals add nothing to the video for this viewer's own arousal: the decoding result, explained |
 
-## Results (run of 17 November 2026, config frozen the same day before the run)
+## Results
+
+All analyses below come after the team's single confirmatory run (11/11) and are **exploratory**;
+each was run once, with a decision rule written and committed before it. Correlations are with the
+clip means of the confirmation raters, who never served to fit anything.
+
+### At a glance
+
+| Question | Main number | Verdict |
+|---|---|---|
+| A0 · What was on screen? | every clip shown for 10.0 s (files 7 – 490 s) | the 0–10 s windows of the team are right |
+| Q1 · Does content predict a clip's arousal, for unseen themes? | *r* = **0.66** [0.60, 0.71] | supported |
+| Q1 · Meaning or physical image? | CLIP 0.64, low-level 0.28 | meaning |
+| Q1 · Does content add to the theme? | theme alone 0.905; with content 0.849 | not supported |
+| Q1b · Does sound add to image and meaning? | +0.015 [+0.006, +0.025] | supported, small |
+| Q1c · Does a vision-language model know, with no training? | *r* = **0.78** [0.72, 0.82] | supported |
+| Q4a · Is the intended emotion felt? | 45 % of trials (chance 8 %) | half the time |
+| Human ceiling · raters vs raters | *r* = 0.945 | — |
+| Q3 · Do signals follow the clip or the person? | rule written 18/11, waiting for the team's tables | — |
+
+### Q1 · Clip content and clip arousal (run of 17 November 2026, config frozen the same day before the run)
 
 245 clips from 82 themes, rated by at least 5 people in each group (63 exploration raters fit the
 model, 253 confirmation raters score it). Correlations with the evaluation raters' clip means:
@@ -447,6 +467,47 @@ What it says: in more than half of the trials, the emotion a trial was designed 
 person felt. Analyses that group trials by intended emotion mix different experiences; the ratings
 and the first report are the closer measures of what was felt.
 
+### Q3 · The clip's part and the person's part (not run yet)
+
+Written on 18 November 2026 (`stimulus/personal.py`, step 5): needs the team's confirmation
+tables, read through the team's own loaders.
+
+## Conclusion
+
+**What sets how arousing a video is.** Across 245 clips and 82 themes, the average arousal that
+viewers report is largely written in the clip itself. Its content predicts it for kinds of clips
+never seen in training (*r* = 0.66), its category alone almost reaches the agreement between two
+groups of viewers (0.905 against 0.945), and a vision-language model that has never seen a rating
+predicts it at *r* = 0.78. What matters is what the scene **means**, far more than its light,
+motion or sound: the physical image reaches 0.28, the soundtrack alone 0.15, and sound adds only
+0.015 to what is seen.
+
+**What it means for brain and body.** Rated arousal has three parts: about a third set by the clip,
+a little by the person, and the rest by the encounter of this person with this clip on this day
+(team variance decomposition). The first part is predictable without any sensor, and even without
+any human data. So a decoder that recognises the clip, directly or through the body's response to
+its light and motion, will score well without reading emotion, which is the caution of the
+dataset's authors; and a sensor is only worth what it says about the other parts. This explains
+why the team's multimodal models plateau near chance for unseen people (0.53 – 0.56) while knowing
+the clip reaches 0.70. It also frames the team's exploratory pattern, which Q3 is written to test:
+skin conductance and breathing follow the clips' average arousal, the EEG exponent and its
+coupling with heart rate follow each person's own deviations.
+
+**What the intended emotion is worth.** Personalised clips evoked the emotion they were chosen for
+in only 45 % of trials: disgust and relaxation reliably, surprise and guilt almost never. Labels
+of intended emotion should not stand for what was felt; ratings and first reports should.
+
+**For anyone decoding emotion from physiology with video stimuli,** three practices follow from
+this module: hold out whole themes, not only clips, since sibling clips of a theme let a model
+recognise the theme (a module test shows a model reaching *r* = 0.96 on clips and losing it on
+themes); report a content-only baseline beside every physiological decoder, and a zero-shot
+vision-language score is one that needs no training data at all; and compare with the agreement
+between independent groups of viewers, the ceiling of what any predictor of clip means can reach.
+
+**Open questions.** Whether each signal follows the clip's part or the person's part (Q3); whether
+the body's video-level responses survive the clips' luminance and motion; whether the zero-shot
+result holds for other wordings, decided in advance, and for other models.
+
 ## Layout
 
 ```
@@ -467,7 +528,11 @@ tests/stimulus/   synthetic clips and tables with known answers
 
 ## Limitations
 
-- Clip content is summarised by sampled frames: sound, which can drive arousal, is not used.
+- Clip content is summarised by sampled frames and by seven loudness and timbre features: speech,
+  music and their meaning are not described separately, and loudness reflects how each file was
+  mixed, not the level heard in the room.
+- Q1c rests on one set of six descriptions, fixed before the run; other wordings may give other
+  values. The comparison between the zero-shot score and the trained model is descriptive.
 - A clip's viewers are self-selected through the personalisation; clip means describe these
   viewers, not the population.
 - `self_reported_emotion_1` is missing in about a third of trials, and `expected_emotion_source`
