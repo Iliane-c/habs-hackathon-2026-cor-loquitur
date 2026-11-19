@@ -238,7 +238,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
-        cross_session: bool = False, sigmoid: bool = False) -> dict:
+        cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = ()) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -264,14 +264,19 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     the batch, except windows of the same video (fusion.loo_loss; the extra sessions have no video, so they
     keep their own session as negatives). With `trainer`, `lag`, `pretrained_heart`, `exclude_overlap`,
     `schedule`, `cross_session` or `sigmoid` (the sigmoid loss of SigLIP instead of the softmax one),
+    or `pre_external` (sessions of load_external added to the alignment of fusion_pre, trained with
+    train_mixed; analysis/negatives.py),
     `names` must be `fusion_pre` alone, and `lag` and `pretrained_heart` do not go together.
     """
     names = [n for n in NAMES if n in names]
-    assert not (trainer or lag or pretrained_heart or exclude_overlap or schedule or cross_session or sigmoid) \
+    assert not (trainer or lag or pretrained_heart or exclude_overlap or schedule or cross_session or sigmoid
+                or len(pre_external)) \
         or names == ["fusion_pre"], \
         "a variant is run for fusion_pre alone"
     assert not exclude_overlap or not (trainer or lag or pretrained_heart or schedule), "the overlap is tested apart"
     assert not schedule or not (trainer or lag or pretrained_heart), "the schedule is tested apart"
+    assert not len(pre_external) or not (trainer or lag or pretrained_heart or exclude_overlap or schedule
+                                         or cross_session or sigmoid), "the external sessions are tested apart"
     assert not sigmoid or not (trainer or lag or pretrained_heart or exclude_overlap or schedule or cross_session), \
         "the sigmoid loss is tested apart"
     assert not cross_session or not (trainer or lag or pretrained_heart or exclude_overlap or schedule), \
@@ -339,7 +344,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         own = [d for f, d in dense if f is not None and f != k]
         data = {"fusion": [{m: torch.from_numpy(win[m][pre & (sess == s)]) for m in MODALITIES}
                            for s in pd.unique(sess[pre])],
-                "fusion_dense": own, "fusion_pre": own + more, "fusion_bbbd": own + more + list(external)}
+                "fusion_dense": own, "fusion_pre": own + more + list(pre_external),
+                "fusion_bbbd": own + more + list(external)}
         for name in names:
             state = torch.get_rng_state()
             n_windows[name].append(sum(len(d["brain"]) for d in data[name]))
@@ -349,7 +355,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             elif trainer is not None:
                 enc = trainer(data[name], epochs, rng[name])
             else:
-                enc = (train_mixed if name == "fusion_bbbd" else train_encoders)(data[name], epochs, rng[name])
+                mixed = name == "fusion_bbbd" or (name == "fusion_pre" and len(pre_external))
+                enc = (train_mixed if mixed else train_encoders)(data[name], epochs, rng[name])
             emb = embed(enc, win)
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)

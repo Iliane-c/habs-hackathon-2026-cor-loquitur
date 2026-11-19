@@ -65,6 +65,16 @@ by the number of windows (fusion.loo_loss with `bias`). The temperature keeps it
 range; the negatives, the optimiser and the epochs do not change. Chosen and judged as the others, in
 the inner loop, against the reference retrained on the graphics card. It is the thirteenth change
 tested on these trials.
+
+Fifth change (`--change external --external out/pavlov`), written on 19 November before it is run.
+More people in the alignment: the EEG and the ECG of the 65 people of Pavlov et al. 2022 (Scientific
+Data, doi:10.1038/s41597-022-01414-2, CC0; analysis/pavlov.py), at rest and in a digit span task,
+added to the alignment of fusion_pre as BBBD was to fusion_bbbd: their sessions have the brain and
+the heart only, so the alignment is trained with pretrain.train_mixed, which accepts a missing
+modality. The HABS sessions, the regression and the scored trials do not change. Chosen and judged as
+the others, in the inner loop, against the reference retrained on the graphics card (that reference
+uses fusion.train_encoders: the change is the data and the trainer that takes them). It is the
+fourteenth change tested on these trials.
 The outputs hold no value of a single participant or session (the choice file, kept in `out/`,
 holds the group of each participant, needed by `compare`).
 """
@@ -86,7 +96,8 @@ from align import EPOCHS, K_FOLDS  # noqa: E402
 from fusion import all_windows  # noqa: E402
 
 SEEDS = (1, 2, 3, 4, 5)
-CHANGES = {"overlap": "exclude_overlap", "schedule": "schedule", "cross": "cross_session", "sigmoid": "sigmoid"}   # name -> argument of pretrain.run
+CHANGES = {"overlap": "exclude_overlap", "schedule": "schedule", "cross": "cross_session", "sigmoid": "sigmoid", "external": "pre_external"}
+EXTERNAL: list[dict] = []           # sessions of the change `external`, set by main   # name -> argument of pretrain.run
 
 
 def inner_score(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], keep_pids: set, seed: int,
@@ -95,7 +106,8 @@ def inner_score(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], k
     without the change."""
     sub = trials[trials.participant_id.isin(keep_pids)].reset_index(drop=True)
     res = pretrain.run(sub, [s for s in sessions if s["pid"] in keep_pids], extra, seed=seed, names=("fusion_pre",),
-                       n_boot=20, epochs=epochs, **{CHANGES[change]: changed})
+                       n_boot=20, epochs=epochs,
+                       **{CHANGES[change]: (EXTERNAL if changed else []) if change == "external" else changed})
     return float(res["models"]["fusion_pre"]["balanced_accuracy"])
 
 
@@ -148,6 +160,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     c.add_argument("--out", required=True)
     c.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     c.add_argument("--change", choices=CHANGES, default="overlap")
+    c.add_argument("--external", help="with --change external: folder of analysis/pavlov.py")
     c.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     m = sub.add_parser("compare")
     m.add_argument("--base", required=True)
@@ -162,6 +175,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         todo = [k for k in a.seeds if str(k) not in done]
         if todo:
             trials, sessions, extra = load(a.sessions, a.extra, a.split, a.participants)
+            if a.change == "external":
+                EXTERNAL[:] = pretrain.load_external(Path(a.external) / "sessions")
+                assert EXTERNAL, "no external session"
             for k in todo:
                 done[str(k)] = choose(trials, sessions, extra, k, change=a.change)
                 tmp = out.with_suffix(".tmp")

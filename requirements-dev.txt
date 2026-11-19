@@ -6,3 +6,5 @@ torch==2.15.0
 transformers==5.23.0
 safetensors==0.8.0
 # analysis/body_encoders.py and analysis/body_tune.py also need requirements-mantis.txt, installed apart
+# analysis/pavlov.py only: reads the EEGLAB sets saved as MATLAB 7.3
+h5py==3.16.0

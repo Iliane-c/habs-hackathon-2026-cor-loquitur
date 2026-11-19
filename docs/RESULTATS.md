@@ -1,4 +1,4 @@
-# Résultats chiffrés (au 15 novembre 2026)
+# Résultats chiffrés (au 19 novembre 2026)
 
 Ce document rassemble les chiffres importants des fichiers de résultats de `out/confirmation/` et de
 `out/faced/`, qui restent hors du dépôt. Il ne contient que des valeurs agrégées : aucune valeur d'un
@@ -228,6 +228,24 @@ choisis pour chaque groupe dans une boucle interne sur les seuls participants d'
 | Perte sigmoïde (SigLIP) à la place de la perte softmax | 10 groupes sur 25 | −0,002 [−0,008 ; +0,004] | −0,005 [−0,014 ; +0,004] |
 
 Aucun ne remplit la règle ; le modèle livré reste inchangé.
+
+Le 19/11, même boucle interne et même référence : **plus de personnes dans l'alignement**, l'EEG et l'ECG
+des 65 personnes de Pavlov et al. 2022 (Scientific Data, doi:10.1038/s41597-022-01414-2 ; OpenNeuro
+ds003838, CC0 ; 128 enregistrements sur 130). Gardé dans 9 groupes sur 25 : +0,002 [−0,003 ; +0,008] ;
+partout, pour information : −0,002 [−0,010 ; +0,006]. Non livré.
+
+Le 19/11 aussi, deux essais sans réentraînement :
+- **probabilités recentrées sur la médiane de chaque séance** (au lieu de chaque personne) : +0,004
+  [−0,001 ; +0,009] contre le seuil fixe ; non livré ;
+- **moyenne de quatre modèles de nature différente** (`analysis/stack.py` : l'alignement, la régression
+  logistique et les arbres boostés sur les mesures, l'alignement au corps pré-entraîné), contre la
+  moyenne livrée (alignement + régression) : +0,008 [+0,001 ; +0,015] sur les graines 1 à 5, mais
+  +0,006 [−0,001 ; +0,013] sur les graines 6 à 10. La règle demandait les deux : non livré. Pris seul,
+  l'alignement au corps pré-entraîné fait 0,565 et 0,560, contre 0,551 et 0,551.
+
+**La vidéo comme repère, pas comme entrée** (décision du 19/11). La note moyenne de la vidéo chez les
+participants d'entraînement fait 0,697 sur des vidéos déjà vues ; avec tous les signaux en plus, 0,696.
+Les signaux n'ajoutent rien à ce que la vidéo dit déjà ; le modèle ne reçoit pas la vidéo.
 
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte

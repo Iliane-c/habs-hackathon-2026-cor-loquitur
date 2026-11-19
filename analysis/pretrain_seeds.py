@@ -117,6 +117,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
+    p.add_argument("--pre-external", help="fusion_pre only, sessions of an external dataset added to its alignment "
+                                          "(the folder of analysis/pavlov.py or analysis/bbbd.py)")
     p.add_argument("--sigmoid", action="store_true",
                    help="fusion_pre only, the sigmoid loss of SigLIP (analysis/negatives.py)")
     p.add_argument("--cross-session", action="store_true",
@@ -132,7 +134,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
     alone = (a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
              or a.exclude_overlap or a.schedule or a.cross_session
-             or a.sigmoid)
+             or a.sigmoid or bool(a.pre_external))
     assert not a.sigmoid or not (a.cross_session or a.schedule or a.exclude_overlap or a.variant
                                  or a.heart_encoder or a.body_encoder or a.isc), "--sigmoid is tested apart"
     assert not a.cross_session or not (a.schedule or a.exclude_overlap or a.variant or a.heart_encoder
@@ -157,6 +159,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         allowed = set(json.loads(Path(a.split).read_text())["exploration"])
         extra = [s for s in pretrain.load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
         print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
+        pre_external = pretrain.load_external(Path(a.pre_external) / "sessions") if a.pre_external else []
+        if a.pre_external:
+            print(f"{len(pre_external)} external sessions", flush=True)
         if a.heart_tuned:
             import heart_tune
             from heart_encoder import load_model
@@ -183,6 +188,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
                          exclude_overlap=a.exclude_overlap, schedule=a.schedule,
                          cross_session=a.cross_session, sigmoid=a.sigmoid,
+                         pre_external=pre_external,
                          lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))

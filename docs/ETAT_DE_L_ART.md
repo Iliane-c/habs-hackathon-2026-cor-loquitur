@@ -334,7 +334,7 @@ diffèrent d'une source à l'autre ou n'ont pas été lus dans l'article d'origi
 | Jeu | Personnes | Signaux | Tâche | Accès |
 |---|---|---|---|---|
 | [BBBD](https://zenodo.org/records/19241964) (Madsen, Kuppa, Parra 2025, préprint bioRxiv) | 178 au total ; 151 avec EEG et ECG, dont 91 avec la respiration | EEG 64 électrodes, ECG, respiration, mouvements des yeux, pupille, tête | Vidéos éducatives d'environ 3 min, attention manipulée | Zenodo, CC BY 4.0, 27 Go, téléchargement direct |
-| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité (128 électrodes, à vérifier), ECG, EMG | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
+| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité seulement (vérifié le 19/11 : ni ECG ni EMG dans le dépôt) | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
 | [EVA-MED](https://arxiv.org/abs/2503.16584) (2025, Scientific Data) | 64 | EEG, ECG, intervalle de pouls | Vidéos émotionnelles et test de stress | Dépôt et licence à vérifier |
 | [Pavlov et al. 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9206021/) (OpenNeuro ds003838) | 86 (moins avec tous les signaux) | EEG 64 électrodes, ECG, pouls, pupille | Mémoire de chiffres et repos | OpenNeuro ; licence CC0 ou CC BY-NC selon la source, à vérifier |
 | [AMIGOS](https://www.eecs.qmul.ac.uk/mmv/datasets/amigos/index.html) (Miranda-Correa et al. 2021) | 40 | EEG 14 électrodes (à vérifier), ECG, peau | 16 vidéos courtes, 4 longues | Contrat signé |
