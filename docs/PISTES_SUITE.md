@@ -150,9 +150,10 @@ est dans `docs/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
 | Les trois encodeurs pré-entraînés du corps, avec leurs deux dernières couches réentraînées, puis avec des adaptateurs LoRA | Faits le 16/11 ; le modèle livré n'a pas changé | `analysis/body_tune.py`, `analysis/lora.py` |
 | Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne | Fait le 16/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
 | Recette d'optimisation, négatifs entre sessions sauf même vidéo, puis perte sigmoïde, chacun dans la boucle interne | Faits le 17/11 ; le modèle livré n'a pas changé | `analysis/negatives.py` |
+| Pavlov et al. 2022 dans l'alignement (boucle interne), recentrage par séance, moyenne de quatre modèles | Faits le 19/11 ; aucun ne remplit la règle, le modèle livré n'a pas changé | `analysis/negatives.py --change external`, `analysis/stack.py` |
 
 **À lire avec prudence.** Les variantes de l'alignement ont été testées sur les mêmes essais : treize avec
-les quatre derniers, choisis dans une boucle interne. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
+les quatre suivants et Pavlov, choisis dans une boucle interne, puis la moyenne de quatre modèles. Chaque nouvel essai affaiblit la lecture des précédents ; un écart proche du seuil peut
 venir du hasard. Proposition : arrêter là les variantes de l'alignement.
 
 Sources des encodeurs, à citer à chaque usage : HuBERT-ECG, Coppola et al. 2024, medRxiv,
@@ -219,6 +220,7 @@ Par ordre de priorité proposé :
 | Se présenter comme première étude | Catrambone 2026 étudie déjà l'apériodique cerveau-cœur sous émotion |
 | Lire « exposant plus élevé » sans convention de signe | Certaines études signent l'exposant négativement |
 | Lire précédence ou médiation comme cause | Notes rétrospectives, données observationnelles |
+| Mettre la vidéo en entrée du modèle | Décidé le 19/11 : la note moyenne de la vidéo seule fait 0,697 sur des vidéos déjà vues, et les signaux n'y ajoutent rien (0,696). Le modèle ne lirait plus la personne. La vidéo reste un repère, montré à côté du modèle, jamais une entrée |
 
 ## 5. Références
 
