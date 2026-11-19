@@ -137,8 +137,9 @@ def main(argv: Sequence[str] | None = None) -> None:
              or a.sigmoid or bool(a.pre_external))
     assert not a.sigmoid or not (a.cross_session or a.schedule or a.exclude_overlap or a.variant
                                  or a.heart_encoder or a.body_encoder or a.isc), "--sigmoid is tested apart"
-    assert not a.cross_session or not (a.schedule or a.exclude_overlap or a.variant or a.heart_encoder
-                                       or a.body_encoder or a.isc), "--cross-session is tested apart"
+    assert not a.cross_session or not (a.schedule or a.exclude_overlap or a.variant or a.isc or a.heart_tuned
+                                       or bool(a.heart_encoder) != bool(a.body_encoder)), \
+        "--cross-session goes alone, or with --heart-encoder and --body-encoder (the combined candidate)"
     assert not a.schedule or not (a.exclude_overlap or a.variant or a.heart_encoder or a.body_encoder or a.isc), \
         "--schedule is tested apart"
     assert not a.exclude_overlap or not (a.variant or a.heart_encoder or a.body_encoder or a.isc), \

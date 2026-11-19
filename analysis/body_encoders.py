@@ -141,14 +141,19 @@ def dense_general(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
     return {m: torch.from_numpy(out[m]) for m in MODALITIES}
 
 
-def dense_with(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
-    """pretrain.dense_windows with the body of the pre-trained encoders; a window without a heart trace is left out."""
+def dense_with(s: dict, step: int = STEP, videos: bool = False) -> dict[str, torch.Tensor]:
+    """pretrain.dense_windows with the body of the pre-trained encoders; a window without a heart trace is left out.
+    With `videos`, also `v`, the video of each window (pretrain.window_videos), for the cross-session negatives."""
     assert step == STEP, "the embeddings of the session are those of the windows taken every STEP s"
     starts, win, ok = _dense(s)
     heart, has = heart_encoder.heart_windows(s, starts)
     out = {"brain": win["brain"][ok & has], "heart": heart[ok & has],
            **{m: s["general"]["dense"][m][has[ok]][:, :, None] for m in GENERAL}}
-    return {m: torch.from_numpy(out[m]) for m in MODALITIES}
+    res = {m: torch.from_numpy(out[m]) for m in MODALITIES}
+    if videos:
+        from pretrain import window_videos
+        res["v"] = torch.from_numpy(window_videos(s, starts)[ok & has])
+    return res
 
 
 def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0,

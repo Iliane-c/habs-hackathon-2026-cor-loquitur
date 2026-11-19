@@ -36,3 +36,13 @@ def test_stack_refuses_seed_files_of_other_groups():
         assert "groups" in str(err)
     else:
         raise AssertionError("expected a refusal")
+
+
+def test_the_combined_candidate_shifts_the_stack_by_the_median_of_each_session():
+    rng = np.random.default_rng(2)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    session = np.array([f"{p}_{k % 2}" for k, p in enumerate(who)])
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, 3)) + y[:, None]
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), x, n_boot=50, session=session)
+    assert out["candidate"] == "combined" and "combined_minus_reference" in out and "combined" in out["models"]
