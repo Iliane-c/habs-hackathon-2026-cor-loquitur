@@ -400,6 +400,32 @@ What it says:
    response, the part the clip does not predict (Q3, phase 2). The authors of the dataset reached the
    same caution about stimulus recognition on FACED (Gerster et al. 2026).
 
+### Q1b and Q1c · results (run of 19 November 2026, rules written and committed the same morning)
+
+Same 245 clips, 82 themes, targets and folds as Q1; every clip has a soundtrack.
+
+| Question | Result | Verdict |
+|---|---|---|
+| **Q1b** Sound alone, themes held out | *r* = 0.15 [0.03, 0.26], Holm *p* = 0.084 | Not supported: the soundtrack alone says little |
+| **Q1b** Does sound add to image and meaning? | *r* 0.660 → 0.675, difference **+0.015** [+0.006, +0.025] | **Supported**, a small but reliable gain |
+| **Q1c** Zero-shot CLIP, no training, no rating | ***r* = 0.78** [0.72, 0.82], Holm *p* = 0.004; Spearman 0.72 | **Supported** |
+
+*p* = 0.004 is the smallest value 500 permutations allow after Holm correction.
+
+What it says:
+1. **A vision-language model already knows what arouses people.** Comparing each clip with six
+   short descriptions written before the run, with no rating and no training at all, CLIP predicts
+   the confirmation raters' clip means at *r* = 0.78 (about 67 % of the variance viewers agree on:
+   0.78² against 0.945²). Descriptively, this is above the ridge model trained on the exploration
+   raters (0.66, themes held out); the comparison was not part of the rules and is not tested.
+   One plausible reason: 245 clips are few to learn 525 weights, while the language model brings
+   what it learned elsewhere about which scenes are intense.
+2. **Sound matters, but little, beyond what is seen.** Alone it is weak; added to the image and its
+   meaning it gains 0.015 in *r*. What arouses viewers here is mostly what the scene shows.
+3. **Limits.** One set of six descriptions, fixed before the run and not tuned; other wordings
+   could give other values, and testing them now would be choosing after seeing the result.
+   Loudness depends on how each file was mixed, not only on what was heard in the room.
+
 ### Q4a · Does the personalisation work? (run of 17 November 2026)
 
 18 876 trials of 211 participants with an expected emotion and a report (exploration and
