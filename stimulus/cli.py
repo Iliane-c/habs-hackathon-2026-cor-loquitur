@@ -219,19 +219,25 @@ def run_plot(a, cfg: Config) -> None:
 
 def run_personal(a, cfg: Config) -> None:
     """Q3 on a per-trial table of the team (see stimulus/personal.py for the design and the rule)."""
-    if a.trials is None or not a.signals:
-        raise SystemExit("personal needs --trials <per-trial csv> and --signals <col1,col2,...>")
+    if a.sessions is None and (a.trials is None or not a.signals):
+        raise SystemExit("personal needs --sessions <team folder>, or --trials <per-trial csv> and --signals")
     split = load_split(a.split)
     labels = rated(load_labels(a.data), cfg.rating)
-    trials = pd.read_csv(a.trials).rename(columns={"marker": "start_marker"})
-    signals = [s.strip() for s in a.signals.split(",")]
+    if a.sessions is not None:                   # the team's tables, signals and exclusions
+        trials = personal.team_trials(a.sessions, split, a.data / "participants_train.csv")
+        if cfg.rating not in trials and cfg.rating == "rating_arousal":
+            trials = trials.rename(columns={"arousal": cfg.rating})
+        signals = [s.strip() for s in a.signals.split(",")] if a.signals else list(personal.TEAM_SIGNALS)
+    else:
+        trials = pd.read_csv(a.trials).rename(columns={"marker": "start_marker"})
+        signals = [s.strip() for s in a.signals.split(",")]
     missing = [c for c in ["participant_id"] + signals if c not in trials]
     if missing:
-        raise SystemExit(f"columns missing from {a.trials}: {missing}")
+        raise SystemExit(f"columns missing from the trials: {missing}")
     needed = [c for c in ("video", cfg.rating) if c not in trials]
     if needed:                                   # take video and rating from the labels
         if not set(personal.KEYS) <= set(trials):
-            raise SystemExit(f"{a.trials} lacks {needed} and the keys {personal.KEYS} to join the labels")
+            raise SystemExit(f"the trials lack {needed} and the keys {personal.KEYS} to join the labels")
         trials = trials.merge(labels[personal.KEYS + needed], on=personal.KEYS, how="inner")
     trials = trials[trials.participant_id.isin(set(split[cfg.eval_subset]))]
     if a.clip_part == "raters":
@@ -247,7 +253,7 @@ def run_personal(a, cfg: Config) -> None:
               "signals": personal.analyse(d, signals, signals[0], a.order, cfg.n_boot, cfg.seed)}
     name = f"q3_personal_{a.clip_part}" + ("_order" if a.order else "")
     write_json(result, a.out / f"{name}.json")
-    write_manifest(a.out, "personal", cfg, {"data": a.data, "trials": a.trials, "split": a.split},
+    write_manifest(a.out, "personal", cfg, {"data": a.data, "trials": a.trials or a.sessions, "split": a.split},
                    {"signals": signals, "clip_part": a.clip_part, "order": a.order})
     for sig, r in result["signals"].items():
         log.info("Q3 %-12s clip %+.3f [%+.3f, %+.3f]  personal %+.3f [%+.3f, %+.3f]  (%d trials)", sig,
@@ -268,7 +274,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     ap.add_argument("--split", type=Path, default=REPO / "config" / "split_v1.json")
     ap.add_argument("--model", help="CLIP model name (default: the config's clip_model)")
-    ap.add_argument("--trials", type=Path, help="personal: per-trial table of the team (csv)")
+    ap.add_argument("--sessions", type=Path, help="personal: the team's folder holding sessions/ (e.g. out/confirmation)")
+    ap.add_argument("--trials", type=Path, help="personal: a per-trial table (csv), instead of --sessions")
     ap.add_argument("--signals", help="personal: signal columns, the primary one first (e.g. exponent,hr_change)")
     ap.add_argument("--clip-part", choices=["raters", "content"], default="raters",
                     help="personal: clip part from other raters' means (default) or from content (Q1)")

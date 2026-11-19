@@ -138,10 +138,10 @@ Draw the figure of Q1 from the outputs of `predict`.
 python -m stimulus plot
 ```
 
-Q3: does each signal follow the clip's part of arousal or the person's own part? Needs a per-trial table of the team.
+Q3: does each signal follow the clip's part of arousal or the person's own part? Needs the team's confirmation tables.
 
 ```bash
-python -m stimulus personal --trials <per-trial table>.csv --signals exponent,<heart rate column>
+python -m stimulus personal --sessions out/confirmation
 ```
 
 Run the tests: synthetic clips and tables only, a few seconds, no data needed.
@@ -280,15 +280,30 @@ independent trials. The rule was written on 18 November 2026, before any run: th
 given is primary, all slopes are Holm-corrected over signals, and a signal "follows" a part when
 the interval excludes 0 and the corrected *p* is below 0.05.
 
+Run it on the team's confirmation tables (the folder that holds `sessions/`). They are read by the
+team's own loaders (`analysis/confirm.py`, `multimodal.py`), so Q3 uses exactly the trials,
+exclusions and signals of H1, H3 and `levels.py`: exponent (primary), heart-rate change, skin
+conductance, breathing rate and amplitude, pupil.
+
 ```bash
-python -m stimulus personal --trials out/confirmation/<per-trial table>.csv --signals exponent,<heart rate column>,<skin>,<breathing>,<pupil>
-python -m stimulus personal ... --order <trial order column>      # same, with the session drift as covariate
-python -m stimulus personal ... --clip-part content                # clip part from content (Q1) instead of raters
+python -m stimulus personal --sessions out/confirmation
 ```
 
-The table needs `participant_id` and the signal columns, plus either `video` and `rating_arousal`
-or the keys `day`, `start_marker` (or `marker`) to take them from `labels_train.csv`. Output:
-`q3_personal_<clip part>.json`.
+The same, with the trial's order in the session as a covariate (session drift):
+
+```bash
+python -m stimulus personal --sessions out/confirmation --order order
+```
+
+The same, with the clip part predicted from content (Q1) instead of the other raters' mean:
+
+```bash
+python -m stimulus personal --sessions out/confirmation --clip-part content
+```
+
+Another per-trial table can be given with `--trials <csv> --signals <col1,col2,...>`: it needs
+`participant_id` and the signal columns, plus either `video` and `rating_arousal` or the keys
+`day`, `start_marker` (or `marker`). Output: `q3_personal_<clip part>[_order].json`.
 
 How to read it:
 
@@ -331,6 +346,27 @@ What it says:
    category. The question left for brain and body is whether they read the personal part of a
    response, the part the clip does not predict (Q3, phase 2). The authors of the dataset reached the
    same caution about stimulus recognition on FACED (Gerster et al. 2026).
+
+### Q4a · Does the personalisation work? (run of 17 November 2026)
+
+18 876 trials of 211 participants with an expected emotion and a report (exploration and
+confirmation raters; ratings only). The felt emotion is the participant's own first report
+(`self_reported_emotion_1`), not `final_emotion_label`, which the dataset card describes as derived
+from several annotation sources.
+
+- **The personalised clips work, but only half the time.** The first emotion reported is the
+  expected one in **45.3 %** of trials, against **8.4 %** (8.0 – 8.9 %) for the same person with
+  reports shuffled (p = 0.005, the smallest value 200 permutations allow).
+- **Bodily and basic emotions are elicited, self-conscious ones are not.** Disgust 76 %
+  (74 – 78 %), relaxation 70 %, neutral 61 %, joy 59 %; sadness, anger, fear, sensuality and
+  curiosity 41 – 45 %; excitement 29 % (felt as joy in 32 % of trials), surprise 20 %, and
+  **guilt 6 %** (felt as sadness 23 %, anger 21 %, neutral 15 %).
+- **By theme**, from 88 % (toilets) and 86 % (vomiting) down to 15 % (bullying), 11 % (injustice)
+  and 5 % (broken objects).
+
+What it says: in more than half of the trials, the emotion a trial was designed for is not what the
+person felt. Analyses that group trials by intended emotion mix different experiences; the ratings
+and the first report are the closer measures of what was felt.
 
 ## Layout
 

@@ -60,3 +60,18 @@ def test_cli_joins_the_labels_and_keeps_evaluation_raters(dataset, tmp_path):
     assert set(q3["signals"]) == {"exponent", "hr_change"}
     assert q3["signals"]["exponent"]["n_participants"] == 10          # confirmation raters only
     assert (out / "personal.manifest.json").exists()
+
+
+def test_cli_reads_the_team_sessions_through_their_loader(dataset, tmp_path, monkeypatch):
+    labels = pd.read_csv(dataset / "labels_train.csv", na_values=["TESTSUBJECT"]).dropna(subset=["rating_arousal"])
+    rng = np.random.default_rng(1)
+    team = labels[["participant_id", "video", "rating_arousal"]].rename(columns={"rating_arousal": "arousal"})
+    team = team.assign(**{s: rng.normal(size=len(team)) for s in personal.TEAM_SIGNALS})
+    monkeypatch.setattr(personal, "team_trials", lambda sessions, split, participants: team)
+    cfg = tmp_path / "cfg.json"
+    cfg.write_text(json.dumps({"min_raters": 3, "n_boot": 50}))
+    out = tmp_path / "out"
+    cli.main(["personal", "--data", str(dataset), "--out", str(out), "--config", str(cfg),
+              "--split", str(tmp_path / "split.json"), "--sessions", str(tmp_path)])
+    q3 = json.loads((out / "q3_personal_raters.json").read_text())
+    assert list(q3["signals"]) == list(personal.TEAM_SIGNALS) and q3["primary_signal"] == "exponent"

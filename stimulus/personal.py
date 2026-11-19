@@ -29,6 +29,29 @@ import pandas as pd
 from stimulus import models
 
 KEYS = ["participant_id", "day", "start_marker"]
+TEAM_SIGNALS = ("exponent", "dhr", "eda", "d_resp_rate", "d_resp_amp", "pupil")   # exponent first: primary
+
+
+def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame:
+    """The team's confirmation trials with the signals of analysis/multimodal.py, built by the team's own
+    loaders (read only), so that Q3 uses exactly the trials and exclusions of H1, H3 and levels.py.
+
+    `sessions` is the folder that holds `sessions/` (e.g. out/confirmation). Ratings are in `arousal`;
+    the trial's order in the session, in `order`.
+    """
+    import sys
+    from pathlib import Path as _P
+    sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "analysis"))
+    import confirm
+    from multimodal import add_signals
+    from respiration import load_peripheral
+
+    folder = _P(sessions) / "sessions"
+    t = confirm.load_trials(folder, split, "confirmation", participants)
+    t["ecg_ok"] = t.session.map(confirm.session_ecg_ok(folder)).fillna(False).astype(bool)
+    t["rr_rejected_fraction"] = t.session.map(confirm.session_rr_rejected(folder))
+    t, _ = add_signals(t, load_peripheral(folder))
+    return t
 
 
 def _within(x: pd.Series, person: pd.Series) -> pd.Series:
