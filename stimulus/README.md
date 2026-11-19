@@ -446,6 +446,27 @@ What it says:
    could give other values, and testing them now would be choosing after seeing the result.
    Loudness depends on how each file was mixed, not only on what was heard in the room.
 
+**Where the zero-shot probe fails (descriptive, looked at after the run).** Clips ranked by the
+zero-shot score against their rank by the confirmation raters, five largest gaps each way
+(`out/stimulus/clip_predictions_q1b.csv`). These are illustrations chosen after the result, not a
+test.
+- *Most arousing for viewers*: concerts, animal suffering, extreme sports, pleasant and unpleasant
+  alike, as expected of arousal as opposed to valence.
+- *CLIP says intense, viewers do not*: diseases, crowds staring at the camera, costumes, and two
+  clips of sad people. Sadness is the textbook negative, low-arousal emotion: the probe mistakes
+  how emotionally charged or negative a scene looks for how intense it is, that is valence for
+  arousal.
+- *Viewers say intense, CLIP does not*: two of the three negative jump scares come first, then animal
+  suffering, a concert and extreme sports. A jump scare is calm until a sudden image and sound;
+  the probe averages eight still frames and misses the moment. The sound features catch it in one
+  of the three jump-scare clips only (onset rate in the top 5 % of clips), the other two being
+  typical. Concerts and extreme sports carry their energy in motion and music, which still frames
+  convey poorly.
+
+In short, the vision-language model reads what a scene **shows**, not how it **unfolds**: surprise,
+rhythm and sound are what it misses, and models that read video and audio over time are the natural
+next step.
+
 ### Q4a · Does the personalisation work? (run of 17 November 2026)
 
 18 876 trials of 211 participants with an expected emotion and a report (exploration and
