@@ -16,31 +16,31 @@ Lecture :
 
 ## 1. Les données utilisées
 
-| | Valeur |
-|---|---|
-| Participants de confirmation | 253 (63 autres en exploration) |
-| Sessions de confirmation extraites | 418 sur 425 (7 exclues : enregistrées à 998 ou 999 Hz) |
-| Sessions nettoyées de l'artefact cardiaque | 50 (30 participants) |
-| Essais exclus par les règles cardiaques | 1 307 essais, 20 sessions |
-| Variance de la note d'arousal | 8,7 % entre personnes, 31,6 % due à la vidéo, 59,7 % résiduelle |
-| Variance de la note de valence | 1,7 % entre personnes, 72,8 % due à la vidéo, 25,4 % résiduelle |
-| Vidéos | 252 dans l'ensemble de confirmation |
+| | Valeur | Interprétation |
+|---|---| --- |
+| Participants de confirmation | 253 (63 autres en exploration) | Les hypothèses sont testées sur un groupe jamais regardé pendant l'exploration |
+| Sessions de confirmation extraites | 418 sur 425 (7 exclues : enregistrées à 998 ou 999 Hz) | Presque toutes les séances sont utilisables |
+| Sessions nettoyées de l'artefact cardiaque | 50 (30 participants) | Le contrôle H2 repose sur un sous-groupe : sa conclusion vaut pour ces 30 personnes |
+| Essais exclus par les règles cardiaques | 1 307 essais, 20 sessions | Les essais au cœur illisible sont retirés avant H3, selon une règle fixée à l'avance |
+| Variance de la note d'arousal | 8,7 % entre personnes, 31,6 % due à la vidéo, 59,7 % résiduelle | Un tiers de l'intensité notée est fixé par la vidéo ; 60 % dépend du moment (la personne face à cette vidéo, ce jour-là, et le bruit de notation) |
+| Variance de la note de valence | 1,7 % entre personnes, 72,8 % due à la vidéo, 25,4 % résiduelle | L'agrément d'une vidéo fait presque consensus : c'est surtout la vidéo qui le fixe |
+| Vidéos | 252 dans l'ensemble de confirmation | Presque toutes les vidéos du jeu sont représentées |
 
 ## 2. Résultats confirmatoires (H1 à H3)
 
-| Hypothèse | Estimation | IC 95 % | p | Essais / personnes | Décision |
-|---|---|---|---|---|---|
-| **H1** : l'exposant suit l'arousal noté, dans chaque personne | β = +0,0049 | [+0,0014 ; +0,0084] | 0,007 | 15 333 / 241 | **Confirmée** |
-| H1, effet de la valence (même modèle) | β = −0,0041 | [−0,0078 ; −0,0005] | 0,027 | 15 333 / 241 | — |
-| **H1b** : plus avec l'arousal qu'avec la valence | différence = +0,0008 | [−0,0044 ; +0,0059] | — | 15 333 / 241 | **Non confirmée** |
-| **H2a** : H1 sur les sessions nettoyées, avant nettoyage | β = +0,0141 | [+0,0053 ; +0,0230] | 0,002 | 1 831 / 30 | — |
-| **H2a** : H1 sur les sessions nettoyées, après nettoyage | β = +0,0134 | [+0,0065 ; +0,0202] | 0,0001 | 1 831 / 30 | — |
-| **H2b** : H1 avec la fuite cardiaque et la fréquence cardiaque en covariables | β = +0,0061 | [+0,0025 ; +0,0098] | 0,001 | 14 011 / 229 | — |
-| **H2** (les deux contrôles) | | | | | **Confirmée** |
-| H2c : 20 électrodes les moins contaminées | non faisable | | | | les tables ne gardent que des moyennes par région |
-| **H3** : l'exposant et la réponse cardiaque covarient | β = +0,0050 par bpm | [+0,0029 ; +0,0071] | 3 × 10⁻⁶ | 19 160 / 242 | — |
-| H3, témoin « même vidéo, autre personne » (200 permutations) | β = +0,0044 | | 0,005 | 19 160 / 242 | — |
-| **H3** (les deux conditions) | | | | | **Confirmée** |
+| Hypothèse | Estimation | IC 95 % | p | Essais / personnes | Décision | Interprétation |
+|---|---|---|---|---|---| --- |
+| **H1** : l'exposant suit l'arousal noté, dans chaque personne | β = +0,0049 | [+0,0014 ; +0,0084] | 0,007 | 15 333 / 241 | **Confirmée** | Quand une personne note un clip plus intense que d'habitude, son spectre EEG devient très légèrement plus raide. Réel mais minuscule, et fragile (BF01 = 3,2 penche vers l'absence d'effet) |
+| H1, effet de la valence (même modèle) | β = −0,0041 | [−0,0078 ; −0,0005] | 0,027 | 15 333 / 241 | — | Plus le clip est agréable, plus le spectre est plat : l'exposant suit aussi l'agrément |
+| **H1b** : plus avec l'arousal qu'avec la valence | différence = +0,0008 | [−0,0044 ; +0,0059] | — | 15 333 / 241 | **Non confirmée** | L'exposant n'est pas un marqueur spécifique de l'intensité : il réagit autant à l'agrément |
+| **H2a** : H1 sur les sessions nettoyées, avant nettoyage | β = +0,0141 | [+0,0053 ; +0,0230] | 0,002 | 1 831 / 30 | — | Sur les séances où le cœur fuit le plus dans l'EEG, l'effet existe avant nettoyage… |
+| **H2a** : H1 sur les sessions nettoyées, après nettoyage | β = +0,0134 | [+0,0065 ; +0,0202] | 0,0001 | 1 831 / 30 | — | … et reste le même après : il ne vient pas du champ électrique du cœur |
+| **H2b** : H1 avec la fuite cardiaque et la fréquence cardiaque en covariables | β = +0,0061 | [+0,0025 ; +0,0098] | 0,001 | 14 011 / 229 | — | Même en tenant compte de la fuite et du rythme cardiaque, l'effet reste : H1 n'est pas un artefact cardiaque |
+| **H2** (les deux contrôles) | | | | | **Confirmée** | H1 survit aux deux contrôles de l'artefact cardiaque |
+| H2c : 20 électrodes les moins contaminées | non faisable | | | | les tables ne gardent que des moyennes par région | Contrôle impossible avec ces tables, à citer comme limite |
+| **H3** : l'exposant et la réponse cardiaque covarient | β = +0,0050 par bpm | [+0,0029 ; +0,0071] | 3 × 10⁻⁶ | 19 160 / 242 | — | Quand le cœur d'une personne accélère pendant un clip, son exposant monte avec lui. Le résultat le plus solide (BF01 = 0,004 : environ 250 fois plus compatible avec un effet) |
+| H3, témoin « même vidéo, autre personne » (200 permutations) | β = +0,0044 | | 0,005 | 19 160 / 242 | — | Associer le cerveau d'une personne au cœur d'une autre ayant vu le même clip donne un lien plus faible : le couplage est propre à la personne, pas seulement causé par la vidéo |
+| **H3** (les deux conditions) | | | | | **Confirmée** | Le couplage cerveau-cœur est établi |
 
 Facteurs de Bayes (BF01, plus petit = plus en faveur de l'effet) :
 - H1 : BF01 = 3,2, donc un peu en faveur de l'absence d'effet, malgré p = 0,007 ;
@@ -52,13 +52,13 @@ IC [+0,0030 ; +0,0184]. C'est un petit effet.
 
 Puissance et erreurs de type S et M (Gelman et Carlin, `analysis/multiplicity.py`) :
 
-| | Effet vrai supposé | Puissance | Exagération attendue |
-|---|---|---|---|
-| H1 | égal à l'estimation | 0,78 | ×1,14 |
-| H1 | moitié de l'estimation | 0,27 | ×1,89 |
-| H1 | quart de l'estimation | 0,10 | ×3,57 |
-| H3 | égal à l'estimation | 0,997 | ×1,00 |
-| H3 | moitié de l'estimation | 0,65 | ×1,24 |
+| | Effet vrai supposé | Puissance | Exagération attendue | Interprétation |
+|---|---|---|---| --- |
+| H1 | égal à l'estimation | 0,78 | ×1,14 | Si l'effet vrai vaut l'estimation, on avait 78 % de chances de le voir, et l'estimation est à peine gonflée |
+| H1 | moitié de l'estimation | 0,27 | ×1,89 | S'il est deux fois plus petit, on n'avait que 27 % de chances de le voir, et l'estimation serait gonflée d'environ 1,9 fois |
+| H1 | quart de l'estimation | 0,10 | ×3,57 | S'il est quatre fois plus petit, la détection relevait surtout de la chance |
+| H3 | égal à l'estimation | 0,997 | ×1,00 | H3 était presque certain d'être détecté : son estimation est fiable |
+| H3 | moitié de l'estimation | 0,65 | ×1,24 | Même deux fois plus petit, H3 resterait souvent détecté |
 
 ## 3. Réplication de H1 sur FACED (exploratoire)
 
@@ -66,14 +66,14 @@ FACED : Chen et al. 2023, *Scientific Data* 10, 740, doi:10.1038/s41597-023-0265
 copie BIDS NEMAR nm000112 (CC-BY-4.0). Modèle lancé une seule fois le 12/11, même mesure et même modèle
 que H1.
 
-| | Estimation | IC 95 % | p |
-|---|---|---|---|
-| FACED, arousal (123 personnes, 3 444 essais) | β = −0,0004 | [−0,0053 ; +0,0046] | 0,88 |
-| FACED, arousal, standardisé | −0,0007 | [−0,0095 ; +0,0082] | |
-| HABS, arousal, standardisé | +0,0107 | [+0,0030 ; +0,0184] | |
-| FACED, valence | β = −0,0052 | [−0,0095 ; −0,0009] | 0,018 |
-| HABS et FACED combinés | +0,0058 | [−0,00002 ; +0,0116] | 0,051 |
-| Différence HABS − FACED | z = −1,89 | | 0,058 |
+| | Estimation | IC 95 % | p | Interprétation |
+|---|---|---|---| --- |
+| FACED, arousal (123 personnes, 3 444 essais) | β = −0,0004 | [−0,0053 ; +0,0046] | 0,88 | Sur un autre jeu (autres personnes, vidéos, matériel), l'effet de l'arousal disparaît |
+| FACED, arousal, standardisé | −0,0007 | [−0,0095 ; +0,0082] | | Même conclusion en unités comparables |
+| HABS, arousal, standardisé | +0,0107 | [+0,0030 ; +0,0184] | | Rappel de l'effet dans HABS, dans les mêmes unités |
+| FACED, valence | β = −0,0052 | [−0,0095 ; −0,0009] | 0,018 | L'effet de la valence se retrouve, avec le même signe que dans HABS : c'est peut-être lui le plus général |
+| HABS et FACED combinés | +0,0058 | [−0,00002 ; +0,0116] | 0,051 | Les deux jeux réunis : l'effet est à la limite de la significativité |
+| Différence HABS − FACED | z = −1,89 | | 0,058 | Les deux jeux ne sont pas franchement incompatibles : avec un effet aussi petit, un échec de réplication est attendu assez souvent |
 
 **Décision écrite avant : « incohérent ».** H1 ne se retrouve pas dans FACED. L'effet de la valence, lui,
 a le même signe dans les deux jeux. Aucune région de FACED ne montre d'effet de l'arousal (frontale,
@@ -81,28 +81,28 @@ centrale, postérieure, premières 10 s : tous les IC contiennent 0).
 
 ## 4. Robustesse de H1 et H3 (exploratoire)
 
-| Question | H1 (β de l'arousal) | H3 (β de la fréquence cardiaque) |
-|---|---|---|
-| Sans contrôle (rappel) | +0,0049 [+0,0014 ; +0,0084] | +0,0050 [+0,0029 ; +0,0071] |
-| Avec la respiration en covariable | +0,0054 [+0,0019 ; +0,0090] | +0,0046 [+0,0025 ; +0,0068] |
-| Avec les oscillations (thêta, alpha, bêta) | +0,0048 [+0,0014 ; +0,0082] | +0,0054 [+0,0034 ; +0,0075] |
-| Avec les clignements et saccades | +0,0050 [+0,0015 ; +0,0086] | +0,0049 [+0,0028 ; +0,0070] |
-| Avec la méthode FOOOF au lieu de la régression figée | +0,0049 [+0,0016 ; +0,0083] | |
-| Exposant avant la vidéo (le lien ne peut pas y être une réaction) | −0,0012 [−0,0041 ; +0,0018] | |
-| Exposant pendant moins avant la vidéo | +0,0057 [+0,0020 ; +0,0094] | |
-| Exposant pendant, ajusté sur celui d'avant | +0,0052 [+0,0019 ; +0,0085] | |
-| Placebo : note de l'essai précédent | −0,0025 [−0,0055 ; +0,0006] | |
-| Placebo : note de l'essai suivant | +0,0008 [−0,0023 ; +0,0039] | |
-| Note de l'essai, avec les deux voisines | +0,0059 [+0,0020 ; +0,0098] | |
-| Arousal au carré (notes extrêmes) | +0,0006 [−0,0006 ; +0,0017] | |
-| Pente pour les vidéos déplaisantes en plus | +0,0009 [−0,0050 ; +0,0069] | |
-| Hétérogénéité entre les 5 cohortes | p = 0,35 | p = 0,37 |
-| Interaction avec le jour d'enregistrement | −0,0010 [−0,0059 ; +0,0040] | +0,0004 [−0,0023 ; +0,0032] |
-| Sessions nettoyées, avant / après | | +0,0042 [−0,0024 ; +0,0107] / +0,0034 [−0,0031 ; +0,0098] (2 440 essais) |
-| Interaction avec la fuite cardiaque | | −0,0005 [−0,0024 ; +0,0013] |
-| H3 extrapolé à une fuite nulle | | +0,0057 [+0,0025 ; +0,0088] |
-| Sessions à fuite faible / forte | | +0,0060 [+0,0034 ; +0,0085] / +0,0061 [+0,0031 ; +0,0091] |
-| Lien au niveau des vidéos (une moyenne par vidéo) | | −0,0002 [−0,0090 ; +0,0087] |
+| Question | H1 (β de l'arousal) | H3 (β de la fréquence cardiaque) | Interprétation |
+|---|---|---| --- |
+| Sans contrôle (rappel) | +0,0049 [+0,0014 ; +0,0084] | +0,0050 [+0,0029 ; +0,0071] | Point de départ des contrôles |
+| Avec la respiration en covariable | +0,0054 [+0,0019 ; +0,0090] | +0,0046 [+0,0025 ; +0,0068] | La respiration n'explique ni H1 ni H3 |
+| Avec les oscillations (thêta, alpha, bêta) | +0,0048 [+0,0014 ; +0,0082] | +0,0054 [+0,0034 ; +0,0075] | Les oscillations classiques n'expliquent rien : c'est bien la pente du fond qui compte |
+| Avec les clignements et saccades | +0,0050 [+0,0015 ; +0,0086] | +0,0049 [+0,0028 ; +0,0070] | Les mouvements des yeux n'expliquent rien |
+| Avec la méthode FOOOF au lieu de la régression figée | +0,0049 [+0,0016 ; +0,0083] | | Une autre méthode de calcul de la pente donne le même résultat |
+| Exposant avant la vidéo (le lien ne peut pas y être une réaction) | −0,0012 [−0,0041 ; +0,0018] | | Avant le clip, rien : le lien est une réaction au clip, pas un état préexistant |
+| Exposant pendant moins avant la vidéo | +0,0057 [+0,0020 ; +0,0094] | | Le changement par rapport à avant le clip suit aussi l'arousal |
+| Exposant pendant, ajusté sur celui d'avant | +0,0052 [+0,0019 ; +0,0085] | | Même en tenant compte de l'état d'avant, l'effet reste |
+| Placebo : note de l'essai précédent | −0,0025 [−0,0055 ; +0,0006] | | La note du clip précédent ne prédit rien : ce n'est pas une dérive lente |
+| Placebo : note de l'essai suivant | +0,0008 [−0,0023 ; +0,0039] | | La note du clip suivant ne prédit rien : ce n'est pas une habitude de notation |
+| Note de l'essai, avec les deux voisines | +0,0059 [+0,0020 ; +0,0098] | | L'effet appartient bien à la note du clip regardé |
+| Arousal au carré (notes extrêmes) | +0,0006 [−0,0006 ; +0,0017] | | Pas d'effet propre aux notes extrêmes : le lien est à peu près linéaire |
+| Pente pour les vidéos déplaisantes en plus | +0,0009 [−0,0050 ; +0,0069] | | Le lien n'est pas différent pour les clips déplaisants |
+| Hétérogénéité entre les 5 cohortes | p = 0,35 | p = 0,37 | Les 5 cohortes donnent des résultats compatibles |
+| Interaction avec le jour d'enregistrement | −0,0010 [−0,0059 ; +0,0040] | +0,0004 [−0,0023 ; +0,0032] | Le lien ne change pas d'un jour d'enregistrement à l'autre |
+| Sessions nettoyées, avant / après | | +0,0042 [−0,0024 ; +0,0107] / +0,0034 [−0,0031 ; +0,0098] (2 440 essais) | Trop peu d'essais nettoyés pour conclure sur H3 dans ce sous-groupe |
+| Interaction avec la fuite cardiaque | | −0,0005 [−0,0024 ; +0,0013] | L'importance de la fuite cardiaque ne change pas H3 |
+| H3 extrapolé à une fuite nulle | | +0,0057 [+0,0025 ; +0,0088] | Sans aucune fuite, H3 serait le même |
+| Sessions à fuite faible / forte | | +0,0060 [+0,0034 ; +0,0085] / +0,0061 [+0,0031 ; +0,0091] | H3 est identique dans les séances peu et très contaminées |
+| Lien au niveau des vidéos (une moyenne par vidéo) | | −0,0002 [−0,0090 ; +0,0087] | Les clips qui accélèrent les cœurs en moyenne ne raidissent pas les spectres en moyenne : le couplage se joue dans les fluctuations de chaque personne |
 
 À retenir :
 - H1 tient avec tous les contrôles. Il n'existe pas avant la vidéo, et ne suit pas la note des essais
@@ -117,14 +117,14 @@ postérieure +0,0047 [+0,0012 ; +0,0082].
 
 Coefficients en points de note par écart type du signal (centré par personne), effet fixe vidéo.
 
-| Signal | Arousal, seul | Arousal, avec tous les signaux | Valence, seul |
-|---|---|---|---|
-| **Exposant EEG** | +0,052 [+0,023 ; +0,081] | **+0,087 [+0,052 ; +0,122]** | −0,026 [−0,048 ; −0,005] |
-| Pupille | −0,007 [−0,035 ; +0,022] | −0,006 [−0,040 ; +0,028] | +0,005 [−0,016 ; +0,026] |
-| Conductance de la peau | +0,036 [+0,004 ; +0,068] | +0,029 [−0,006 ; +0,064] | −0,037 [−0,061 ; −0,012] |
-| Fréquence cardiaque | −0,013 [−0,043 ; +0,018] | −0,017 [−0,053 ; +0,018] | +0,020 [−0,003 ; +0,043] |
-| Fréquence respiratoire | +0,019 [−0,010 ; +0,048] | +0,025 [−0,009 ; +0,059] | +0,024 [+0,003 ; +0,046] |
-| Amplitude respiratoire | +0,007 [−0,023 ; +0,036] | −0,020 [−0,054 ; +0,015] | +0,019 [−0,003 ; +0,041] |
+| Signal | Arousal, seul | Arousal, avec tous les signaux | Valence, seul | Interprétation |
+|---|---|---|---| --- |
+| **Exposant EEG** | +0,052 [+0,023 ; +0,081] | **+0,087 [+0,052 ; +0,122]** | −0,026 [−0,048 ; −0,005] | L'exposant porte une information sur l'intensité que le corps n'a pas ; elle ressort même mieux une fois le corps pris en compte |
+| Pupille | −0,007 [−0,035 ; +0,022] | −0,006 [−0,040 ; +0,028] | +0,005 [−0,016 ; +0,026] | La pupille n'apporte rien à l'intérieur d'une personne |
+| Conductance de la peau | +0,036 [+0,004 ; +0,068] | +0,029 [−0,006 ; +0,064] | −0,037 [−0,061 ; −0,012] | La peau suit un peu l'intensité, mais n'apporte presque plus rien une fois les autres signaux pris en compte |
+| Fréquence cardiaque | −0,013 [−0,043 ; +0,018] | −0,017 [−0,053 ; +0,018] | +0,020 [−0,003 ; +0,043] | Le rythme cardiaque ne suit pas la note à l'intérieur d'une personne |
+| Fréquence respiratoire | +0,019 [−0,010 ; +0,048] | +0,025 [−0,009 ; +0,059] | +0,024 [+0,003 ; +0,046] | La respiration ne suit pas l'intensité, mais un peu l'agrément |
+| Amplitude respiratoire | +0,007 [−0,023 ; +0,036] | −0,020 [−0,054 ; +0,015] | +0,019 [−0,003 ; +0,041] | L'amplitude respiratoire n'apporte rien |
 
 Le gain de l'exposant au-delà du corps (10 429 essais) résiste à la correction de Holm sur tous les tests
 (p = 10⁻⁶). Gain par région : frontale +0,099, centrale +0,078, postérieure +0,077.
@@ -137,21 +137,21 @@ La respiration ne suit pas l'arousal à l'intérieur des personnes (fréquence +
 
 ## 6. Couplage cerveau-cœur (exploratoire)
 
-| Analyse | Résultat |
-|---|---|
-| Le cerveau prédit le cœur (R² hors échantillon, 14 004 essais, 229 personnes) | R² = 0,050 ; témoin entre vidéos p = 0,01 |
-| Le cœur prédit le cerveau | R² = 0,003 ; témoin p = 0,01 |
-| Sens cerveau → cœur moins cœur → cerveau | +0,047 [+0,036 ; +0,059] |
-| Le couplage cerveau → cœur change-t-il avec l'arousal ? | R² plus haut de +0,021 [+0,004 ; +0,039] pour les essais d'arousal élevé |
-| Les mêmes, sans le muscle (EMG retiré des deux côtés) | R² = 0,008 et 0,013 ; sens : −0,005 [−0,011 ; +0,001] ; arousal : IC contient 0 |
-| Alignement contrastif cerveau-cœur (414 sessions, AUC de retrouver la bonne fenêtre) | brut 0,615 ; nettoyé 0,616 ; autre personne 0,503 |
-| Le même, avec respiration seule | 0,908 |
-| Le même, après retrait du muscle et de la respiration | 0,535 [0,531 ; 0,540] : un couplage reste |
-| Potentiel évoqué cardiaque contre l'arousal (20 625 essais, 251 personnes) | −0,041 [−0,108 ; +0,027] : aucun effet, ni dans les témoins, ni par région |
-| Modèle SDG de Candia-Rivera (40 tests par famille, 20 878 essais, 251 personnes) | aucun test ne résiste à Holm, même dans sa famille |
-| Exposants 1/f du cerveau et du cœur, entre personnes (241 personnes) | β = −0,157 [−0,266 ; −0,037], r = −0,15 |
-| Les mêmes, d'un jour à l'autre | +0,050 [−0,108 ; +0,226] |
-| Les mêmes, par blocs de 3 min, et leur lien avec l'arousal | interaction +0,010 [−0,030 ; +0,051] |
+| Analyse | Résultat | Interprétation |
+|---|---| --- |
+| Le cerveau prédit le cœur (R² hors échantillon, 14 004 essais, 229 personnes) | R² = 0,050 ; témoin entre vidéos p = 0,01 | Chez des personnes jamais vues, le cerveau prédit 5 % des variations du rythme cardiaque : peu, mais au-dessus du hasard |
+| Le cœur prédit le cerveau | R² = 0,003 ; témoin p = 0,01 | Dans l'autre sens, presque rien (0,3 %) |
+| Sens cerveau → cœur moins cœur → cerveau | +0,047 [+0,036 ; +0,059] | L'information circule mieux du cerveau vers le cœur que l'inverse |
+| Le couplage cerveau → cœur change-t-il avec l'arousal ? | R² plus haut de +0,021 [+0,004 ; +0,039] pour les essais d'arousal élevé | Le lien est un peu plus fort quand l'émotion est intense |
+| Les mêmes, sans le muscle (EMG retiré des deux côtés) | R² = 0,008 et 0,013 ; sens : −0,005 [−0,011 ; +0,001] ; arousal : IC contient 0 | Une fois la tension musculaire retirée, l'essentiel disparaît : le « couplage » passait surtout par les muscles, visibles dans l'EEG et agissant sur le cœur |
+| Alignement contrastif cerveau-cœur (414 sessions, AUC de retrouver la bonne fenêtre) | brut 0,615 ; nettoyé 0,616 ; autre personne 0,503 | Le modèle retrouve la bonne fenêtre du corps dans 61,5 % des cas (hasard : 50 %), et pas chez une autre personne |
+| Le même, avec respiration seule | 0,908 | La respiration seule suffit à 0,908 : elle domine la synchronie cerveau-corps |
+| Le même, après retrait du muscle et de la respiration | 0,535 [0,531 ; 0,540] : un couplage reste | Sans muscle ni respiration, un petit couplage reste |
+| Potentiel évoqué cardiaque contre l'arousal (20 625 essais, 251 personnes) | −0,041 [−0,108 ; +0,027] : aucun effet, ni dans les témoins, ni par région | Le potentiel évoqué cardiaque ne suit pas l'émotion |
+| Modèle SDG de Candia-Rivera (40 tests par famille, 20 878 essais, 251 personnes) | aucun test ne résiste à Holm, même dans sa famille | Le modèle de la littérature ne montre rien ici |
+| Exposants 1/f du cerveau et du cœur, entre personnes (241 personnes) | β = −0,157 [−0,266 ; −0,037], r = −0,15 | Les personnes au spectre cérébral plus raide ont un spectre cardiaque un peu plus plat |
+| Les mêmes, d'un jour à l'autre | +0,050 [−0,108 ; +0,226] | Ce lien n'est pas stable d'un jour à l'autre : fragile |
+| Les mêmes, par blocs de 3 min, et leur lien avec l'arousal | interaction +0,010 [−0,030 ; +0,051] | Les deux pentes ne se rapprochent pas plus quand l'émotion est intense |
 
 À retenir :
 - Le cerveau prédit un peu le cœur, au-delà de la vidéo, mais l'essentiel passe par le muscle.
@@ -162,16 +162,16 @@ La respiration ne suit pas l'arousal à l'intérieur des personnes (fréquence +
 Exactitude équilibrée (0,5 = hasard), régression logistique, plis faits de personnes et de vidéos
 entières, nul par permutation.
 
-| Signaux | Exactitude équilibrée | AUC |
-|---|---|---|
-| Cœur et peau | 0,527 [0,516 ; 0,536] | 0,536 |
-| Tout le corps | 0,524 [0,515 ; 0,534] | 0,534 |
-| Yeux | 0,508 [0,499 ; 0,516] | 0,509 |
-| Exposant et offset | 0,506 [0,497 ; 0,515] | 0,508 |
-| Puissance par bande | 0,519 [0,511 ; 0,527] | 0,524 |
-| Tout l'EEG | 0,519 [0,510 ; 0,529] | 0,523 |
-| Tous les signaux | 0,535 [0,525 ; 0,545] | 0,548 |
-| **Connaître la vidéo seulement** | **0,697 [0,683 ; 0,710]** | **0,770** |
+| Signaux | Exactitude équilibrée | AUC | Interprétation |
+|---|---|---| --- |
+| Cœur et peau | 0,527 [0,516 ; 0,536] | 0,536 | Le meilleur signal seul fait à peine mieux que pile ou face |
+| Tout le corps | 0,524 [0,515 ; 0,534] | 0,534 | Le corps entier n'apporte pas plus que le cœur et la peau |
+| Yeux | 0,508 [0,499 ; 0,516] | 0,509 | Les yeux ne prédisent rien |
+| Exposant et offset | 0,506 [0,497 ; 0,515] | 0,508 | L'exposant seul ne prédit rien chez une personne inconnue |
+| Puissance par bande | 0,519 [0,511 ; 0,527] | 0,524 | Les bandes de fréquence classiques, presque rien |
+| Tout l'EEG | 0,519 [0,510 ; 0,529] | 0,523 | Tout l'EEG, presque rien |
+| Tous les signaux | 0,535 [0,525 ; 0,545] | 0,548 | Tout réunir aide à peine : on atteint le plafond de ces signaux |
+| **Connaître la vidéo seulement** | **0,697 [0,683 ; 0,710]** | **0,770** | Savoir quelle vidéo a été vue fait bien mieux que tous les capteurs : l'intensité est en grande partie fixée par la vidéo |
 
 - Un protocole négligent (plis mêlant les personnes, sans grouper) gonfle l'EEG de 0,519 à 0,543, et
   « tous les signaux » de 0,535 à 0,544.
@@ -181,51 +181,51 @@ entières, nul par permutation.
 
 Exactitude équilibrée sur les mêmes 10 247 essais (215 personnes), plis de personnes entières.
 
-| Modèle | Exactitude équilibrée | AUC |
-|---|---|---|
-| Deux signaux (cœur et peau), le repli | 0,526 [0,516 ; 0,536] | 0,536 |
-| 24 mesures par essai | 0,539 [0,530 ; 0,549] | 0,549 |
-| Cerveau seul (encodeur appris) | 0,518 [0,509 ; 0,527] | 0,522 |
-| Corps seul (encodeurs appris) | 0,534 [0,524 ; 0,544] | 0,549 |
-| Multimodal (cerveau, cœur, respiration, peau) | 0,536 [0,526 ; 0,546] | 0,553 |
-| Multimodal, alignement sur plus d'enregistrements | 0,548 [0,539 ; 0,558] | 0,566 |
-| Le même, moyenne de cinq graines (base des variantes) | 0,554 | |
-| Moyenne avec la régression sur les mesures | 0,559 [0,549 ; 0,569] | |
+| Modèle | Exactitude équilibrée | AUC | Interprétation |
+|---|---|---| --- |
+| Deux signaux (cœur et peau), le repli | 0,526 [0,516 ; 0,536] | 0,536 | Le modèle de secours, quand les autres capteurs manquent |
+| 24 mesures par essai | 0,539 [0,530 ; 0,549] | 0,549 | Des mesures simples font aussi bien que les encodeurs appris |
+| Cerveau seul (encodeur appris) | 0,518 [0,509 ; 0,527] | 0,522 | Le cerveau seul, même avec un encodeur appris, prédit presque rien |
+| Corps seul (encodeurs appris) | 0,534 [0,524 ; 0,544] | 0,549 | Le corps porte l'essentiel de ce qui est prévisible |
+| Multimodal (cerveau, cœur, respiration, peau) | 0,536 [0,526 ; 0,546] | 0,553 | Combiner les modalités n'aide presque pas |
+| Multimodal, alignement sur plus d'enregistrements | 0,548 [0,539 ; 0,558] | 0,566 | Un pré-entraînement plus large aide un peu |
+| Le même, moyenne de cinq graines (base des variantes) | 0,554 | | Référence de comparaison des variantes |
+| Moyenne avec la régression sur les mesures | 0,559 [0,549 ; 0,569] | | Le meilleur score atteint, encore loin de la vidéo seule (0,697) |
 
 Changements testés un à un (écart avec la référence, IC 95 %) :
 
-| Changement | Écart | Livré ? |
-|---|---|---|
-| Alignement sur plus d'enregistrements (les nôtres et l'exploration) | +0,012 [+0,001 ; +0,023] | oui, le 13/11 |
-| Le même, vérifié sur cinq nouvelles graines | de +0,005 à +0,016 selon la graine | règle remplie |
-| Moyenne de cinq graines | +0,009 [+0,004 ; +0,014] | oui, le 13/11 |
-| Encodeurs entraînés avec les notes | −0,000 [−0,011 ; +0,010] | non |
-| Puissance par électrode | +0,000 [−0,011 ; +0,012] | non |
-| Jeu externe BBBD en plus | −0,009 [−0,019 ; +0,001] (contre l'alignement retenu) | non |
-| Seuil propre à chaque personne | +0,004 [−0,001 ; +0,008] | non |
-| Alignement trois fois plus long | −0,004 [−0,012 ; +0,005] | non |
-| Alignement entre personnes sur la même vidéo | −0,006 [−0,013 ; +0,001] | non |
-| Régression sur l'ordre des notes | +0,004 [−0,002 ; +0,010] | oui le 14/11, par décision de l'équipe |
-| Moyenne avec la régression sur les mesures | +0,005 [−0,002 ; +0,013] | oui le 14/11, par décision de l'équipe |
-| Objectif propre à chaque modalité | +0,000 [−0,009 ; +0,010] | non |
-| Modalité abandonnée au hasard | −0,008 [−0,016 ; +0,001] | non |
-| Corps lu 2 s après le cerveau | −0,003 [−0,012 ; +0,006] | non |
-| Cœur par HuBERT-ECG, figé | −0,000 [−0,009 ; +0,009] | non |
-| Cœur par HuBERT-ECG, deux couches réentraînées | −0,003 [−0,012 ; +0,007] | non |
-| Cœur, respiration, peau pré-entraînés (HuBERT-ECG, Mantis), figés | +0,011 [−0,000 ; +0,022] | non (l'IC touche 0) |
-| Respiration et peau par Mantis, notre cœur | +0,001 [−0,008 ; +0,011] | non |
-| Les trois pré-entraînés, deux couches réentraînées | +0,006 [−0,005 ; +0,016] | non |
-| Les trois pré-entraînés, adaptateurs LoRA (rang 4) sur les deux mêmes couches | +0,009 [−0,001 ; +0,020] | non |
-| Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne (gardé dans 11 groupes sur 25) | −0,001 [−0,007 ; +0,005] ; partout, pour information : −0,002 [−0,009 ; +0,005] | non |
+| Changement | Écart | Livré ? | Interprétation |
+|---|---|---| --- |
+| Alignement sur plus d'enregistrements (les nôtres et l'exploration) | +0,012 [+0,001 ; +0,023] | oui, le 13/11 | Petit gain retenu |
+| Le même, vérifié sur cinq nouvelles graines | de +0,005 à +0,016 selon la graine | règle remplie | Gain confirmé sur de nouvelles graines |
+| Moyenne de cinq graines | +0,009 [+0,004 ; +0,014] | oui, le 13/11 | Moyenner plusieurs entraînements stabilise un peu |
+| Encodeurs entraînés avec les notes | −0,000 [−0,011 ; +0,010] | non | Les notes n'aident pas l'encodeur |
+| Puissance par électrode | +0,000 [−0,011 ; +0,012] | non | Plus de détail spatial n'aide pas |
+| Jeu externe BBBD en plus | −0,009 [−0,019 ; +0,001] (contre l'alignement retenu) | non | Un jeu externe n'aide pas |
+| Seuil propre à chaque personne | +0,004 [−0,001 ; +0,008] | non | Pas de gain confirmé |
+| Alignement trois fois plus long | −0,004 [−0,012 ; +0,005] | non | Pas de gain |
+| Alignement entre personnes sur la même vidéo | −0,006 [−0,013 ; +0,001] | non | Pas de gain |
+| Régression sur l'ordre des notes | +0,004 [−0,002 ; +0,010] | oui le 14/11, par décision de l'équipe | Gain non confirmé, retenu par choix de l'équipe |
+| Moyenne avec la régression sur les mesures | +0,005 [−0,002 ; +0,013] | oui le 14/11, par décision de l'équipe | Gain non confirmé, retenu par choix de l'équipe |
+| Objectif propre à chaque modalité | +0,000 [−0,009 ; +0,010] | non | Pas de gain |
+| Modalité abandonnée au hasard | −0,008 [−0,016 ; +0,001] | non | Pas de gain |
+| Corps lu 2 s après le cerveau | −0,003 [−0,012 ; +0,006] | non | Décaler le corps ne fait rien gagner |
+| Cœur par HuBERT-ECG, figé | −0,000 [−0,009 ; +0,009] | non | Un encodeur cardiaque pré-entraîné n'aide pas |
+| Cœur par HuBERT-ECG, deux couches réentraînées | −0,003 [−0,012 ; +0,007] | non | Même réentraîné, pas de gain |
+| Cœur, respiration, peau pré-entraînés (HuBERT-ECG, Mantis), figés | +0,011 [−0,000 ; +0,022] | non (l'IC touche 0) | Gain possible mais non établi |
+| Respiration et peau par Mantis, notre cœur | +0,001 [−0,008 ; +0,011] | non | Pas de gain |
+| Les trois pré-entraînés, deux couches réentraînées | +0,006 [−0,005 ; +0,016] | non | Pas de gain |
+| Les trois pré-entraînés, adaptateurs LoRA (rang 4) sur les deux mêmes couches | +0,009 [−0,001 ; +0,020] | non | Gain possible mais non établi |
+| Fenêtres qui se recouvrent retirées des négatifs, choisi dans une boucle interne (gardé dans 11 groupes sur 25) | −0,001 [−0,007 ; +0,005] ; partout, pour information : −0,002 [−0,009 ; +0,005] | non | Pas de gain |
 
 Trois changements de l'entraînement, jugés contre la référence réentraînée sur la carte graphique (0,551),
 choisis pour chaque groupe dans une boucle interne sur les seuls participants d'entraînement :
 
-| Changement | Gardé dans | Écart (score honnête) | Partout, pour information |
-|---|---|---|---|
-| Montée puis cosinus du pas, décroissance des poids de 0,05 | 11 groupes sur 25 | −0,002 [−0,008 ; +0,005] | −0,003 [−0,011 ; +0,006] |
-| Négatifs pris dans toutes les sessions du lot, sauf même vidéo | 11 groupes sur 25 | +0,005 [−0,001 ; +0,010] | −0,003 [−0,010 ; +0,005] |
-| Perte sigmoïde (SigLIP) à la place de la perte softmax | 10 groupes sur 25 | −0,002 [−0,008 ; +0,004] | −0,005 [−0,014 ; +0,004] |
+| Changement | Gardé dans | Écart (score honnête) | Partout, pour information | Interprétation |
+|---|---|---|---| --- |
+| Montée puis cosinus du pas, décroissance des poids de 0,05 | 11 groupes sur 25 | −0,002 [−0,008 ; +0,005] | −0,003 [−0,011 ; +0,006] | Pas de gain |
+| Négatifs pris dans toutes les sessions du lot, sauf même vidéo | 11 groupes sur 25 | +0,005 [−0,001 ; +0,010] | −0,003 [−0,010 ; +0,005] | Pas de gain établi |
+| Perte sigmoïde (SigLIP) à la place de la perte softmax | 10 groupes sur 25 | −0,002 [−0,008 ; +0,004] | −0,005 [−0,014 ; +0,004] | Pas de gain |
 
 Aucun ne remplit la règle ; le modèle livré reste inchangé.
 
@@ -249,10 +249,10 @@ Sources des encodeurs externes :
 
 ## 9. Combien de tests, et lesquels résistent
 
-| | Tests | p < 0,05 | Holm dans la famille | Holm sur tous |
-|---|---|---|---|---|
-| Confirmatoires | 10 | 8 | (sans correction, prévu ainsi) | |
-| Exploratoires (43 familles) | 371 | 174 | 82 | 26 |
+| | Tests | p < 0,05 | Holm dans la famille | Holm sur tous | Interprétation |
+|---|---|---|---|---| --- |
+| Confirmatoires | 10 | 8 | (sans correction, prévu ainsi) | | Les hypothèses écrites à l'avance : 8 tests sur 10 significatifs |
+| Exploratoires (43 familles) | 371 | 174 | 82 | 26 | Sur 371 tests, environ 19 sortiraient par hasard ; les 26 qui résistent à la correction la plus stricte sont les résultats à croire |
 
 Les 26 tests qui résistent à Holm sur tous les tests exploratoires portent sur trois choses :
 1. H3 et ses contrôles (respiration, oscillations, yeux, fuite cardiaque, jour) ;
