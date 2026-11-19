@@ -6,6 +6,7 @@ then rename) next to a manifest that records the settings, the code version and 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -87,8 +88,11 @@ def _jsonable(x):
 def code_version() -> str:
     """Short git SHA of the repository ("-dirty" if tracked files changed), or "unknown"."""
     try:
+        # GIT_OPTIONAL_LOCKS=0: reading the version must never write .git/index.lock, which would
+        # block a commit running at the same time (or stay behind where deleting is not allowed)
         out = subprocess.run(["git", "describe", "--always", "--dirty", "--exclude=*"], cwd=REPO,
-                             capture_output=True, text=True, check=True, timeout=10).stdout.strip()
+                             capture_output=True, text=True, check=True, timeout=10,
+                             env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}).stdout.strip()
         return out or "unknown"
     except (OSError, subprocess.SubprocessError):
         return "unknown"

@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stimulus import audit, expectation, features, models, personal, semantic, targets
+from stimulus import audio, audit, expectation, features, models, personal, semantic, targets
 from stimulus.config import Config
 from stimulus.tables import (REPO, load_labels, load_split, load_videos, rated, write_csv, write_json,
                              write_manifest)
@@ -260,8 +260,102 @@ def run_personal(a, cfg: Config) -> None:
                  r["clip"]["slope"], *r["clip"]["ci"], r["personal"]["slope"], *r["personal"]["ci"], r["n_trials"])
 
 
+def run_audio(a, cfg: Config) -> None:
+    """Q1b input: seven sound features per clip over the analysed window (stimulus/audio.py)."""
+    table = audio.extract_all(load_videos(a.data), a.data, cfg)
+    write_csv(table, a.out / "clip_audio.csv")
+    ok = table[table.error == ""]
+    write_manifest(a.out, "audio", cfg, {"data": a.data},
+                   {"n_clips": len(table), "n_failed": int((table.error != "").sum()),
+                    "n_without_soundtrack": int((~ok.has_audio.astype(bool)).sum())})
+    log.info("audio: %d clips, %d failed, %d without soundtrack", len(table), int((table.error != "").sum()),
+             int((~ok.has_audio.astype(bool)).sum()))
+
+
+def run_probe(a, cfg: Config) -> None:
+    """Q1c input: the zero-shot score of each clip, from its CLIP embedding and the frozen texts."""
+    images = semantic.load_embeddings(a.out / "clip_embeddings.npz")
+    encoder = semantic.ClipEncoder(a.model or cfg.clip_model)
+    high = encoder.encode_text([cfg.prompt_template.format(t) for t in cfg.prompts_high])
+    low = encoder.encode_text([cfg.prompt_template.format(t) for t in cfg.prompts_low])
+    scores = semantic.zero_shot_scores(images, high, low)
+    write_csv(scores.rename_axis("video").reset_index(), a.out / "clip_zeroshot.csv")
+    write_manifest(a.out, "probe", cfg, {"embeddings": a.out / "clip_embeddings.npz"},
+                   {"model": encoder.name, "n_clips": int(len(scores))})
+    log.info("zero-shot scores: %d clips", len(scores))
+
+
+def run_q1bc(a, cfg: Config) -> None:
+    """Q1b (sound) and Q1c (zero-shot probe), on the clips, targets, folds and seeds of Q1.
+
+    Rules, written on 19 Nov 2026 before any code (stimulus/README.md):
+      Q1b  sound adds to image and meaning if the 95 % paired-bootstrap interval of
+           r(both + audio) - r(both) is above 0; `audio` alone is reported with its interval and p.
+      Q1c  the model knows what arouses people if r(zero-shot score, evaluation raters) has a 95 %
+           bootstrap interval above 0 and a permutation p < 0.05.
+      The p of `audio` and of the zero-shot score are Holm-corrected together.
+    """
+    split = load_split(a.split)
+    labels = rated(load_labels(a.data), cfg.rating)
+    fit = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters)
+    ev = targets.clip_targets(labels, split[cfg.eval_subset], cfg.rating, cfg.center_ratings, cfg.min_raters)
+    f = pd.read_csv(a.out / "clip_features.csv").set_index("video")
+    s = pd.read_csv(a.out / "clip_audio.csv").set_index("video")
+    zs = pd.read_csv(a.out / "clip_zeroshot.csv").set_index("video").zero_shot
+    clips = fit.index.intersection(ev.index)
+    q1_clips = clips.intersection(f.index[f[features.FEATURES].notna().all(axis=1)])
+    q1_clips = q1_clips.intersection(semantic.load_embeddings(a.out / "clip_embeddings.npz").index).sort_values()
+    clips = q1_clips.intersection(s.index[s[audio.AUDIO_FEATURES].notna().all(axis=1)]).intersection(zs.index)
+    clips = clips.sort_values()
+    themes = _themes(clips, a, cfg).to_numpy()
+    y_fit, y_eval = fit.loc[clips, "target"].to_numpy(), ev.loc[clips, "target"].to_numpy()
+    x_audio = s.loc[clips, audio.AUDIO_FEATURES].to_numpy(float)
+    x_both = _design("both", clips, a)
+
+    res_audio = models.evaluate(x_audio, y_fit, y_eval, cfg, groups=themes)
+    pred_audio = res_audio.pop("prediction")
+    pred_both = models.out_of_fold(x_both, y_fit, cfg, groups=themes)
+    pred_both_audio = models.out_of_fold(np.hstack([x_both, x_audio]), y_fit, cfg, groups=themes)
+    added = models.compare(pred_both_audio, pred_both, y_eval, cfg.n_boot, cfg.seed)
+
+    score = zs.loc[clips].to_numpy(float)
+    r_zs = models._r(score, y_eval)
+    lo, hi = models.bootstrap_r(score, y_eval, cfg.n_boot, cfg.seed)
+    rng = np.random.default_rng(cfg.seed + 1)
+    null = np.array([models._r(rng.permutation(score), y_eval) for _ in range(cfg.n_perm)])
+    zero_shot = {"r": r_zs, "ci": [lo, hi], "p_perm": float((1 + np.sum(null >= r_zs)) / (cfg.n_perm + 1)),
+                 "spearman": float(pd.Series(score).corr(pd.Series(y_eval), method="spearman")),
+                 "prompts_high": list(cfg.prompts_high), "prompts_low": list(cfg.prompts_low),
+                 "template": cfg.prompt_template}
+    adjusted = models.holm({"audio": res_audio["p_perm"], "zero_shot": zero_shot["p_perm"]})
+    res_audio["p_holm"], zero_shot["p_holm"] = adjusted["audio"], adjusted["zero_shot"]
+    res_audio["supported"] = models.decide(res_audio, "p_holm")
+    zero_shot["supported"] = models.decide(zero_shot, "p_holm")
+
+    result = {"questions": {"Q1b": "does the soundtrack add to image and meaning, for unseen themes?",
+                            "Q1c": "does a vision-language model know what arouses people, with no training?"},
+              "config_frozen_on": "2026-11-19", "n_clips": int(len(clips)), "n_clips_q1": int(len(q1_clips)),
+              "n_themes": int(len(set(themes))),
+              "n_without_soundtrack": int((~s.loc[clips, "has_audio"].astype(bool)).sum()),
+              "q1b": {"audio_alone": res_audio,
+                      "both": {"r": models._r(pred_both, y_eval)},
+                      "both_audio": {"r": models._r(pred_both_audio, y_eval)},
+                      "added_by_sound": {**added, "supported": bool(added["ci"][0] > 0)}},
+              "q1c": {"zero_shot": zero_shot}}
+    preds = pd.DataFrame({"video": clips, "target_eval": y_eval, "pred_audio": pred_audio, "pred_both": pred_both,
+                          "pred_both_audio": pred_both_audio, "zero_shot": score})
+    write_csv(preds, a.out / "clip_predictions_q1b.csv")
+    write_json(result, a.out / "stimulus_q1b.json")
+    write_manifest(a.out, "q1bc", cfg, {"data": a.data, "split": a.split})
+    log.info("Q1b audio alone r=%.3f [%.3f, %.3f] p_holm=%.3g", res_audio["r"], *res_audio["ci"], res_audio["p_holm"])
+    log.info("Q1b both %.3f -> both+audio %.3f, difference %.3f [%.3f, %.3f]", result["q1b"]["both"]["r"],
+             result["q1b"]["both_audio"]["r"], added["difference"], *added["ci"])
+    log.info("Q1c zero-shot r=%.3f [%.3f, %.3f] p_holm=%.3g", r_zs, lo, hi, zero_shot["p_holm"])
+
+
 STEPS = {"audit": run_audit, "features": run_features, "embed": run_embed, "expect": run_expect,
          "predict": run_predict, "plot": run_plot,
+         "audio": run_audio, "probe": run_probe, "q1bc": run_q1bc,
          "personal": run_personal}
 
 

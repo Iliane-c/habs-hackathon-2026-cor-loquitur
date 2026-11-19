@@ -173,6 +173,24 @@ Draw the figure of Q1 from the outputs of `predict`.
 python -m stimulus plot
 ```
 
+Q1b input: measure the soundtrack of the 10 seconds shown (loudness, its peaks and changes, silences, sudden sounds, brightness). Needs `ffmpeg`.
+
+```bash
+python -m stimulus audio --config config/stimulus_v2.json
+```
+
+Q1c input: ask CLIP, with no training and no rating, whether each clip looks more like the "high arousal" or the "low arousal" descriptions of `config/stimulus_v2.json`. Needs torch, like `embed` (on an Intel Mac, in the same separate environment).
+
+```bash
+python -m stimulus probe --config config/stimulus_v2.json
+```
+
+Q1b and Q1c: test the sound and the zero-shot score on the clips, targets and folds of Q1, once, with the rules written on 19 Nov 2026.
+
+```bash
+python -m stimulus q1bc --config config/stimulus_v2.json
+```
+
 Q3: does each signal follow the clip's part of arousal or the person's own part? Needs the team's confirmation tables.
 
 ```bash
@@ -416,6 +434,7 @@ stimulus/
   audit.py        on-screen duration of the clips from the session metadata
   models.py       Q1: out-of-fold ridge (folds by clip or by theme), bootstrap, permutation, Holm, paired comparison
   cli.py          python -m stimulus <step>
+  audio.py        Q1b: seven sound features of the soundtrack shown, through ffmpeg
   personal.py     Q3: clip part vs personal part of arousal, pigeonhole bootstrap
 tests/stimulus/   synthetic clips and tables with known answers
 ```

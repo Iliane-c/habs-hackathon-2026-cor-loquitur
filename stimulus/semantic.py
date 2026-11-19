@@ -49,6 +49,24 @@ class ClipEncoder:
             out = self.model.get_image_features(**inputs)
         return out.float().cpu().numpy()
 
+    def encode_text(self, texts: list[str]) -> np.ndarray:
+        """Text embeddings in the same space as the image embeddings (for the zero-shot probe)."""
+        with self._torch.no_grad():
+            inputs = self.processor(text=texts, return_tensors="pt", padding=True).to(self.device)
+            out = self.model.get_text_features(**inputs)
+        return out.float().cpu().numpy()
+
+
+def zero_shot_scores(images: pd.DataFrame, high: np.ndarray, low: np.ndarray) -> pd.Series:
+    """Q1c: mean cosine similarity of each clip to the high-arousal texts minus the low-arousal ones.
+
+    `images` holds one clip embedding per row (index: video); `high` and `low` one text embedding per
+    row. No model is fitted and no rating is used."""
+    unit = lambda m: m / np.linalg.norm(m, axis=1, keepdims=True)
+    z = unit(images.to_numpy(float))
+    score = (z @ unit(np.asarray(high, float)).T).mean(axis=1) - (z @ unit(np.asarray(low, float)).T).mean(axis=1)
+    return pd.Series(score, index=images.index, name="zero_shot")
+
 
 def frame_times(duration_s: float, cfg: Config) -> np.ndarray:
     """Centres of n_semantic_frames equal slices of the analysed window."""
