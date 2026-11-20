@@ -76,3 +76,19 @@ def test_logit_mean_is_compared_with_the_combined_model():
     out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
                           session=who.copy(), logit=True)
     assert out["candidate"] == "logit" and "logit_minus_combined" in out
+
+
+def test_ranked_regressions_are_compared_with_the_combined_model():
+    rng = np.random.default_rng(4)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400)
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=who.copy(),
+                          ranked=True)
+    assert out["candidate"] == "ranked" and "ranked_minus_combined" in out
+    assert out["models"]["ranked"]["balanced_accuracy"] > 0.6

@@ -49,6 +49,16 @@ and before its own run (docs/ETAT_DE_L_ART.md, part 15): the four members averag
 (probabilities clipped to 0.001 .. 0.999), back to a probability, then the session shift. No parameter
 is estimated. Reference: the combined model. Rule: delivered only if `logit` minus `combined` is
 positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The eighteenth test.
+Order of the ratings (`--session-shift --ranked BODY_EMB`), written on 20 November before its run
+(docs/ETAT_DE_L_ART.md, part 15.3). The regressions of the combined model learn two classes. Here the
+three regressions (fusion, body, logistic) learn the order of the ratings within each training
+participant instead (rank_scores of analysis/ranking.py, as tested alone on 14 November: +0.004, rule
+not met); the boosting is unchanged, then the mean and the session shift. No encoder changes: the
+inputs of the regressions are those kept by pretrain_seeds.py --embeddings (fusion: the seed files
+already given; body: BODY_EMB, the combined body run again with --embeddings,
+pretrain_seeds_combined_emb and pretrain_seeds_combined_emb_new). Reference: the combined model, with
+the two-class probabilities of those same files. Rule: delivered only if `ranked` minus `combined` is
+positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The nineteenth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -108,7 +118,7 @@ def learned(members: np.ndarray, y: np.ndarray, who: np.ndarray, session: np.nda
 
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
               seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
-              logit: bool = False) -> dict:
+              logit: bool = False, ranked: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -126,6 +136,31 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     if session is not None:
         proba["combined"] = shift(proba["stack"], session)
     chosen = None
+    if ranked:
+        assert session is not None, "the order of the ratings needs the session shift"
+        from ranking import rank_scores
+        rating = np.asarray(first["rating"], float)
+
+        def order(runs):
+            out = []
+            for r in runs.values():
+                p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
+                for k in range(len(r["emb_" + MODEL])):
+                    train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
+                    p[test] = rank_scores(r["emb_" + MODEL][k].astype(float), rating, who, train, test)
+                out.append(p)
+            return np.mean(out, axis=0)
+
+        def order_measures():
+            out = []
+            for r in fusion.values():
+                p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
+                for k in np.unique(fold):
+                    train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
+                    p[test] = rank_scores(x, rating, who, train, test)
+                out.append(p)
+            return np.mean(out, axis=0)
+        proba["ranked"] = shift((order(fusion) + order(body) + order_measures() + proba["boosting"]) / 4, session)
     if logit:
         assert session is not None, "the logit mean needs the session shift"
         q = np.clip(np.vstack([proba[m] for m in ("fusion", "logistic", "boosting", "body")]), 1e-3, 1 - 1e-3)
@@ -143,8 +178,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = "combined" if weights or logit else "reference"
+    cand = "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = "combined" if weights or logit or ranked else "reference"
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
@@ -177,6 +212,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--session-shift", action="store_true", help="the combined candidate (see the docstring)")
     p.add_argument("--learned-weights", action="store_true", help="weights chosen in an inner loop (see the docstring)")
     p.add_argument("--logit-mean", action="store_true", help="the members averaged as logits (see the docstring)")
+    p.add_argument("--ranked", action="store_true", help="the regressions learn the order of the ratings (see the docstring)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
@@ -186,7 +222,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     assert np.array_equal(y, first["y"]) and np.array_equal(who, first["who"]), "not the trials of the seed files"
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
-                         weights=a.learned_weights, logit=a.logit_mean)}
+                         weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 
