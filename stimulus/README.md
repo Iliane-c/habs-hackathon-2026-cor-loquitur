@@ -33,6 +33,7 @@ Every analysis on the confirmation participants comes after the team's single co
 | **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
 | **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`config/stimulus_v2.json`): see below |
 | **Q1c** | Does a vision-language model already know what arouses people, **with no training and no rating**? | `stimulus_q1b.json` | Written 19 Nov 2026, before any text code: see below |
+| **Q3c** | Does the body still follow the clip once its light, motion, cuts and loudness are accounted for? Does the pupil follow arousal once luminance is accounted for? | `q3_personal_raters_lowlevel.json` | Written 20 Nov 2026, before any code: see below |
 | **Q3** | Do brain and body follow the part of arousal the clip sets, or the person's own part? Needs a per-trial table of the team. | `q3_personal_<clip part>.json` | Written 18 Nov 2026, before any run: exponent primary; a signal follows a part when the interval of its slope excludes 0 and its Holm-corrected bootstrap *p* < 0.05 |
 | **Q4a** | How often does the felt emotion match the expected one, by emotion and theme, compared with chance for the same person? | `expectation.json` | Observed congruence above the 97.5th percentile of the within-person shuffle |
 
@@ -68,6 +69,36 @@ to the high descriptions minus that to the low ones.
 
 The permutation *p* of `audio` and of the zero-shot score are Holm-corrected together. The prompts
 above were chosen before any text embedding was computed and will not be changed after the run.
+
+### Q3c, written on 20 November 2026 before any code or run
+
+**Why.** Q3 found that skin conductance, breathing rate and breathing amplitude follow the clip's
+part of arousal. A clip can move the body through its physical properties as well as through what
+it means: the pupil answers luminance far more than emotion (correcting for it raised the pupil's
+prediction of arousal from *r* = 0.26 to 0.65 in Pansara et al. 2025; Raiturkar et al. 2016), and
+picture motion raises both rated arousal and skin conductance (Detenber, Simons & Bennett 1998).
+
+**Design.** Exactly Q3 (`--sessions`, clip part from the other raters, same trials, bootstrap,
+seeds and Holm over the six signals), with seven physical properties of each clip added as
+covariates, centred within person, all fixed now from the features already computed:
+luminance mean (`lum_mean`), luminance change from the first to the last 2 s (`lum_change`),
+contrast (`contrast`), motion (`motion`), shot cuts per second (`cuts_per_s`), loudness
+(`loud_mean`) and the rate of sudden sounds (`onset_rate`). No other set will be tried.
+
+**Rules.**
+- Primary, for the three signals that followed the clip in Q3 (skin conductance, breathing rate,
+  breathing amplitude): the clip's part **survives the physical control** if its slope keeps its
+  sign with an interval excluding 0 and a Holm-corrected *p* < 0.05. The ratio of the slope with
+  and without the covariates is reported as a description.
+- Secondary, for the pupil: it **follows arousal once luminance is accounted for** if its clip or
+  personal slope has an interval excluding 0 and a Holm-corrected *p* < 0.05.
+- The other signals and the personal parts are reported, with the same rule.
+
+**How it will be read.** Physical properties are partly how a film evokes emotion, not only a
+nuisance: if the clip's part survives, the body follows what the clip means beyond its light,
+motion and sound; if it does not, the body's response to the clip cannot be told apart from its
+physical properties at this scale, which is a limit, not evidence that no emotion is involved.
+This analysis is exploratory and run once.
 
 Other questions that need the team's per-trial tables (Q2: clip content against brain and body on
 the folds of `decode.py`; Q4b–c: physiology of incongruent trials; control of low-level confounds
@@ -603,6 +634,8 @@ tests/stimulus/   synthetic clips and tables with known answers
 
 - Armstrong, K. L., & Cutting, J. E. (2023). On the physical variables filmmakers use to engage
   viewers. *Psychology of Aesthetics, Creativity, and the Arts*, 17(5), 541–552.
+- Detenber, B. H., Simons, R. F., & Bennett, G. G. (1998). Roll 'em!: The effects of picture motion
+  on emotional responses. *Journal of Broadcasting & Electronic Media*, 42(1), 113–127.
 - Gerster et al. (2026), on stimulus recognition inflating emotion decoding in FACED; cited by the
   dataset paper (`docs/Dataset_Paper.pdf`, Introduction).
 - Hasler, D., & Süsstrunk, S. (2003). Measuring colourfulness in natural images. *Proc. SPIE* 5007.
@@ -614,3 +647,6 @@ tests/stimulus/   synthetic clips and tables with known answers
 - On the use of vision-language models for visual sentiment analysis: a study on CLIP. arXiv:2310.12062.
 - Organization of valence and arousal in vision-language representations of built environments
   (EMOIS). arXiv:2609.06870.
+- Raiturkar, P., Kleinsmith, A., Keil, A., Banerjee, A., & Jain, E. (2016). Decoupling light reflex
+  from pupillary dilation to measure emotional arousal in videos. *ACM Symposium on Applied
+  Perception*, 89–96.
