@@ -253,6 +253,10 @@ recentrage par séance. Contre la moyenne livrée : +0,008 [+0,001 ; +0,016] sur
 (0,561 contre 0,553) et +0,010 [+0,003 ; +0,018] sur les graines 6 à 10 (0,562 contre 0,552).
 **La règle est remplie sur les deux séries.** Le recentrage par séance n'y ajoute rien (moyenne seule :
 0,562 et 0,563) ; le gain vient du nouveau membre (0,559 et 0,564 seul).
+Le modèle combiné est donc livré (20/11) : `deliver/combined.py`, entraîné par
+`deliver/train_combined.py` sur tous les participants d'entraînement. Les poids de HuBERT-ECG et de
+Mantis sont téléchargés au lancement ; sans eux, la chaîne livrée avant répond. Performance attendue :
+0,561 (validation croisée, graines 1 à 5) ; aucune répétition générale sur des participants mis de côté.
 
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte

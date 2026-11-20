@@ -1,0 +1,65 @@
+"""Tests of deliver/combined.py and of its place in deliver/predict.py: simulated data only."""
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingClassifier
+
+from deliver import combined, predict
+
+
+def test_stacked_averages_the_models_each_trial_has_then_centres_each_session_on_one_half():
+    members = {"a": np.array([0.2, 0.4, 0.9, np.nan, np.nan]), "b": np.array([0.4, np.nan, 0.7, 0.6, np.nan])}
+    session = np.array(["s1", "s1", "s1", "s2", "s2"])
+    p = combined.stacked(members, session)
+    mean = np.array([0.3, 0.4, 0.8])
+    assert np.allclose(p[:3], mean - np.median(mean) + 0.5)
+    assert p[3] == 0.5 and np.isnan(p[4])
+
+
+def _member(rng):
+    w = {}
+    for m, c, k in (("brain", 2, 3), ("heart", 2, 7), ("resp", 1, 7), ("eda", 1, 7)):
+        w.update({f"{m}.conv.0.weight": rng.standard_normal((48, c, k)), f"{m}.conv.0.bias": np.zeros(48),
+                  f"{m}.conv.2.weight": rng.standard_normal((64, 48, k)), f"{m}.conv.2.bias": np.zeros(64),
+                  f"{m}.conv.4.weight": rng.standard_normal((64, 64, 3)), f"{m}.conv.4.bias": np.zeros(64),
+                  f"{m}.out.weight": rng.standard_normal((8, 128)), f"{m}.out.bias": np.zeros(8)})
+    lg = {"scaler_mean": np.zeros(32), "scaler_scale": np.ones(32), "coef": rng.standard_normal(32), "intercept": 0.1}
+    return w, lg
+
+
+def test_the_combined_file_round_trips_and_predicts_every_trial(tmp_path):
+    rng = np.random.default_rng(0)
+    features = ["m1", "m2"]
+    n = 24
+    table = pd.DataFrame({"participant_id": np.repeat(["P1", "P2"], n // 2), "session": np.repeat(["P1_d1", "P2_d1"], n // 2),
+                          "m1": rng.standard_normal(n), "m2": rng.standard_normal(n)})
+    trees = HistGradientBoostingClassifier(max_iter=5).fit(table[features].to_numpy(), np.tile([0, 1], n // 2))
+    blend = {"features": features, "scaler_mean": [0, 0], "scaler_scale": [1, 1], "coef": [1.0, -1.0], "intercept": 0.0}
+    combined.save([_member(rng)] * 2, [_member(rng)], trees, {"blend": blend}, tmp_path / "c.npz", tmp_path / "c.pkl")
+    model = combined.load(tmp_path / "c.npz", tmp_path / "c.pkl")
+    assert len(model["fusion"]["members"]) == 2 and len(model["body"]["members"]) == 1
+    win = {"brain": rng.standard_normal((n, 2, 15)), "heart": rng.standard_normal((n, 2, 60)),
+           "resp": rng.standard_normal((n, 1, 60)), "eda": rng.standard_normal((n, 1, 60))}
+    body = {**win, "heart": rng.standard_normal((n, 2, 3)), "resp": rng.standard_normal((n, 1, 1)),
+            "eda": rng.standard_normal((n, 1, 1))}
+    usable = np.ones(n, bool)
+    p, members = combined.predict(model, table, win, usable, body, usable)
+    assert set(members) == {"fusion", "body", "logistic", "boosting"}
+    assert np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
+    for s in ("P1_d1", "P2_d1"):
+        assert np.isclose(np.median(p[table.session == s]), 0.5)
+
+
+def test_without_its_file_the_combined_model_steps_aside(tmp_path):
+    assert predict.load_combined(tmp_path, tmp_path / "none.npz") == (None, None)
+
+
+def test_when_the_encoders_cannot_be_had_the_delivered_model_answers(tmp_path, monkeypatch):
+    from deliver import body
+    (tmp_path / "c.npz").write_bytes(b"")
+    monkeypatch.setattr(combined, "load", lambda *a, **k: {"meta": {}})
+
+    def offline():
+        raise OSError("no network")
+    monkeypatch.setattr(body, "load_encoders", offline)
+    assert predict.load_combined(tmp_path, tmp_path / "c.npz") == (None, None)
+    assert "no network" in (tmp_path / "failed.tsv").read_text(encoding="utf-8")
