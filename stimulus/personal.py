@@ -23,6 +23,8 @@ Decision rule, written on 18 November 2026 before any run:
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -30,6 +32,15 @@ from stimulus import models
 
 KEYS = ["participant_id", "day", "start_marker"]
 TEAM_SIGNALS = ("exponent", "dhr", "eda", "d_resp_rate", "d_resp_amp", "pupil")   # exponent first: primary
+# Q3c: physical properties of each clip, fixed on 20 Nov 2026 before any code (stimulus/README.md)
+LOWLEVEL = ("lum_mean", "lum_change", "contrast", "motion", "cuts_per_s", "loud_mean", "onset_rate")
+
+
+def add_lowlevel(trials: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
+    """The LOWLEVEL properties of each trial's clip, from clip_features.csv and clip_audio.csv."""
+    clips = pd.read_csv(Path(out_dir) / "clip_features.csv").set_index("video").join(
+        pd.read_csv(Path(out_dir) / "clip_audio.csv").set_index("video"), rsuffix="_audio")
+    return trials.join(clips[list(LOWLEVEL)], on="video")
 
 
 def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame:
@@ -80,15 +91,17 @@ def _wls(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> np.ndarray:
     return np.linalg.lstsq(X[keep] * sw[:, None], y[keep] * sw, rcond=None)[0]
 
 
-def slopes(d: pd.DataFrame, signal: str, order: str | None, n_boot: int, seed: int) -> dict:
-    """Clip and personal slopes of one signal, with pigeonhole-bootstrap intervals."""
-    cols = ["clip_part", "personal_part"] + ([order] if order else [])
-    s = d.dropna(subset=[signal] + cols).copy()
+def slopes(d: pd.DataFrame, signal: str, order: str | None, n_boot: int, seed: int,
+           covariates: tuple[str, ...] = ()) -> dict:
+    """Clip and personal slopes of one signal, with pigeonhole-bootstrap intervals.
+
+    `order` and `covariates` enter the regression centred within person."""
+    extra = ([order] if order else []) + list(covariates)
+    s = d.dropna(subset=[signal, "clip_part", "personal_part"] + extra).copy()
     s["_y"] = _zscore_within(s[signal], s.participant_id)
-    if order:
-        s["_order"] = _within(s[order].astype(float), s.participant_id)
     s = s.dropna(subset=["_y"])
-    X = np.column_stack([np.ones(len(s)), s.clip_part, s.personal_part] + ([s._order] if order else []))
+    X = np.column_stack([np.ones(len(s)), s.clip_part, s.personal_part]
+                        + [_within(s[c].astype(float), s.participant_id) for c in extra])
     y = s._y.to_numpy()
     est = _wls(X, y, np.ones(len(s)))[1:3]
 
@@ -114,9 +127,10 @@ def slopes(d: pd.DataFrame, signal: str, order: str | None, n_boot: int, seed: i
                                     "ci": [float(np.quantile(diff, 0.025)), float(np.quantile(diff, 0.975))]}}
 
 
-def analyse(d: pd.DataFrame, signals: list[str], primary: str, order: str | None, n_boot: int, seed: int) -> dict:
+def analyse(d: pd.DataFrame, signals: list[str], primary: str, order: str | None, n_boot: int, seed: int,
+            covariates: tuple[str, ...] = ()) -> dict:
     """All signals, Holm correction over signals, and the verdicts of the decision rule."""
-    out = {name: slopes(d, name, order, n_boot, seed) for name in signals}
+    out = {name: slopes(d, name, order, n_boot, seed, covariates) for name in signals}
     for part in ("clip", "personal"):
         adjusted = models.holm({name: r[part]["p_boot"] for name, r in out.items()})
         for name, r in out.items():

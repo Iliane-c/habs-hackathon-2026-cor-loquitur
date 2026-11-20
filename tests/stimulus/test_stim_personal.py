@@ -75,3 +75,13 @@ def test_cli_reads_the_team_sessions_through_their_loader(dataset, tmp_path, mon
               "--split", str(tmp_path / "split.json"), "--sessions", str(tmp_path)])
     q3 = json.loads((out / "q3_personal_raters.json").read_text())
     assert list(q3["signals"]) == list(personal.TEAM_SIGNALS) and q3["primary_signal"] == "exponent"
+
+
+def test_a_physical_covariate_takes_over_a_clip_effect_it_explains():
+    t, clip = _trials(seed=2)
+    t["motion"] = t.video.map(clip) + np.random.default_rng(2).normal(0, 0.3, len(t))   # a clip property tied to arousal
+    t["body"] = 0.6 * t.motion + np.random.default_rng(3).normal(0, 1, len(t))          # the body follows motion only
+    d = personal.decompose(t, clip, "rating_arousal")
+    plain = personal.analyse(d, ["body"], "body", None, 200, 0)["body"]
+    ctrl = personal.analyse(d, ["body"], "body", None, 200, 0, covariates=("motion",))["body"]
+    assert plain["follows_clip"] and not ctrl["follows_clip"]

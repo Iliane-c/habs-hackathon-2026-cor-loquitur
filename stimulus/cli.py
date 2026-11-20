@@ -247,11 +247,15 @@ def run_personal(a, cfg: Config) -> None:
         pred = pd.read_csv(a.out / "clip_predictions.csv").set_index("video")
         clip = pred[f"pred_{cfg.primary_set}"]
     d = personal.decompose(trials, clip, cfg.rating)
+    covariates = personal.LOWLEVEL if a.lowlevel else ()
+    if a.lowlevel:
+        d = personal.add_lowlevel(d, a.out)
     result = {"question": "Q3: do signals follow the clip's part of arousal or the person's own part?",
               "clip_part": a.clip_part, "order_covariate": a.order, "primary_signal": signals[0],
               "eval_subset": cfg.eval_subset, "n_boot": cfg.n_boot,
-              "signals": personal.analyse(d, signals, signals[0], a.order, cfg.n_boot, cfg.seed)}
-    name = f"q3_personal_{a.clip_part}" + ("_order" if a.order else "")
+              "lowlevel_covariates": list(covariates),
+              "signals": personal.analyse(d, signals, signals[0], a.order, cfg.n_boot, cfg.seed, covariates)}
+    name = f"q3_personal_{a.clip_part}" + ("_order" if a.order else "") + ("_lowlevel" if a.lowlevel else "")
     write_json(result, a.out / f"{name}.json")
     write_manifest(a.out, "personal", cfg, {"data": a.data, "trials": a.trials or a.sessions, "split": a.split},
                    {"signals": signals, "clip_part": a.clip_part, "order": a.order})
@@ -374,6 +378,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--clip-part", choices=["raters", "content"], default="raters",
                     help="personal: clip part from other raters' means (default) or from content (Q1)")
     ap.add_argument("--order", help="personal: column of the trial's order in the session, as a covariate")
+    ap.add_argument("--lowlevel", action="store_true",
+                    help="personal (Q3c): add the clip's light, motion, cuts and loudness as covariates")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     cfg = Config.load(a.config) if a.config.exists() else Config()

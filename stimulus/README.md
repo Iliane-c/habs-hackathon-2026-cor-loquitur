@@ -228,6 +228,12 @@ Q3: does each signal follow the clip's part of arousal or the person's own part?
 python -m stimulus personal --sessions out/confirmation
 ```
 
+Q3c: the same as Q3, with the clip's light, motion, cuts and loudness as covariates (needs `features` and `audio`).
+
+```bash
+python -m stimulus personal --sessions out/confirmation --lowlevel
+```
+
 Run the tests: synthetic clips and tables only, a few seconds, no data needed.
 
 ```bash
