@@ -131,3 +131,19 @@ def test_phasic_is_the_peak_after_the_onset_minus_the_last_second_before():
     eda[0, 0, 24:44] = 2.0
     eda[1, 0, 16:20] = 1.0
     assert np.allclose(stack.phasic(eda), [2.0, -1.0])
+
+
+def test_session_centred_inputs_are_compared_with_the_delivered_model():
+    rng = np.random.default_rng(7)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, session_centre=True)
+    assert out["candidate"] == "session_centred" and "session_centred_minus_trial_weighted" in out

@@ -295,6 +295,12 @@ de la peau 1 à 6 s après le début moins la dernière seconde avant, dans la r
 −0,001 [−0,006 ; +0,004] sur les graines 1 à 5 et −0,000 [−0,006 ; +0,005] sur 6 à 10. **La règle n'est
 pas remplie** ; les membres alignés lisent déjà toute la courbe de la peau.
 
+**Entrées centrées par séance** (20/11, vingt-troisième test, règle écrite avant dans `analysis/stack.py`,
+référence : le modèle livré). Les entrées des quatre modèles sont recentrées par séance au lieu de
+l'être seulement par participant : −0,005 [−0,012 ; +0,001] sur les graines 1 à 5 et −0,005
+[−0,011 ; +0,002] sur 6 à 10. **La règle n'est pas remplie** ; la moyenne d'une séance repose sur deux fois
+moins d'essais, et le recentrage des probabilités par séance suffit.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
