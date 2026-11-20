@@ -46,3 +46,33 @@ def test_the_combined_candidate_shifts_the_stack_by_the_median_of_each_session()
     x = rng.standard_normal((600, 3)) + y[:, None]
     out = stack.summarise(runs(who, y, rng), runs(who, y, rng), x, n_boot=50, session=session)
     assert out["candidate"] == "combined" and "combined_minus_reference" in out and "combined" in out["models"]
+
+
+def test_weight_grid_sums_to_one():
+    g = stack.weight_grid()
+    assert len(g) == 286 and np.allclose(g.sum(1), 1)
+
+
+def test_learned_weights_are_chosen_without_the_group_they_score():
+    rng = np.random.default_rng(2)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    session = who.copy()
+    good = np.clip(0.5 + 0.3 * (y - 0.5) + 0.1 * rng.standard_normal(600), 0, 1)
+    members = np.vstack([good, rng.random(600), rng.random(600), rng.random(600)])
+    group = np.repeat(np.arange(30) % 5, 20)
+    p, w = stack.learned(members, y, who, session, group)
+    assert np.isfinite(p).all() and w.shape == (5, 4)
+    assert (w[:, 0] >= 0.5).all()
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((600, 3)), n_boot=20,
+                          session=session, weights=True)
+    assert out["candidate"] == "weighted" and "weighted_minus_combined" in out
+
+
+def test_logit_mean_is_compared_with_the_combined_model():
+    rng = np.random.default_rng(3)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
+                          session=who.copy(), logit=True)
+    assert out["candidate"] == "logit" and "logit_minus_combined" in out
