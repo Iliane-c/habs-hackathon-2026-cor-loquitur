@@ -1,0 +1,36 @@
+{
+  "frozen_on": "2026-11-17",
+  "note": "Settings of the stimulus module. Set frozen_on (date) and commit before the run on the evaluation raters; never edit afterwards, make stimulus_v2.json instead.",
+  "sample_fps": 5.0,
+  "frame_size": [
+    160,
+    90
+  ],
+  "window_s": 10.0,
+  "edge_s": 2.0,
+  "cut_threshold": 0.5,
+  "clip_model": "openai/clip-vit-base-patch32",
+  "n_semantic_frames": 8,
+  "rating": "rating_arousal",
+  "center_ratings": true,
+  "min_raters": 5,
+  "fit_subset": "exploration",
+  "eval_subset": "confirmation",
+  "primary_set": "both",
+  "group_by": "video_theme",
+  "n_folds": 10,
+  "n_repeats": 5,
+  "n_perm": 500,
+  "n_boot": 2000,
+  "alphas": [
+    0.01,
+    0.1,
+    1.0,
+    10.0,
+    100.0,
+    1000.0,
+    10000.0
+  ],
+  "seed": 0,
+  "expected_source": null
+}
