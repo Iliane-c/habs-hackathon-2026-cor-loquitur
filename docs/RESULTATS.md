@@ -258,6 +258,13 @@ Le modèle combiné est donc livré (20/11) : `deliver/combined.py`, entraîné 
 Mantis sont téléchargés au lancement ; sans eux, la chaîne livrée avant répond. Performance attendue :
 0,561 (validation croisée, graines 1 à 5) ; aucune répétition générale sur des participants mis de côté.
 
+**Combiner autrement les quatre modèles** (20/11, dix-septième et dix-huitième tests, règles écrites
+avant dans `analysis/stack.py`, référence : le modèle combiné). Poids choisis dans une boucle interne :
+−0,004 [−0,011 ; +0,003] sur les graines 1 à 5 et −0,001 [−0,008 ; +0,006] sur 6 à 10. Moyenne des
+logits : −0,001 [−0,002 ; −0,000] et +0,000 [−0,001 ; +0,001]. **Aucune règle n'est remplie** ; la
+moyenne simple reste livrée. Explication probable : avec des modèles faibles et corrélés, les poids
+estimés ajoutent du bruit (`docs/ETAT_DE_L_ART.md`, partie 15).
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

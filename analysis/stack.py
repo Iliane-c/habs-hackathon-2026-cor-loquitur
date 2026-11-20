@@ -36,6 +36,19 @@ It joins the changes whose gain came back in every run, each acting at another p
 Reference: the delivered blend, as above. Rule: the combined candidate is delivered only if
 `combined` minus `reference` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds
 6 to 10. One test, the sixteenth on these trials; nothing else is tried after it on the same seeds.
+Learned weights (`--session-shift --learned-weights`), written on 20 November before its run. The
+combined model (delivered on 20 November) gives the four members equal weights. Here the weights are
+chosen on a grid (steps of 0.1, summing to 1: 286 sets) by the balanced accuracy after the session shift,
+in an inner loop: for each group of participants (the groups of the first seed), the weights are chosen
+on the other groups only, then applied to that group. Reference: the combined model itself. Rule: the
+learned weights are delivered only if `weighted` minus `combined` is positive and its interval excludes
+zero on seeds 1 to 5 AND on seeds 6 to 10. The seventeenth test on these trials, run although the line
+above said nothing else would be tried: asked for by the author on 20 November; read with that in mind.
+Logit mean (`--session-shift --logit-mean`), written on 20 November after the learned weights failed
+and before its own run (docs/ETAT_DE_L_ART.md, part 15): the four members averaged as logits
+(probabilities clipped to 0.001 .. 0.999), back to a probability, then the session shift. No parameter
+is estimated. Reference: the combined model. Rule: delivered only if `logit` minus `combined` is
+positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The eighteenth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -70,8 +83,32 @@ def out_of_fold(x: np.ndarray, y: np.ndarray, fold: np.ndarray, kind: str) -> np
     return p
 
 
+def weight_grid(n: int = 4, step: int = 10) -> np.ndarray:
+    """Every set of n weights in steps of 1/step that sums to 1."""
+    import itertools
+    return np.array([c for c in itertools.product(range(step + 1), repeat=n) if sum(c) == step], float) / step
+
+
+def learned(members: np.ndarray, y: np.ndarray, who: np.ndarray, session: np.ndarray, group: np.ndarray
+            ) -> tuple[np.ndarray, np.ndarray]:
+    """Probability with weights chosen without each group (members: models x trials), and the weights."""
+    grid = weight_grid(len(members))
+    ids, codes = np.unique(who, return_inverse=True)
+    shifted = np.vstack([shift(w @ members, session) for w in grid])
+    out, chosen = np.full(len(y), np.nan), []
+    for g in np.unique(group):
+        train = group != g
+        score = [_balanced(_stats(y[train], q[train], codes[train], len(ids)), np.unique(codes[train]))
+                 for q in shifted]
+        best = int(np.nanargmax(score))
+        out[~train] = shifted[best, ~train]
+        chosen.append(grid[best])
+    return out, np.array(chosen)
+
+
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
-              seed: int = 0, session: np.ndarray | None = None) -> dict:
+              seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
+              logit: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -88,6 +125,16 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     proba["stack"] = (proba["fusion"] + proba["logistic"] + proba["boosting"] + proba["body"]) / 4
     if session is not None:
         proba["combined"] = shift(proba["stack"], session)
+    chosen = None
+    if logit:
+        assert session is not None, "the logit mean needs the session shift"
+        q = np.clip(np.vstack([proba[m] for m in ("fusion", "logistic", "boosting", "body")]), 1e-3, 1 - 1e-3)
+        proba["logit"] = shift(1 / (1 + np.exp(-np.log(q / (1 - q)).mean(0))), session)
+    if weights:
+        assert session is not None, "the learned weights need the session shift"
+        group = fusion[min(fusion)]["fold"].astype(int)
+        proba["weighted"], chosen = learned(np.vstack([proba[m] for m in ("fusion", "logistic", "boosting", "body")]),
+                                            y, who, session, group)
     ids, codes = np.unique(who, return_inverse=True)
     draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))
     models = {}
@@ -96,13 +143,16 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "combined" if session is not None else "stack"
-    d = paired_difference(y, proba[cand], proba["reference"], who, n_boot, seed)
+    cand = "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = "combined" if weights or logit else "reference"
+    d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
                              for i, a in enumerate(members) for b in members[i + 1:]},
-            "candidate": cand, f"{cand}_minus_reference": d,
-            "rule": {"text": f"deliver the {cand} only if {cand} minus reference is positive and its interval "
+            "candidate": cand, f"{cand}_minus_{ref}": d,
+            **({"weights": {"members": list(members), "per_group": chosen.tolist(),
+                            "mean": chosen.mean(0).tolist()}} if weights else {}),
+            "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
                              "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                      "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
 
@@ -125,6 +175,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--extra", default=str(ROOT / "out" / "exploration_v2"))
     p.add_argument("--session-shift", action="store_true", help="the combined candidate (see the docstring)")
+    p.add_argument("--learned-weights", action="store_true", help="weights chosen in an inner loop (see the docstring)")
+    p.add_argument("--logit-mean", action="store_true", help="the members averaged as logits (see the docstring)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
@@ -133,7 +185,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     first = next(iter(fusion.values()))
     assert np.array_equal(y, first["y"]) and np.array_equal(who, first["who"]), "not the trials of the seed files"
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
-               **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None)}
+               **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
+                         weights=a.learned_weights, logit=a.logit_mean)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 
