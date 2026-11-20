@@ -124,3 +124,10 @@ def test_trial_weighted_members_are_compared_with_the_same_members_unweighted():
                           weigh_trials=True)
     assert out["candidate"] == "trial_weighted" and "trial_weighted_minus_unweighted" in out
     assert out["models"]["unweighted"]["balanced_accuracy"] > 0.6
+
+
+def test_phasic_is_the_peak_after_the_onset_minus_the_last_second_before():
+    eda = np.zeros((2, 1, 60))
+    eda[0, 0, 24:44] = 2.0
+    eda[1, 0, 16:20] = 1.0
+    assert np.allclose(stack.phasic(eda), [2.0, -1.0])
