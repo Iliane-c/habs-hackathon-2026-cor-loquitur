@@ -1,0 +1,4 @@
+{
+  "mode": "predict",
+  "predict_pids": ["P002", "P005"]
+}
