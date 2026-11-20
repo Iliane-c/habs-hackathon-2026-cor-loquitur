@@ -92,3 +92,12 @@ def test_ranked_regressions_are_compared_with_the_combined_model():
                           ranked=True)
     assert out["candidate"] == "ranked" and "ranked_minus_combined" in out
     assert out["models"]["ranked"]["balanced_accuracy"] > 0.6
+
+
+def test_more_seeds_are_compared_with_the_combined_model():
+    rng = np.random.default_rng(5)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
+                          session=who.copy(), more=(runs(who, y, rng, (3, 4)), runs(who, y, rng, (3, 4))))
+    assert out["candidate"] == "more" and "more_minus_combined" in out

@@ -274,6 +274,12 @@ mêmes graines, le calcul n'est pas reproduit à l'identique (écart jusqu'à 0,
 combiné fait 0,565 au lieu de 0,561. Le hasard de l'entraînement bouge donc le score d'environ 0,4 point,
 plus que les écarts testés ce jour.
 
+**Dix graines au lieu de cinq** (20/11, vingtième test, règle écrite avant dans `analysis/stack.py`,
+référence : le modèle combiné à cinq graines). Les membres fusion et corps sont moyennés sur dix
+entraînements : +0,000 [−0,004 ; +0,005] (graines 1 à 5 et 11 à 15) et −0,001 [−0,006 ; +0,003]
+(6 à 10 et 16 à 20). **La règle n'est pas remplie** ; cinq graines lissent déjà le bruit de
+l'entraînement. Quatre tests ce jour, aucun gain : proposition d'arrêter les variantes du modèle.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

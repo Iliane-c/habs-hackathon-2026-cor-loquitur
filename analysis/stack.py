@@ -59,6 +59,14 @@ already given; body: BODY_EMB, the combined body run again with --embeddings,
 pretrain_seeds_combined_emb and pretrain_seeds_combined_emb_new). Reference: the combined model, with
 the two-class probabilities of those same files. Rule: delivered only if `ranked` minus `combined` is
 positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The nineteenth test.
+More seeds (`--session-shift --more-fusion F --more-body B`), written on 20 November before its run.
+Two runs of the same combined model with the same seeds differ by about 0.4 point (graphics card not
+deterministic): the variance of the members is larger than the gains tested. Averaging more members
+lowers it. Here the fusion and body members are the mean of ten seeds instead of five (the five of
+--fusion/--body plus the five of F/B); the logistic and boosting members and the shift are unchanged.
+Reference: the combined model with the five seeds of --fusion/--body. Rule: delivered only if `more`
+minus `combined` is positive and its interval excludes zero on seeds 1 to 5 completed by 11 to 15 AND
+on seeds 6 to 10 completed by 16 to 20. The twentieth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -118,7 +126,7 @@ def learned(members: np.ndarray, y: np.ndarray, who: np.ndarray, session: np.nda
 
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
               seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
-              logit: bool = False, ranked: bool = False) -> dict:
+              logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -136,6 +144,14 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     if session is not None:
         proba["combined"] = shift(proba["stack"], session)
     chosen = None
+    if more is not None:
+        assert session is not None, "more seeds are compared with the combined model"
+        mf, mb = more
+        for r in (*mf.values(), *mb.values()):
+            assert np.array_equal(r["y"], first["y"]) and np.array_equal(r["who"], who), "not the same trials"
+        ten = {"fusion": np.mean([r[MODEL] for r in (*fusion.values(), *mf.values())], axis=0),
+               "body": np.mean([r[MODEL] for r in (*body.values(), *mb.values())], axis=0)}
+        proba["more"] = shift((ten["fusion"] + proba["logistic"] + proba["boosting"] + ten["body"]) / 4, session)
     if ranked:
         assert session is not None, "the order of the ratings needs the session shift"
         from ranking import rank_scores
@@ -178,8 +194,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = "combined" if weights or logit or ranked else "reference"
+    cand = "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = "combined" if weights or logit or ranked or more is not None else "reference"
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
@@ -213,6 +229,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--learned-weights", action="store_true", help="weights chosen in an inner loop (see the docstring)")
     p.add_argument("--logit-mean", action="store_true", help="the members averaged as logits (see the docstring)")
     p.add_argument("--ranked", action="store_true", help="the regressions learn the order of the ratings (see the docstring)")
+    p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
+    p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
@@ -222,7 +240,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     assert np.array_equal(y, first["y"]) and np.array_equal(who, first["who"]), "not the trials of the seed files"
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
-                         weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked)}
+                         weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked,
+                         more=(load(a.more_fusion), load(a.more_body)) if a.more_fusion else None)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 
