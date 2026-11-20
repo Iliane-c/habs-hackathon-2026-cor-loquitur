@@ -265,6 +265,15 @@ logits : −0,001 [−0,002 ; −0,000] et +0,000 [−0,001 ; +0,001]. **Aucune 
 moyenne simple reste livrée. Explication probable : avec des modèles faibles et corrélés, les poids
 estimés ajoutent du bruit (`docs/ETAT_DE_L_ART.md`, partie 15).
 
+**Ordre des notes dans le modèle combiné** (20/11, dix-neuvième test, règle écrite avant dans
+`analysis/stack.py`, référence : le modèle combiné). Les régressions de la fusion, du corps et des mesures
+apprennent l'ordre des notes au lieu de deux classes : −0,001 [−0,006 ; +0,004] sur les graines 1 à 5 et
++0,001 [−0,004 ; +0,007] sur 6 à 10. **La règle n'est pas remplie** ; le modèle livré ne change pas.
+Le membre du corps a dû être relancé sur la carte graphique pour garder ses représentations ; avec les
+mêmes graines, le calcul n'est pas reproduit à l'identique (écart jusqu'à 0,3 sur un essai) et le modèle
+combiné fait 0,565 au lieu de 0,561. Le hasard de l'entraînement bouge donc le score d'environ 0,4 point,
+plus que les écarts testés ce jour.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
