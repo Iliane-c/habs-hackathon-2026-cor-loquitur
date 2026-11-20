@@ -81,19 +81,21 @@ MEASURES = SETS["all"]
 
 
 def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCHS, seed: int = 0,
-        align: list[dict] | None = None, pairwise: bool = False) -> tuple[dict, dict]:
+        align: list[dict] | None = None, pairwise: bool = False, cross_session: bool = False) -> tuple[dict, dict]:
     """Encoder weights and regression fitted on the given trials (see the module docstring).
 
     `align`: the windows of the alignment, one dict per session; by default the usable trial windows.
     `pairwise`: the regression learns the order of the ratings (`arousal`) within each participant
     instead of two classes; it is stored in the same form, with an intercept of zero.
+    `cross_session`: the negatives come from every session of the batch except the same video (each dict of
+    `align` then holds `v`), as for the combined model (deliver/train_combined.py).
     """
     torch.set_num_threads(4)
     torch.manual_seed(seed)
     sess = trials.session.to_numpy()
     data = align if align is not None else [{m: torch.from_numpy(win[m][usable & (sess == s)]) for m in MODALITIES}
                                             for s in pd.unique(sess[usable])]
-    enc = train_encoders(data, epochs, np.random.default_rng(seed))
+    enc = train_encoders(data, epochs, np.random.default_rng(seed), **({"cross_session": True} if cross_session else {}))
     weights = {f"{m}.{k}": v.numpy() for m, e in enc.items() for k, v in e.state_dict().items()}
     e = pd.DataFrame(delivered.embed(weights, {m: win[m][usable] for m in MODALITIES}))
     e["participant_id"] = trials.participant_id.to_numpy()[usable]

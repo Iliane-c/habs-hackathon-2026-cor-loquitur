@@ -14,3 +14,10 @@ scipy==1.17.1
 fooof==1.1.1
 statsmodels==0.15.0
 scikit-learn==1.9.1
+# The combined model (deliver/combined.py, deliver/body.py): the frozen pre-trained encoders, whose
+# weights are downloaded from Hugging Face at run time. torch is already in the image. Mantis is
+# copied in deliver/third_party/mantis (its package asks for pandas < 3).
+transformers==5.23.0
+huggingface_hub==2.4.0
+safetensors==0.8.0
+einops==0.8.2

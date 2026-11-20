@@ -1,0 +1,103 @@
+"""Tests of analysis/stack.py: simulated seed files only."""
+import sys
+
+import numpy as np
+
+from conftest import ROOT
+
+sys.path.insert(0, str(ROOT / "analysis"))
+import stack  # noqa: E402
+
+
+def runs(who, y, rng, seeds=(1, 2)):
+    return {k: {"y": y, "who": who, "fold": np.arange(len(y)) % 5, "fusion_pre": rng.random(len(y))} for k in seeds}
+
+
+def test_stack_is_the_mean_of_four_members_and_the_rule_needs_a_positive_interval():
+    rng = np.random.default_rng(0)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, 3)) + y[:, None]
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), x, n_boot=50)
+    assert set(out["models"]) == {"fusion", "body", "logistic", "boosting", "reference", "stack"}
+    assert out["rule"]["passes_on_these_seeds"] == (out["stack_minus_reference"]["ci"][0] > 0)
+    assert len(out["correlations"]) == 6
+
+
+def test_stack_refuses_seed_files_of_other_groups():
+    rng = np.random.default_rng(1)
+    who = np.repeat([f"P{i:03d}" for i in range(10)], 4)
+    y = np.tile([0.0, 1.0], 20)
+    bad = runs(who, y, rng)
+    bad[1]["fold"] = (bad[1]["fold"] + 1) % 5
+    try:
+        stack.summarise(runs(who, y, rng), bad, rng.standard_normal((40, 2)), n_boot=10)
+    except AssertionError as err:
+        assert "groups" in str(err)
+    else:
+        raise AssertionError("expected a refusal")
+
+
+def test_the_combined_candidate_shifts_the_stack_by_the_median_of_each_session():
+    rng = np.random.default_rng(2)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    session = np.array([f"{p}_{k % 2}" for k, p in enumerate(who)])
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, 3)) + y[:, None]
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), x, n_boot=50, session=session)
+    assert out["candidate"] == "combined" and "combined_minus_reference" in out and "combined" in out["models"]
+
+
+def test_weight_grid_sums_to_one():
+    g = stack.weight_grid()
+    assert len(g) == 286 and np.allclose(g.sum(1), 1)
+
+
+def test_learned_weights_are_chosen_without_the_group_they_score():
+    rng = np.random.default_rng(2)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    session = who.copy()
+    good = np.clip(0.5 + 0.3 * (y - 0.5) + 0.1 * rng.standard_normal(600), 0, 1)
+    members = np.vstack([good, rng.random(600), rng.random(600), rng.random(600)])
+    group = np.repeat(np.arange(30) % 5, 20)
+    p, w = stack.learned(members, y, who, session, group)
+    assert np.isfinite(p).all() and w.shape == (5, 4)
+    assert (w[:, 0] >= 0.5).all()
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((600, 3)), n_boot=20,
+                          session=session, weights=True)
+    assert out["candidate"] == "weighted" and "weighted_minus_combined" in out
+
+
+def test_logit_mean_is_compared_with_the_combined_model():
+    rng = np.random.default_rng(3)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
+                          session=who.copy(), logit=True)
+    assert out["candidate"] == "logit" and "logit_minus_combined" in out
+
+
+def test_ranked_regressions_are_compared_with_the_combined_model():
+    rng = np.random.default_rng(4)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400)
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=who.copy(),
+                          ranked=True)
+    assert out["candidate"] == "ranked" and "ranked_minus_combined" in out
+    assert out["models"]["ranked"]["balanced_accuracy"] > 0.6
+
+
+def test_more_seeds_are_compared_with_the_combined_model():
+    rng = np.random.default_rng(5)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
+                          session=who.copy(), more=(runs(who, y, rng, (3, 4)), runs(who, y, rng, (3, 4))))
+    assert out["candidate"] == "more" and "more_minus_combined" in out

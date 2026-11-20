@@ -161,7 +161,7 @@ def test_process_predicts_every_held_out_trial_even_when_a_session_fails(tmp_pat
 
     monkeypatch.setattr(predict, "extract_session", session)
     monkeypatch.setattr(predict, "peripheral_session", fake_periph)
-    predict.process(data, out, tmp_path / "m.json")
+    predict.process(data, out, tmp_path / "m.json", combined_file=tmp_path / "none.npz")
     p = pd.read_csv(out / "predictions.csv")
     assert len(p) == 9 and set(p.participant_id) == {"P002", "P003"}
     assert (p[p.participant_id == "P003"].p_high_arousal == 0.5).all() and (p[p.participant_id == "P003"].n_signals == 0).all()

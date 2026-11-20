@@ -118,7 +118,16 @@ def blended(p: np.ndarray, measures: np.ndarray) -> np.ndarray:
 def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray
                     ) -> tuple[dict, np.ndarray]:
     """The windows of every trial of one session, read from its recording as the training tables were."""
-    bdf = Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+    return trial_windows(session_of(data_dir, pid, day, t_peaks, onsets), onsets)
+
+
+def recording(data_dir: Path, pid: str, day: int) -> Path:
+    return Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+
+
+def session_of(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray) -> dict:
+    """The inputs of one session (inputs.session_inputs), read from its recording as the training tables were."""
+    bdf = recording(data_dir, pid, day)
     eeg, electrodes, _, fs = read_bdf(bdf)
     series = series_table(np.ascontiguousarray(to_fs(eeg, fs)), electrodes, t_peaks)
     del eeg
@@ -126,7 +135,7 @@ def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, ons
                        np.full(len(onsets), None))
     if s is None:
         raise ValueError("the heart or the EEG of the session cannot be used")
-    return trial_windows(s, onsets)
+    return s
 
 
 def _arrays(weights: dict, logistic: dict) -> dict:

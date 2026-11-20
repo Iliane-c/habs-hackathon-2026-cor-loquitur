@@ -1,0 +1,250 @@
+"""Does a mean of models of other kinds beat the delivered blend? EXPLORATORY.
+
+    python analysis/stack.py --sessions out/confirmation --split config/split_v1.json
+        --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_body
+        --out out/confirmation/stack.json
+    python analysis/stack.py ... --fusion out/confirmation/pretrain_seeds_gpu_new
+        --body out/confirmation/pretrain_seeds_body_new --out out/confirmation/stack_new.json
+
+Run after the one-shot confirmatory analysis: every number here is exploratory. Written on 19
+November, before any run of it. The mean of the delivered alignment and of the regression on the
+measures gained (analysis/blend.py): models of other kinds make other errors. Here two more kinds join:
+  fusion     mean over the seeds of `fusion_pre` (alignment trained on the graphics card)
+  logistic   logistic regression on the per-trial measures (`all` of analysis/decode.py)
+  boosting   gradient boosting on the same measures (scikit-learn defaults, as in decode.py)
+  body       mean over the seeds of `fusion_pre` whose heart, breathing and skin come from the
+             frozen pre-trained encoders (analysis/body_encoders.py: HuBERT-ECG, Mantis)
+  reference  (fusion + logistic) / 2: the delivered blend
+  stack      (fusion + logistic + boosting + body) / 4: the candidate
+Equal weights: no weight is learned, so no inner loop is needed. The regressions are fitted on the
+training groups of every seed only, on measures centred within the participant (as blend.py).
+
+Rule, written before the run: the stack is delivered only if `stack` minus `reference` is positive and
+its interval excludes zero (participants resampled) on seeds 1 to 5, AND again on the five new seeds
+6 to 10 (pretrain_seeds_gpu_new, pretrain_seeds_body_new), run after. It is the fifteenth change
+tested on these trials. HuBERT-ECG: Coppola et al. 2024, doi:10.1101/2024.11.14.24317328 (CC BY-NC
+4.0); Mantis: Feofanov et al. 2025, arXiv:2502.15637 (Apache-2.0).
+Combined candidate (`--session-shift`), written on 19 November after the run above and before its own.
+It joins the changes whose gain came back in every run, each acting at another place of the model:
+  - the alignment member `body` trained with the pre-trained body (HuBERT-ECG, Mantis, frozen) AND the
+    negatives taken from every session of the batch except the same video (pretrain_seeds.py
+    --heart-encoder --body-encoder --cross-session: pretrain_seeds_combined, seeds 1 to 5, and
+    pretrain_seeds_combined_new, seeds 6 to 10);
+  - the stack of four above, with that member in place of `body`;
+  - then each probability shifted by the median of its session (p - median + 0.5), as
+    analysis/threshold.py does by participant: no rating is used.
+Reference: the delivered blend, as above. Rule: the combined candidate is delivered only if
+`combined` minus `reference` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds
+6 to 10. One test, the sixteenth on these trials; nothing else is tried after it on the same seeds.
+Learned weights (`--session-shift --learned-weights`), written on 20 November before its run. The
+combined model (delivered on 20 November) gives the four members equal weights. Here the weights are
+chosen on a grid (steps of 0.1, summing to 1: 286 sets) by the balanced accuracy after the session shift,
+in an inner loop: for each group of participants (the groups of the first seed), the weights are chosen
+on the other groups only, then applied to that group. Reference: the combined model itself. Rule: the
+learned weights are delivered only if `weighted` minus `combined` is positive and its interval excludes
+zero on seeds 1 to 5 AND on seeds 6 to 10. The seventeenth test on these trials, run although the line
+above said nothing else would be tried: asked for by the author on 20 November; read with that in mind.
+Logit mean (`--session-shift --logit-mean`), written on 20 November after the learned weights failed
+and before its own run (docs/ETAT_DE_L_ART.md, part 15): the four members averaged as logits
+(probabilities clipped to 0.001 .. 0.999), back to a probability, then the session shift. No parameter
+is estimated. Reference: the combined model. Rule: delivered only if `logit` minus `combined` is
+positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The eighteenth test.
+Order of the ratings (`--session-shift --ranked BODY_EMB`), written on 20 November before its run
+(docs/ETAT_DE_L_ART.md, part 15.3). The regressions of the combined model learn two classes. Here the
+three regressions (fusion, body, logistic) learn the order of the ratings within each training
+participant instead (rank_scores of analysis/ranking.py, as tested alone on 14 November: +0.004, rule
+not met); the boosting is unchanged, then the mean and the session shift. No encoder changes: the
+inputs of the regressions are those kept by pretrain_seeds.py --embeddings (fusion: the seed files
+already given; body: BODY_EMB, the combined body run again with --embeddings,
+pretrain_seeds_combined_emb and pretrain_seeds_combined_emb_new). Reference: the combined model, with
+the two-class probabilities of those same files. Rule: delivered only if `ranked` minus `combined` is
+positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The nineteenth test.
+More seeds (`--session-shift --more-fusion F --more-body B`), written on 20 November before its run.
+Two runs of the same combined model with the same seeds differ by about 0.4 point (graphics card not
+deterministic): the variance of the members is larger than the gains tested. Averaging more members
+lowers it. Here the fusion and body members are the mean of ten seeds instead of five (the five of
+--fusion/--body plus the five of F/B); the logistic and boosting members and the shift are unchanged.
+Reference: the combined model with the five seeds of --fusion/--body. Rule: delivered only if `more`
+minus `combined` is positive and its interval excludes zero on seeds 1 to 5 completed by 11 to 15 AND
+on seeds 6 to 10 completed by 16 to 20. The twentieth test.
+The output holds no value of a single participant or session.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT))
+import confirm  # noqa: E402
+import decode  # noqa: E402
+from blend import scored_measures  # noqa: E402
+from fusion import _stats, paired_difference  # noqa: E402
+from longer import load  # noqa: E402
+from negatives import load as load_sessions  # noqa: E402
+from pretrain_seeds import _balanced  # noqa: E402
+from threshold import shift  # noqa: E402
+
+MODEL = "fusion_pre"
+
+
+def out_of_fold(x: np.ndarray, y: np.ndarray, fold: np.ndarray, kind: str) -> np.ndarray:
+    """Probability of every trial from the model `kind` fitted without its group."""
+    p = np.full(len(y), np.nan)
+    for k in np.unique(fold):
+        train, test = fold != k, fold == k
+        p[test] = decode._model(kind).fit(x[train], y[train]).predict_proba(x[test])[:, 1]
+    return p
+
+
+def weight_grid(n: int = 4, step: int = 10) -> np.ndarray:
+    """Every set of n weights in steps of 1/step that sums to 1."""
+    import itertools
+    return np.array([c for c in itertools.product(range(step + 1), repeat=n) if sum(c) == step], float) / step
+
+
+def learned(members: np.ndarray, y: np.ndarray, who: np.ndarray, session: np.ndarray, group: np.ndarray
+            ) -> tuple[np.ndarray, np.ndarray]:
+    """Probability with weights chosen without each group (members: models x trials), and the weights."""
+    grid = weight_grid(len(members))
+    ids, codes = np.unique(who, return_inverse=True)
+    shifted = np.vstack([shift(w @ members, session) for w in grid])
+    out, chosen = np.full(len(y), np.nan), []
+    for g in np.unique(group):
+        train = group != g
+        score = [_balanced(_stats(y[train], q[train], codes[train], len(ids)), np.unique(codes[train]))
+                 for q in shifted]
+        best = int(np.nanargmax(score))
+        out[~train] = shifted[best, ~train]
+        chosen.append(grid[best])
+    return out, np.array(chosen)
+
+
+def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
+              seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
+              logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None) -> dict:
+    """The members, the delivered blend and the stack (see the module docstring)."""
+    assert sorted(fusion) == sorted(body), "not the same seeds"
+    first = next(iter(fusion.values()))
+    y, who = np.asarray(first["y"], float), first["who"]
+    for k in fusion:
+        for r in (fusion[k], body[k]):
+            assert np.array_equal(r["y"], first["y"]) and np.array_equal(r["who"], who), "not the same trials"
+            assert "fold" not in r or np.array_equal(r["fold"], fusion[k]["fold"]), "not the same groups"
+    proba = {"fusion": np.mean([r[MODEL] for r in fusion.values()], axis=0),
+             "body": np.mean([r[MODEL] for r in body.values()], axis=0)}
+    for kind in ("logistic", "boosting"):
+        proba[kind] = np.mean([out_of_fold(x, y, fusion[k]["fold"].astype(int), kind) for k in fusion], axis=0)
+    proba["reference"] = (proba["fusion"] + proba["logistic"]) / 2
+    proba["stack"] = (proba["fusion"] + proba["logistic"] + proba["boosting"] + proba["body"]) / 4
+    if session is not None:
+        proba["combined"] = shift(proba["stack"], session)
+    chosen = None
+    if more is not None:
+        assert session is not None, "more seeds are compared with the combined model"
+        mf, mb = more
+        for r in (*mf.values(), *mb.values()):
+            assert np.array_equal(r["y"], first["y"]) and np.array_equal(r["who"], who), "not the same trials"
+        ten = {"fusion": np.mean([r[MODEL] for r in (*fusion.values(), *mf.values())], axis=0),
+               "body": np.mean([r[MODEL] for r in (*body.values(), *mb.values())], axis=0)}
+        proba["more"] = shift((ten["fusion"] + proba["logistic"] + proba["boosting"] + ten["body"]) / 4, session)
+    if ranked:
+        assert session is not None, "the order of the ratings needs the session shift"
+        from ranking import rank_scores
+        rating = np.asarray(first["rating"], float)
+
+        def order(runs):
+            out = []
+            for r in runs.values():
+                p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
+                for k in range(len(r["emb_" + MODEL])):
+                    train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
+                    p[test] = rank_scores(r["emb_" + MODEL][k].astype(float), rating, who, train, test)
+                out.append(p)
+            return np.mean(out, axis=0)
+
+        def order_measures():
+            out = []
+            for r in fusion.values():
+                p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
+                for k in np.unique(fold):
+                    train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
+                    p[test] = rank_scores(x, rating, who, train, test)
+                out.append(p)
+            return np.mean(out, axis=0)
+        proba["ranked"] = shift((order(fusion) + order(body) + order_measures() + proba["boosting"]) / 4, session)
+    if logit:
+        assert session is not None, "the logit mean needs the session shift"
+        q = np.clip(np.vstack([proba[m] for m in ("fusion", "logistic", "boosting", "body")]), 1e-3, 1 - 1e-3)
+        proba["logit"] = shift(1 / (1 + np.exp(-np.log(q / (1 - q)).mean(0))), session)
+    if weights:
+        assert session is not None, "the learned weights need the session shift"
+        group = fusion[min(fusion)]["fold"].astype(int)
+        proba["weighted"], chosen = learned(np.vstack([proba[m] for m in ("fusion", "logistic", "boosting", "body")]),
+                                            y, who, session, group)
+    ids, codes = np.unique(who, return_inverse=True)
+    draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))
+    models = {}
+    for name, p in proba.items():
+        s = _stats(y, p, codes, len(ids))
+        models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
+                        "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
+    members = ("fusion", "logistic", "boosting", "body")
+    cand = "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = "combined" if weights or logit or ranked or more is not None else "reference"
+    d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
+    return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
+            "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
+                             for i, a in enumerate(members) for b in members[i + 1:]},
+            "candidate": cand, f"{cand}_minus_{ref}": d,
+            **({"weights": {"members": list(members), "per_group": chosen.tolist(),
+                            "mean": chosen.mean(0).tolist()}} if weights else {}),
+            "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
+                             "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                     "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+
+
+def sessions_of(trials, sessions) -> np.ndarray:
+    """The session of every scored trial, in the order of blend.scored_measures."""
+    from blend import SETS
+    from fusion import DELIVERED, all_windows
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    return t.session.to_numpy()[scored]
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--sessions", required=True)
+    p.add_argument("--split", required=True)
+    p.add_argument("--fusion", required=True)
+    p.add_argument("--body", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--extra", default=str(ROOT / "out" / "exploration_v2"))
+    p.add_argument("--session-shift", action="store_true", help="the combined candidate (see the docstring)")
+    p.add_argument("--learned-weights", action="store_true", help="weights chosen in an inner loop (see the docstring)")
+    p.add_argument("--logit-mean", action="store_true", help="the members averaged as logits (see the docstring)")
+    p.add_argument("--ranked", action="store_true", help="the regressions learn the order of the ratings (see the docstring)")
+    p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
+    p.add_argument("--more-body", help="five more body seeds (see the docstring)")
+    p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    a = p.parse_args(argv)
+    trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
+    y, who, hand = scored_measures(trials, sessions)
+    fusion, body = load(a.fusion), load(a.body)
+    first = next(iter(fusion.values()))
+    assert np.array_equal(y, first["y"]) and np.array_equal(who, first["who"]), "not the trials of the seed files"
+    results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
+               **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
+                         weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked,
+                         more=(load(a.more_fusion), load(a.more_body)) if a.more_fusion else None)}
+    Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
+    print(f"wrote {a.out}")
+
+
+if __name__ == "__main__":
+    main()

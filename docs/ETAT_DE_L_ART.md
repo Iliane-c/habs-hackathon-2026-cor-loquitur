@@ -334,7 +334,7 @@ diffèrent d'une source à l'autre ou n'ont pas été lus dans l'article d'origi
 | Jeu | Personnes | Signaux | Tâche | Accès |
 |---|---|---|---|---|
 | [BBBD](https://zenodo.org/records/19241964) (Madsen, Kuppa, Parra 2025, préprint bioRxiv) | 178 au total ; 151 avec EEG et ECG, dont 91 avec la respiration | EEG 64 électrodes, ECG, respiration, mouvements des yeux, pupille, tête | Vidéos éducatives d'environ 3 min, attention manipulée | Zenodo, CC BY 4.0, 27 Go, téléchargement direct |
-| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité (128 électrodes, à vérifier), ECG, EMG | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
+| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité seulement (vérifié le 19/11 : ni ECG ni EMG dans le dépôt) | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
 | [EVA-MED](https://arxiv.org/abs/2503.16584) (2025, Scientific Data) | 64 | EEG, ECG, intervalle de pouls | Vidéos émotionnelles et test de stress | Dépôt et licence à vérifier |
 | [Pavlov et al. 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9206021/) (OpenNeuro ds003838) | 86 (moins avec tous les signaux) | EEG 64 électrodes, ECG, pouls, pupille | Mémoire de chiffres et repos | OpenNeuro ; licence CC0 ou CC BY-NC selon la source, à vérifier |
 | [AMIGOS](https://www.eecs.qmul.ac.uk/mmv/datasets/amigos/index.html) (Miranda-Correa et al. 2021) | 40 | EEG 14 électrodes (à vérifier), ECG, peau | 16 vidéos courtes, 4 longues | Contrat signé |
@@ -709,6 +709,64 @@ Par ordre d'importance :
 Les points 3 à 5 seraient de nouveaux essais sur les mêmes essais de confirmation. Pour qu'ils
 comptent, ils doivent être choisis dans une boucle interne (point 1). À défaut, les présenter dans
 l'article comme la recette à essayer sur de nouvelles données, pas comme un résultat.
+
+## 15. Combiner les modèles : pourquoi les poids appris n'ont pas aidé, et quoi essayer
+
+Ajouté le 20 novembre 2026, après le dix-septième test (`analysis/stack.py --learned-weights`) : les
+poids choisis dans une boucle interne font −0,4 point (graines 1 à 5) et −0,1 point (6 à 10) face à la
+moyenne simple du modèle combiné. Niveau de lecture : résumés et extraits, par recherche web.
+
+### 15.1 Le « puzzle de la combinaison » : un résultat attendu
+
+- En prévision, la moyenne simple bat souvent les poids « optimaux » estimés : c'est le *forecast
+  combination puzzle* ([Elliott, UCSD](https://econweb.ucsd.edu/~gelliott/Combination.pdf) ;
+  [Qian et al. 2019, *Econometrics*](https://doaj.org/article/f822f1fec1fd4fa8910b85bbb692dd52) ;
+  [Chan et Pauwels, MODSIM 2015](https://www.mssanz.org.au/modsim2015/E5/chan.pdf)).
+- L'explication la plus citée est l'erreur d'estimation des poids (Smith et Wallis 2009). Quand les
+  modèles sont tous faibles, les vrais poids optimaux sont proches de l'égalité (Huang et Lee 2010) : il
+  n'y a presque rien à gagner, et tout à perdre en variance.
+- Nos quatre modèles sont faibles (0,55 à 0,56) et corrélés ; les poids choisis variaient d'un groupe de
+  participants à l'autre. C'est le cas décrit.
+- Sur des signaux physiologiques avec peu de personnes, le vote doux à poids égaux stabilise les
+  prédictions ([arXiv 2609.20991](https://arxiv.org/pdf/2609.20991)) ; le risque de surapprentissage des
+  combinaisons apprises est noté par [Sensors 2022](https://mdpi.com/1424-8220/22/15/5611).
+
+### 15.2 Ce qui peut encore aider la combinaison
+
+1. **Moyenner les logits, ou calibrer avant de moyenner.** Sur des ensembles hétérogènes, la moyenne des
+   probabilités brutes fait le moins bien ; celle des logits le mieux, la moyenne calibrée entre les deux
+   ([arXiv 2607.05019](https://arxiv.org/pdf/2607.05019) ; calibration avant combinaison :
+   [PMC7791789](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7791789/)). Chez nous, les arbres boostés et
+   les membres alignés n'ont pas la même échelle. Sans poids à estimer : pas de boucle interne.
+2. **Moyenne des rangs dans la séance.** Chaque modèle converti en rang à l'intérieur de sa séance, puis
+   moyenné. Notre cible est déjà un ordre (au-dessus de la médiane de la personne), et le rang supprime le
+   problème d'échelle. Proposition de notre part : aucune source ne la compare à la moyenne calibrée.
+3. **Retrait d'un faible**, plutôt que des poids continus (sélection de modèles avant la moyenne, Qian
+   et al. 2019). Quatre choix seulement, donc peu de variance ; mais déjà approché par les poids appris.
+
+### 15.3 Ce qui peut aider les modèles eux-mêmes
+
+- **Apprendre l'ordre des notes** (partie 12.3) : un objectif de classement par paires, ajouté à la
+  classification, améliore les modèles d'affect neurophysiologiques
+  ([Yannakakis et al. 2017](https://www.um.edu.mt/library/oar//bitstream/123456789/29719/1/The_ordinal_nature_of_emotions_2017.pdf) ;
+  [« Don't classify ratings of affect; rank them »](https://www.um.edu.mt/library/oar/bitstream/123456789/29597/1/Dont_classify_ratings_of_affect_rank_them.pdf) ;
+  [PREFAB, CHI 2026](https://arxiv.org/pdf/2601.13904)). Non testé chez nous.
+- **Adaptation à la personne sans étiquette au moment du test.** Les travaux récents restent sur l'EEG
+  ou sur SEED ([HADUA](https://arxiv.org/html/2601.21488v1) ; [UF-AMA](https://arxiv.org/pdf/2606.00170) ;
+  [arXiv 2511.22030](https://arxiv.org/abs/2511.22030v1)). Notre recentrage par séance en est la forme la
+  plus simple ; aucun résultat publié ne montre mieux pour l'arousal noté.
+- **Arbres d'ensemble** sur petits jeux physiologiques : ExtraTrees en tête selon
+  [Synheart](https://arxiv.org/html/2511.06231v1), mieux que l'apprentissage profond. Un cinquième membre
+  possible, mais même famille que les arbres boostés.
+
+### 15.4 Ce que nous en retenons
+
+- Garder la moyenne simple. Ne plus chercher de poids.
+- Si un dix-huitième test est fait, **la moyenne des logits** (ou des rangs dans la séance) est le seul
+  changement de la combinaison sans paramètre à estimer, donc le moins exposé au hasard.
+- Le gain le plus plausible ailleurs reste **l'objectif d'ordre** à l'intérieur de chaque personne.
+- Chaque test de plus sur les mêmes essais affaiblit la lecture des précédents (partie 14.1) : un écart
+  de moins d'un point ne se lit pas seul.
 
 ## Références principales
 

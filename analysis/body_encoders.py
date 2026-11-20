@@ -36,6 +36,17 @@ Second run, written after the first and before it is run (`--general`): the hear
 help, so the same Mantis setting is run for the respiration and the skin with our own heart
 encoder, to see whether the two signals carry what the first run showed. Same rule. It is the
 seventh change tested on the same trials: its result is read with that in mind.
+
+Verification on new seeds, written on 16 November after the first run and before this one. The
+first run was compared with reference seeds trained on the processor, and the run itself on the
+graphics card. Against reference seeds retrained on the graphics card, the first run passed the
+rule; the reference was changed after the result was seen, so the gain is checked as the gain of
+the alignment on more recordings was (analysis/pretrain_seeds.py): the reference (`--embeddings`)
+and the first run are both trained again with seeds 6 to 10, on the graphics card, and nothing else
+changes. Same rule on these seeds alone: the change is kept only if the ensemble with it minus the
+ensemble without it is positive and its interval excludes zero. If it is, delivering it is still a
+decision of the team: the prediction would need torch and both encoders, and the weights of
+HuBERT-ECG are for non-commercial use only.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -130,14 +141,19 @@ def dense_general(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
     return {m: torch.from_numpy(out[m]) for m in MODALITIES}
 
 
-def dense_with(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
-    """pretrain.dense_windows with the body of the pre-trained encoders; a window without a heart trace is left out."""
+def dense_with(s: dict, step: int = STEP, videos: bool = False) -> dict[str, torch.Tensor]:
+    """pretrain.dense_windows with the body of the pre-trained encoders; a window without a heart trace is left out.
+    With `videos`, also `v`, the video of each window (pretrain.window_videos), for the cross-session negatives."""
     assert step == STEP, "the embeddings of the session are those of the windows taken every STEP s"
     starts, win, ok = _dense(s)
     heart, has = heart_encoder.heart_windows(s, starts)
     out = {"brain": win["brain"][ok & has], "heart": heart[ok & has],
            **{m: s["general"]["dense"][m][has[ok]][:, :, None] for m in GENERAL}}
-    return {m: torch.from_numpy(out[m]) for m in MODALITIES}
+    res = {m: torch.from_numpy(out[m]) for m in MODALITIES}
+    if videos:
+        from pretrain import window_videos
+        res["v"] = torch.from_numpy(window_videos(s, starts)[ok & has])
+    return res
 
 
 def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0,

@@ -69,36 +69,75 @@ COMPARISONS = (("fusion_summaries", "heart_eda"), ("fusion_summaries", "summarie
 
 
 def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor,
-             time: torch.Tensor | None = None) -> torch.Tensor:
+             time: torch.Tensor | None = None, video: torch.Tensor | None = None,
+             bias: torch.Tensor | None = None) -> torch.Tensor:
     """Mean over modalities of the symmetric InfoNCE between one embedding and the mean of the others.
 
     z: one windows x DIM tensor of unit rows per modality; windows of different groups (sessions)
     are never compared. `time` (s, the start of each window): two other windows of a group that
-    overlap (less than PRE + POST s apart) are not compared either (analysis/negatives.py).
+    overlap (less than PRE + POST s apart) are not compared either (analysis/negatives.py). `video` (an
+    integer per window, -1 for none): windows of different groups are compared when both have a video and
+    the videos differ, so the negatives come from several sessions; two people who saw the same video are
+    never compared, since their responses are alike (part 12.1 of docs/ETAT_DE_L_ART.md). `bias`: the loss is
+    the sigmoid loss of SigLIP (Zhai et al. 2023) instead of the softmax one: each allowed pair is judged
+    alone, +1 for the pair of the same window, -1 for the others, logit = similarity x temperature + bias,
+    summed over the allowed pairs and divided by the number of windows.
     """
     total, apart, target = sum(z), group[:, None] != group[None, :], torch.arange(len(group), device=group.device)
+    if video is not None:
+        known = (video[:, None] >= 0) & (video[None, :] >= 0)
+        apart = apart & ~(known & (video[:, None] != video[None, :]))
     if time is not None:
         near = (time[:, None] - time[None, :]).abs() < PRE + POST
         apart = apart | (near & ~torch.eye(len(group), dtype=torch.bool, device=group.device))
     loss = 0.0
+    if bias is not None:
+        sign = 2 * torch.eye(len(group), device=group.device) - 1
+        for zm in z:
+            logits = zm @ F.normalize(total - zm, dim=1).T * log_t.exp() + bias
+            loss = loss + F.softplus(-sign * logits).masked_fill(apart, 0.0).sum() / len(group)
+        return loss / len(z)
     for zm in z:
         logits = (zm @ F.normalize(total - zm, dim=1).T * log_t.exp()).masked_fill(apart, -1e9)
         loss = loss + (F.cross_entropy(logits, target) + F.cross_entropy(logits.T, target)) / 2
     return loss / len(z)
 
 
+SIGMOID_BIAS = -10.0            # starting bias of the sigmoid loss (SigLIP)
+SCHEDULE_DECAY = 0.05           # weight decay with `schedule` (analysis/negatives.py)
+WARMUP = 0.1                    # share of the steps where the step rises linearly, with `schedule`
+
+
+def warmup_cosine(step: int, total: int, warmup: float = WARMUP) -> float:
+    """Factor of the step of the optimiser: a linear rise over the first `warmup` of the steps, then a cosine
+    down to zero at the last step."""
+    rise = max(1, int(total * warmup))
+    if step < rise:
+        return (step + 1) / rise
+    return 0.5 * (1 + np.cos(np.pi * (step - rise) / max(1, total - rise)))
+
+
 def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.Generator,
-                   exclude_overlap: bool = False) -> dict[str, Encoder]:
+                   exclude_overlap: bool = False, schedule: bool = False,
+                   cross_session: bool = False, sigmoid: bool = False) -> dict[str, Encoder]:
     """One encoder per modality, fitted on the windows of the training sessions (one dict per session).
     `exclude_overlap`: each dict also holds `t`, the start of its windows, and overlapping windows are not
-    negatives of each other (loo_loss)."""
+    negatives of each other (loo_loss). `schedule`: the step rises then follows a cosine (warmup_cosine)
+    and the weight decay is SCHEDULE_DECAY. `cross_session`: each dict also holds `v`, the video of its
+    windows, and the negatives come from all the sessions of the batch (loo_loss). `sigmoid`: the sigmoid
+    loss, with a learned bias starting at SIGMOID_BIAS."""
     data = [d for d in data if len(d["brain"]) >= 4]
     # a body modality given with several channels (analysis/heart_encoder.py) gets the encoder of the brain
     enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" or data[0][m].shape[1] > 1 else Encoder(1, 7, 2)
            for m in MODALITIES}
     enc = {m: e.to(DEVICE) for m, e in enc.items()}
     log_t = nn.Parameter(torch.tensor(np.log(10.0), dtype=torch.float32, device=DEVICE))
-    opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t], 1e-3, weight_decay=1e-4)
+    bias = nn.Parameter(torch.tensor(SIGMOID_BIAS, dtype=torch.float32, device=DEVICE)) if sigmoid else None
+    opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()), log_t,
+                             *([bias] if sigmoid else [])], 1e-3,
+                            weight_decay=SCHEDULE_DECAY if schedule else 1e-4)
+    total = epochs * -(-len(data) // SESSIONS_PER_BATCH)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: warmup_cosine(step, total)) if schedule else None
     for _ in range(epochs):
         order = rng.permutation(len(data))
         for i in range(0, len(order), SESSIONS_PER_BATCH):
@@ -109,10 +148,13 @@ def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.ran
                 picks.append((k, pick)), group.extend([j] * len(pick))
             z = [enc[m](torch.cat([data[k][m][pick] for k, pick in picks]).to(DEVICE)) for m in MODALITIES]
             time = torch.cat([data[k]["t"][pick] for k, pick in picks]).to(DEVICE) if exclude_overlap else None
-            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t, time)
+            video = torch.cat([data[k]["v"][pick] for k, pick in picks]).to(DEVICE) if cross_session else None
+            loss = loo_loss(z, torch.tensor(group, device=DEVICE), log_t, time, video, bias)
             opt.zero_grad()
             loss.backward()
             opt.step()
+            if sched is not None:
+                sched.step()
             with torch.no_grad():
                 log_t.clamp_(0, np.log(100.0))
     return {m: e.cpu().eval() for m, e in enc.items()}

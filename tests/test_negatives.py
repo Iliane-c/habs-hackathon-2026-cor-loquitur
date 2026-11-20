@@ -73,7 +73,8 @@ def test_choose_never_lets_the_test_group_in(monkeypatch):
     trials, sessions = table(10, True)
     seen = []
 
-    def fake(trials_, sessions_, extra, keep_pids, seed, flag, epochs):
+    def fake(trials_, sessions_, extra, keep_pids, seed, flag, epochs, change):
+        assert change == "overlap"
         seen.append((frozenset(keep_pids), flag))
         return 0.6 if flag and len(seen) % 4 == 2 else 0.55
     monkeypatch.setattr(negatives, "inner_score", fake)
