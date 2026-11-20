@@ -63,3 +63,23 @@ def test_when_the_encoders_cannot_be_had_the_delivered_model_answers(tmp_path, m
     monkeypatch.setattr(body, "load_encoders", offline)
     assert predict.load_combined(tmp_path, tmp_path / "c.npz") == (None, None)
     assert "no network" in (tmp_path / "failed.tsv").read_text(encoding="utf-8")
+
+
+def test_reweighting_gives_zero_weight_at_the_median_and_a_mean_of_one():
+    from deliver.reweight_combined import weights_of
+    w = weights_of(np.array([1.0, 2.0, 3.0, 5.0, 5.0, 9.0]), np.array(["a", "a", "a", "b", "b", "b"]))
+    assert np.isclose(w.mean(), 1) and w[1] == 0 and w[3] == 0 and w[5] > w[0]
+
+
+def test_a_refitted_member_keeps_its_encoder(tmp_path):
+    from deliver.reweight_combined import refit_member
+    rng = np.random.default_rng(1)
+    w, lg = _member(rng)
+    n = 40
+    trials = pd.DataFrame({"participant_id": np.repeat(["P1", "P2"], n // 2), "y": np.tile([0.0, 1.0], n // 2),
+                           "arousal": rng.integers(1, 9, n).astype(float)})
+    win = {"brain": rng.standard_normal((n, 2, 15)), "heart": rng.standard_normal((n, 2, 60)),
+           "resp": rng.standard_normal((n, 1, 60)), "eda": rng.standard_normal((n, 1, 60))}
+    enc, head = refit_member({**w, **lg}, trials, win, np.ones(n, bool))
+    assert set(enc) == set(w) and all(np.array_equal(enc[k], w[k]) for k in w)
+    assert head["coef"].shape == (32,)

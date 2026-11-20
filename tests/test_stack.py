@@ -101,3 +101,26 @@ def test_more_seeds_are_compared_with_the_combined_model():
     out = stack.summarise(runs(who, y, rng), runs(who, y, rng), rng.standard_normal((400, 3)), n_boot=20,
                           session=who.copy(), more=(runs(who, y, rng, (3, 4)), runs(who, y, rng, (3, 4))))
     assert out["candidate"] == "more" and "more_minus_combined" in out
+
+
+def test_trial_weights_grow_with_the_distance_to_the_median_and_average_one():
+    rating = np.array([1.0, 2.0, 3.0, 0.0, 0.0, 4.0])
+    who = np.array(["a", "a", "a", "b", "b", "b"])
+    w = stack.trial_weights(rating, who, np.arange(6))
+    assert np.isclose(w.mean(), 1) and w[1] == 0 and w[0] == w[2] and w[5] > w[0]
+
+
+def test_trial_weighted_members_are_compared_with_the_same_members_unweighted():
+    rng = np.random.default_rng(6)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=who.copy(),
+                          weigh_trials=True)
+    assert out["candidate"] == "trial_weighted" and "trial_weighted_minus_unweighted" in out
+    assert out["models"]["unweighted"]["balanced_accuracy"] > 0.6

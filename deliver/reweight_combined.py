@@ -1,0 +1,130 @@
+"""Refit the regressions of the combined model with trials weighted by the distance of their rating to the
+participant's median. Needs torch (Mantis) and the files of deliver/train_combined.py.
+
+    python -m deliver.reweight_combined --sessions out/confirmation --split config/split_v1.json
+        --heart-encoder out/ecg_emb --body-encoder out/mantis
+
+Decision of 20 November 2026, by the author, WITHOUT a rule asking for it: analysis/stack.py
+--trial-weights gave +0.002 [-0.005 ; +0.008] on seeds 1 to 5 and +0.005 [-0.002 ; +0.012] on seeds 6 to
+10, both positive but neither interval excluding zero (docs/RESULTATS.md). The change is delivered as the
+team delivered the order of the ratings and the blend on 14 November: by decision, with the expected
+performance of the cross-validation and no claim that it beats the combined model.
+
+The encoders of the ten members are kept as trained by deliver/train_combined.py; only what is fitted on
+the ratings changes, as in the test: the two-class regression of each member, the logistic regression on
+the measures (`blend`) and the boosting. Each training trial weighs |rating - median of the
+participant's ratings|, scaled to a mean of 1 (a trial at the median weighs 0). No rating of a
+held-out participant is read; predictions are unchanged in form (deliver/combined.py).
+"""
+import argparse
+import datetime
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "analysis"))
+import confirm  # noqa: E402
+import decode  # noqa: E402
+from align import DEVICE, load_session  # noqa: E402
+from deliver import combined  # noqa: E402
+from deliver import fusion as delivered  # noqa: E402
+from deliver.train_fusion import MEASURES  # noqa: E402
+from fusion import all_windows  # noqa: E402
+from inputs import MODALITIES  # noqa: E402
+
+HEAD = ("scaler_mean", "scaler_scale", "coef", "intercept")
+
+
+def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
+    """|rating - median of the participant|, scaled to a mean of 1 (ones if all are 0)."""
+    w = np.zeros(len(rating))
+    for p in pd.unique(who):
+        m = who == p
+        w[m] = np.abs(rating[m] - np.median(rating[m]))
+    return w / w.mean() if w.mean() > 0 else np.ones(len(rating))
+
+
+def head(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> dict:
+    scaler = StandardScaler().fit(x)
+    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
+    return {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
+            "intercept": float(lr.intercept_[0])}
+
+
+def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray) -> tuple[dict, dict]:
+    """The encoder of a member unchanged, its regression refitted on the weighted rated trials."""
+    enc = {k: v for k, v in member.items() if k not in HEAD}
+    e = pd.DataFrame(delivered.embed(enc, {m: win[m][usable] for m in MODALITIES}))
+    e["participant_id"] = trials.participant_id.to_numpy()[usable]
+    cols = [c for c in e if c != "participant_id"]
+    rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
+    x = decode.centre(e, cols)[cols].to_numpy(float)[rated]
+    y = trials.y.to_numpy(float)[usable][rated]
+    w = weights_of(trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated])
+    return enc, head(x, y, w)
+
+
+def measures_data(trials: pd.DataFrame, features: Sequence[str]) -> tuple[pd.DataFrame, np.ndarray]:
+    data = decode.centre(trials.dropna(subset=[*features, "y", "arousal"]).reset_index(drop=True), list(features))
+    return data, weights_of(data.arousal.to_numpy(float), data.participant_id.to_numpy())
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--sessions", required=True)
+    p.add_argument("--split", required=True)
+    p.add_argument("--heart-encoder", required=True)
+    p.add_argument("--body-encoder", required=True)
+    p.add_argument("--model", default=str(combined.MODEL_FILE))
+    p.add_argument("--boosting", default=str(combined.BOOSTING_FILE))
+    p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    a = p.parse_args(argv)
+    import body_encoders
+    import heart_encoder
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "trial_weights" not in meta, "the delivered model is already reweighted"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    print(f"{len(sessions)} sessions", flush=True)
+
+    fusion_members = [refit_member(m, trials, win, usable) for m in model["fusion"]["members"]]
+    print("fusion refitted", flush=True)
+    heart_encoder.attach(sessions, a.heart_encoder)
+    body_encoders.attach(sessions, body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE))
+    body, _ = body_encoders.trial_body(trials, sessions, win)
+    body_members = [refit_member(m, trials, {**win, **body}, usable) for m in model["body"]["members"]]
+    print("body refitted", flush=True)
+
+    features = list(meta["blend"]["features"])
+    data, w = measures_data(trials, features)
+    blend = {**meta["blend"], **{k: (v.tolist() if hasattr(v, "tolist") else v)
+                                 for k, v in head(data[features].to_numpy(float), data.y.to_numpy(float), w).items()}}
+    boosting = decode._model("boosting").fit(data[features].to_numpy(float), data.y.to_numpy(float), sample_weight=w)
+
+    meta = {**meta, "blend": blend, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "trial_weights": {"rule": "|rating - median of the participant|, mean 1, on every regression and the boosting",
+                              "decision": "delivered on 20 November 2026 by the author, without a rule asking for it",
+                              "test": "analysis/stack.py --trial-weights: +0.002 [-0.005 ; +0.008] (seeds 1-5), "
+                                      "+0.005 [-0.002 ; +0.012] (seeds 6-10)",
+                              "encoders": "unchanged, from deliver/train_combined.py"}}
+    meta["expected"] = {**meta["expected"], "note": "that of the combined model; the weights were not shown to beat it"}
+    assert MEASURES == features or set(features) <= set(MEASURES)
+    combined.save(fusion_members, body_members, boosting, meta, Path(a.model), Path(a.boosting))
+    print(f"wrote {a.model} and {a.boosting}")
+
+
+if __name__ == "__main__":
+    main()

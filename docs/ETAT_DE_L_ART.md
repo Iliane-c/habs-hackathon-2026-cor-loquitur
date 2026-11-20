@@ -768,6 +768,87 @@ moyenne simple du modèle combiné. Niveau de lecture : résumés et extraits, p
 - Chaque test de plus sur les mêmes essais affaiblit la lecture des précédents (partie 14.1) : un écart
   de moins d'un point ne se lit pas seul.
 
+## 16. Améliorer les modèles eux-mêmes, après vingt tests
+
+Ajouté le 20 novembre 2026. Vingt changements ont été testés sur les mêmes essais ; le dernier livré est
+le modèle combiné (0,561). Les quatre derniers (poids appris, logits, ordre des notes, dix graines) n'ont
+rien donné, et deux entraînements identiques s'écartent de 0,4 point. La partie 15 traitait la
+combinaison ; celle-ci cherche ce qui reste **non testé** dans les entrées, la cible et l'entraînement.
+Niveau de lecture : résumés et extraits, par recherche web.
+
+### 16.1 Ce qui a déjà été testé (pour ne pas le refaire)
+
+Alignement (plus long, plus de données dont BBBD et Pavlov, entre personnes, objectif propre à chaque
+modalité, modalité abandonnée, corps décalé, négatifs, perte sigmoïde, recette d'optimisation),
+encodeurs pré-entraînés (figés, deux couches, LoRA), encodeurs entraînés avec les notes, puissance par
+électrode, seuil par personne, recentrage par séance, ordre des notes (seul puis dans le combiné),
+combinaisons (moyenne, poids, logits), nombre de graines.
+
+### 16.2 La conductance : séparer la réponse rapide du niveau lent
+
+- La conductance mélange un niveau lent (tonique) et des réponses rapides liées aux événements
+  (phasiques). Les méthodes de référence extraient la part phasique par déconvolution
+  ([Benedek et Kaernbach 2010](https://pure.mpg.de/pubman/item/item_2615359_3/component/file_2621040/RD_Modelling_2010.pdf))
+  ou par un modèle de convolution des réponses à un événement
+  ([Bach et al., PsPM](https://discovery.ucl.ac.uk/id/eprint/10070115/1/Bach_PsPM_Review_007_online.pdf)).
+- Nos mesures de la peau (`cor/peripheral.py`) comparent des moyennes de fenêtres ; aucune
+  déconvolution. Sur 10 s, la réponse phasique est justement ce qui suit la vidéo.
+- Coût faible (une mesure de plus par essai, pour la régression et les arbres) ; gain incertain.
+
+### 16.3 La pupille : la lumière de la vidéo
+
+- La pupille répond d'abord à la luminance de l'écran ; la réponse à l'arousal est plus petite. Un
+  coéquipier a déjà construit une pupille corrigée de la luminance (Stimulus Q3c, sur `main`).
+- **Décision requise** : la luminance vient de la vidéo. La règle du 19/11 interdit la vidéo en entrée ;
+  une correction physique de la pupille par la luminance en est-elle ? À trancher avant tout test.
+- Le couplage pupille-conductance a un décalage d'environ 2,5 s
+  ([PMC3950210](https://pmc.ncbi.nlm.nih.gov/articles/PMC3950210)) ; nos fenêtres le permettent déjà.
+
+### 16.4 Des cibles auxiliaires disponibles à l'entraînement
+
+- Les tables d'entraînement donnent aussi la valence, la dominance et l'étiquette d'émotion. Les
+  apprendre en même temps que l'arousal (apprentissage multitâche) peut régulariser un modèle entraîné
+  sur peu d'exemples par personne.
+- Les preuves entre personnes sont minces : [MuMTAffect](https://arxiv.org/abs/2509.04254) aide surtout
+  quand une modalité manque et ne teste pas la généralisation à de nouvelles personnes ; MADA (EEG)
+  mêle multitâche et adaptation de domaine, sans isoler le premier.
+- Coût moyen (la tête de régression seulement, sur les représentations gardées) ; gain incertain.
+
+### 16.5 Le bruit des notes
+
+- Une note globale d'une vidéo peut s'écarter de ce que la personne a ressenti seconde après seconde
+  ([arXiv 2507.10895](https://arxiv.org/html/2507.10895v1)). Les pertes robustes au bruit (erreur
+  absolue, entropie croisée généralisée) sont un compromis connu ; d'autres travaux gardent le
+  désaccord comme une incertitude ([arXiv 2209.15449](https://arxiv.org/html/2209.15449v2)).
+- Chez nous : les essais proches de la médiane de la personne sont les plus bruités. **Pondérer chaque
+  essai par la distance de sa note à la médiane** (ou retirer les notes égales à la médiane) est la
+  forme la plus simple ; non testée. L'évaluation reste inchangée.
+
+### 16.6 Des représentations invariantes à la personne
+
+- L'entraînement adversarial retire de la représentation ce qui identifie la personne
+  ([CT-ELCAN, 2025](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12109479/), validation en laissant une
+  personne de côté ; [RSM-CoDG](https://arxiv.org/html/2601.15615v1)). Les auteurs signalent son
+  instabilité : être discriminant pour l'émotion et invariant à la personne se contredit en partie.
+- Notre centrage par personne et le recentrage par séance en sont la forme simple. Coût élevé
+  (réentraîner les encodeurs), et le bruit d'entraînement mesuré (0,4 point) le rendrait difficile à lire.
+
+### 16.7 Ce que nous en retenons
+
+Par ordre proposé, du moins cher au plus cher :
+
+1. **Pondérer les essais par l'écart de la note à la médiane** (16.5). Aucun encodeur à réentraîner,
+   la question touche directement la cible coupée à la médiane.
+2. **Réponse phasique de la conductance** (16.2). Une mesure de plus, propre au corps.
+3. **Cibles auxiliaires** valence et dominance (16.4), sur les représentations gardées.
+4. **Pupille corrigée de la luminance** (16.3), seulement si l'équipe décide qu'elle respecte la règle
+   « sans la vidéo ».
+5. Représentations invariantes à la personne (16.6) : à écarter d'ici le 30/11.
+
+Prudence : chaque test est le vingt-et-unième ou plus sur ces essais, et le hasard de l'entraînement
+(0,4 point) dépasse les gains récents. Un gain futur devra le dépasser nettement sur les deux séries de
+graines.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.

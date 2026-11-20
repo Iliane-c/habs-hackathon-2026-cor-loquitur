@@ -67,6 +67,16 @@ lowers it. Here the fusion and body members are the mean of ten seeds instead of
 Reference: the combined model with the five seeds of --fusion/--body. Rule: delivered only if `more`
 minus `combined` is positive and its interval excludes zero on seeds 1 to 5 completed by 11 to 15 AND
 on seeds 6 to 10 completed by 16 to 20. The twentieth test.
+Trials weighted by the distance of their rating to the median (`--session-shift --trial-weights`,
+with --body BODY_EMB as for --ranked), written on 20 November before its run (docs/ETAT_DE_L_ART.md,
+part 16.5). A trial rated at the participant's median is the least certain: one point decides its
+class. Here each training trial weighs |rating - median of the participant's ratings| (scaled to a
+mean of 1 over the training trials; a trial at the median weighs 0) in the four members: the two-class
+regressions of fusion and body refitted on the kept inputs, the logistic regression and the boosting
+on the measures; then the mean and the session shift. Reference: the same four members refitted
+without weights on the same inputs and groups (`unweighted`), so that only the weights differ. Rule:
+delivered only if `trial_weighted` minus `unweighted` is positive and its interval excludes zero on
+seeds 1 to 5 AND on seeds 6 to 10. The twenty-first test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -124,9 +134,30 @@ def learned(members: np.ndarray, y: np.ndarray, who: np.ndarray, session: np.nda
     return out, np.array(chosen)
 
 
+def trial_weights(rating: np.ndarray, who: np.ndarray, rows: np.ndarray) -> np.ndarray:
+    """|rating - median of the participant| for `rows`, scaled to a mean of 1 (all ones if every weight is 0)."""
+    w = np.zeros(len(rows))
+    for p in np.unique(who[rows]):
+        m = who[rows] == p
+        w[m] = np.abs(rating[rows][m] - np.median(rating[rows][m]))
+    return w / w.mean() if w.mean() > 0 else np.ones(len(rows))
+
+
+def fit_proba(kind: str, x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray,
+              weight: np.ndarray | None = None) -> np.ndarray:
+    """Probability of the test rows from `kind` of decode.py fitted on the train rows, optionally weighted."""
+    if len(np.unique(y[train])) < 2 or np.ptp(x[train], axis=0).max() == 0:
+        return np.full(len(test), 0.5)
+    model = decode._model(kind)
+    key = "logisticregression__sample_weight" if kind == "logistic" else "sample_weight"
+    model.fit(x[train], y[train], **({key: weight} if weight is not None else {}))
+    return model.predict_proba(x[test])[:, 1]
+
+
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
               seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
-              logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None) -> dict:
+              logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None,
+              weigh_trials: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -144,6 +175,29 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     if session is not None:
         proba["combined"] = shift(proba["stack"], session)
     chosen = None
+    if weigh_trials:
+        assert session is not None, "the trial weights are compared after the session shift"
+        rating = np.asarray(first["rating"], float)
+        out = {}
+        for name, weighted in (("unweighted", False), ("trial_weighted", True)):
+            def member(runs, emb):
+                ps = []
+                for r in runs.values():
+                    p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
+                    for k in np.unique(fold):
+                        train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
+                        xk = r["emb_" + MODEL][k].astype(float) if emb else x
+                        w = trial_weights(rating, who, train) if weighted else None
+                        p[test] = fit_proba(member.kind, xk, y, train, test, w)
+                    ps.append(p)
+                return np.mean(ps, axis=0)
+            parts = []
+            for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
+                                    (fusion, False, "logistic"), (fusion, False, "boosting")):
+                member.kind = kind
+                parts.append(member(runs, emb))
+            out[name] = shift(np.mean(parts, axis=0), session)
+        proba.update(out)
     if more is not None:
         assert session is not None, "more seeds are compared with the combined model"
         mf, mb = more
@@ -194,8 +248,9 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = "combined" if weights or logit or ranked or more is not None else "reference"
+    cand = "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("unweighted" if weigh_trials else
+           "combined" if weights or logit or ranked or more is not None else "reference")
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
@@ -231,6 +286,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--ranked", action="store_true", help="the regressions learn the order of the ratings (see the docstring)")
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
+    p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
@@ -241,7 +297,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
                          weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked,
-                         more=(load(a.more_fusion), load(a.more_body)) if a.more_fusion else None)}
+                         more=(load(a.more_fusion), load(a.more_body)) if a.more_fusion else None,
+                         weigh_trials=a.trial_weights)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

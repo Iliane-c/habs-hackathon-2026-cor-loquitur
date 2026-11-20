@@ -253,7 +253,7 @@ recentrage par séance. Contre la moyenne livrée : +0,008 [+0,001 ; +0,016] sur
 (0,561 contre 0,553) et +0,010 [+0,003 ; +0,018] sur les graines 6 à 10 (0,562 contre 0,552).
 **La règle est remplie sur les deux séries.** Le recentrage par séance n'y ajoute rien (moyenne seule :
 0,562 et 0,563) ; le gain vient du nouveau membre (0,559 et 0,564 seul).
-Le modèle combiné est donc livré (20/11) : `deliver/combined.py`, entraîné par
+Le modèle combiné est donc livré (20/11 ; ses régressions sont pondérées depuis, voir plus bas) : `deliver/combined.py`, entraîné par
 `deliver/train_combined.py` sur tous les participants d'entraînement. Les poids de HuBERT-ECG et de
 Mantis sont téléchargés au lancement ; sans eux, la chaîne livrée avant répond. Performance attendue :
 0,561 (validation croisée, graines 1 à 5) ; aucune répétition générale sur des participants mis de côté.
@@ -279,6 +279,15 @@ référence : le modèle combiné à cinq graines). Les membres fusion et corps 
 entraînements : +0,000 [−0,004 ; +0,005] (graines 1 à 5 et 11 à 15) et −0,001 [−0,006 ; +0,003]
 (6 à 10 et 16 à 20). **La règle n'est pas remplie** ; cinq graines lissent déjà le bruit de
 l'entraînement. Quatre tests ce jour, aucun gain : proposition d'arrêter les variantes du modèle.
+
+**Essais pondérés par l'écart de la note à la médiane** (20/11, vingt-et-unième test, règle écrite avant
+dans `analysis/stack.py`, référence : les mêmes quatre modèles sans pondération). Chaque essai
+d'entraînement pèse |note − médiane de la personne| : +0,002 [−0,005 ; +0,008] sur les graines 1 à 5 et
++0,005 [−0,002 ; +0,012] sur 6 à 10. **La règle n'est pas remplie.**
+**Livré quand même le 20/11, par décision de l'auteur et sans qu'une règle le demande**, comme l'ordre
+des notes et la moyenne avec les mesures le 14/11 : `deliver/reweight_combined.py` garde les encodeurs du
+modèle combiné et réajuste avec ces poids ses dix régressions, la régression sur les mesures et les arbres.
+Performance attendue : celle du modèle combiné (0,561) ; le gain des poids n'est pas démontré.
 
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
