@@ -209,3 +209,33 @@ def test_shrunk_shift_keeps_the_delivered_shift_as_one_choice():
     out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
                           weigh_trials=True, position=rng.random(400), shrink=True)
     assert out["candidate"] == "shrunk" and set(out["k_per_group"]) <= {0, 4, 8, 16, 32}
+
+
+def test_neighbours_average_the_previous_and_next_trial_by_onset():
+    p = np.array([0.1, 0.9, 0.5, 0.3])
+    onset = np.array([3.0, 1.0, 2.0, 5.0])
+    session = np.array(["a", "a", "a", "b"])
+    assert np.allclose(stack.neighbours(p, onset, session), [0.5, 0.5, 0.5, 0.3])
+
+
+def test_smoothing_keeps_the_delivered_model_as_one_choice():
+    rng = np.random.default_rng(11)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, position=rng.random(400), smooth=rng.random(400))
+    assert out["candidate"] == "smoothed" and set(out["l_per_group"]) <= {0.0, 0.1, 0.2, 0.3, 0.4}
+
+
+def test_a_neighbour_too_far_in_time_is_not_used():
+    p = np.array([0.1, 0.9, 0.5])
+    onset = np.array([0.0, 20.0, 500.0])
+    out = stack.neighbours(p, onset, np.array(["a"] * 3), max_gap=120.0)
+    assert np.allclose(out, [0.9, 0.1, 0.5])

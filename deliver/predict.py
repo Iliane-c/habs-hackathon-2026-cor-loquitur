@@ -255,6 +255,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     table[features] = table[features].astype(float)
     table[combined.PLACE] = combined.place(table.onset.astype(float).to_numpy(),
                                            [f"{p}_day-{d}" for p, d in zip(table.participant_id, table.day)])
+    onset = table.onset.astype(float).to_numpy()
     table = table.drop(columns="onset")
     pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
         columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
@@ -270,7 +271,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
         pred["p_high_arousal"] = np.where(ok, p, pred.p_high_arousal.to_numpy(float))
         pred["model"] = name
         if stack is not None and body_windows:
-            q = combined_answers(stack, table, windows, body_windows)
+            q = combined_answers(stack, table.assign(onset=onset), windows, body_windows)
             done = np.isfinite(q)
             pred["p_high_arousal"] = np.where(done, q, pred.p_high_arousal.to_numpy(float))
             pred["model"] = np.where(done, "combined", pred.model.to_numpy())

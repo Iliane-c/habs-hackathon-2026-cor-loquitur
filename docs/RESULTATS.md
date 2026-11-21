@@ -341,6 +341,19 @@ groupes sur 5) ; graines 6 à 10 : +0,002 [−0,001 ; +0,005] (k = 32, 16, 32, 1
 remplie.** Livré quand même le 21/11, par décision de l'auteur, avec k = 32 (`deliver/combined.py`) ; la
 performance attendue reste celle du modèle combiné.
 
+**Lissage entre essais voisins** (21/11, vingt-neuvième et trentième tests, règles écrites avant dans
+`analysis/stack.py`). Centrées sur la personne et la séance, les notes de deux essais consécutifs
+corrèlent à 0,115, contre −0,03 [−0,05 ; −0,01] quand on mélange leur ordre ; cela ne vaut que pour les
+voisins directs à moins de deux minutes (0,02 à deux essais de distance). La probabilité moyenne est
+mêlée à celle de ses voisins, (1 − l) × p + l × moyenne des voisins, avant le recentrage :
+- l choisi dans une boucle interne parmi {0 ; 0,1 ; 0,2 ; 0,3 ; 0,4} : −0,002 [−0,006 ; +0,002] (graines
+  1 à 5) et +0,003 [−0,001 ; +0,007] (6 à 10, l = 0,1 dans chaque groupe) ;
+- l = 0,1 fixé (la valeur de 6 à 10), voisins à moins de 120 s : 0,000 [−0,004 ; +0,003] (1 à 5, la vraie
+  vérification) et +0,004 [−0,000 ; +0,007] (6 à 10).
+
+**La règle n'est pas remplie.** La seconde version est livrée quand même le 21/11, par décision de
+l'auteur (`deliver/combined.py`) ; la performance attendue reste celle du modèle combiné.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

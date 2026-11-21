@@ -100,3 +100,18 @@ def test_the_shrunk_shift_moves_a_small_session_less_and_is_the_full_shift_at_k_
     assert np.allclose(full, p - np.array([0.5] * 4 + [0.8] * 2) + 0.5)
     half = combined.shrunk_shift(p, who, session, k=2)
     assert np.allclose(half[4:], p[4:] - (0.65 - 0.5) - 0.5 * (0.8 - 0.65))
+
+
+def test_neighbours_skip_a_far_or_unknown_onset():
+    p = np.array([0.1, 0.9, 0.5, 0.3])
+    onset = np.array([0.0, 20.0, 500.0, np.nan])
+    out = combined.neighbours(p, onset, np.array(["a"] * 4))
+    assert np.allclose(out, [0.9, 0.1, 0.5, 0.3])
+
+
+def test_stacked_smooths_only_with_onsets():
+    members = {"m": np.array([0.2, 0.8, 0.2, 0.8])}
+    session, who = np.array(["a"] * 4), np.array(["P1"] * 4)
+    plain = combined.stacked(members, session, who)
+    smooth = combined.stacked(members, session, who, onset=np.array([0.0, 20.0, 40.0, 60.0]))
+    assert not np.allclose(plain, smooth) and np.all(np.abs(smooth - 0.5) < np.abs(plain - 0.5) + 1e-12)

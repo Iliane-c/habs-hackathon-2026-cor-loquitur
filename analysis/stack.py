@@ -146,6 +146,24 @@ scored trials of the session, k in {0, 4, 8, 16, 32} chosen in an inner loop (as
 test); k = 0 is the delivered shift. No rating is used at prediction. Reference: the delivered model
 (`position`). Rule: delivered only if `shrunk` minus `position` is positive and its interval excludes
 zero on seeds 1 to 5 AND on seeds 6 to 10. The twenty-eighth test.
+Smoothing between neighbouring trials (`--session-shift --trial-weights --position --smooth`, with
+--body BODY_EMB), written on 21 November before its run, after a description of the training ratings:
+centred on the participant and on the session, the ratings of two consecutive trials of a session
+correlate at 0.115, against -0.029 [-0.049 ; -0.008] with the order shuffled within the session. Here the
+mean probability, before the shift, is mixed with that of its neighbours in the session (by onset):
+(1 - l) * p + l * (mean of the previous and the next trial's p; the one neighbour at an end), l in
+{0, 0.1, 0.2, 0.3, 0.4} chosen in an inner loop (as for the twenty-seventh test), then the delivered
+shift of `position`; l = 0 is `position`. No rating is used at prediction. Reference: `position`. Rule:
+delivered only if `smoothed` minus `position` is positive and its interval excludes zero on seeds 1 to
+5 AND on seeds 6 to 10. The twenty-ninth test (-0.002 [-0.006 ; +0.002] on seeds 1 to 5, l = 0.1, 0.2,
+0, 0.2, 0; +0.003 [-0.001 ; +0.007] on seeds 6 to 10, l = 0.1 in every group).
+Fixed smoothing (`... --smooth --fixed-smooth`), written on 21 November before its run. The training
+ratings correlate only between directly consecutive trials (0.118 up to two minutes apart, -0.11 on
+the few pairs further apart; 0.023 two trials apart). The inner loop spent part of its gain choosing l on
+few groups; here l = 0.1, the value seeds 6 to 10 chose in every group, is fixed, and a neighbour more
+than 120 s away is not used. Since l comes from seeds 6 to 10, seeds 1 to 5 are the honest check.
+Reference: `position`. Rule: delivered only if `smoothed` minus `position` is positive and its interval
+excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirtieth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -235,7 +253,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               weigh_trials: bool = False, scr: np.ndarray | None = None,
               session_centre: bool = False, position: np.ndarray | None = None,
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
-              shrink: bool = False) -> dict:
+              shrink: bool = False, smooth: np.ndarray | None = None,
+              fixed_smooth: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -294,9 +313,24 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                 member.kind = kind
                 parts.append(member(runs, emb))
             out[name] = shift(np.mean(parts, axis=0), session)
-            if name == "trial_weighted" and onset is not None or name == "position" and (partial_shift or shrink):
+            if name == "trial_weighted" and onset is not None or name == "position" and (partial_shift or shrink or smooth is not None):
                 raw = np.mean(parts, axis=0)
         proba.update(out)
+        if smooth is not None:
+            ids, codes = np.unique(who, return_inverse=True)
+            group = fusion[min(fusion)]["fold"].astype(int)
+            near = neighbours(raw, smooth, session, max_gap=120.0 if fixed_smooth else None)
+            grid = [0.1] if fixed_smooth else [0.0, 0.1, 0.2, 0.3, 0.4]
+            cands = np.vstack([np.clip(shift((1 - l) * raw + l * near, session), 0, 1) for l in grid])
+            res, picked = np.full(len(y), np.nan), []
+            for g in np.unique(group):
+                tr = group != g
+                score = [_balanced(_stats(y[tr], c[tr], codes[tr], len(ids)), np.unique(codes[tr])) for c in cands]
+                b = int(np.nanargmax(score))
+                res[~tr] = cands[b, ~tr]
+                picked.append(grid[b])
+            proba["smoothed"] = res
+            chosen = np.array(picked)
         if partial_shift or shrink:
             ids, codes = np.unique(who, return_inverse=True)
             group = fusion[min(fusion)]["fold"].astype(int)
@@ -399,8 +433,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial or partial_shift or shrink else
+    cand = "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift or shrink or smooth is not None else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
@@ -412,6 +446,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             **({"alpha_per_group": chosen.tolist()} if partial else {}),
             **({"b_per_group": chosen.tolist()} if partial_shift else {}),
             **({"k_per_group": chosen.tolist()} if shrink else {}),
+            **({"l_per_group": chosen.tolist()} if smooth is not None else {}),
             **({"weights": {"members": list(members), "per_group": chosen.tolist(),
                             "mean": chosen.mean(0).tolist()}} if weights else {}),
             "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
@@ -446,6 +481,27 @@ def previous(p: np.ndarray, onset: np.ndarray, session: np.ndarray) -> np.ndarra
         idx = np.flatnonzero(session == s_)
         idx = idx[np.argsort(onset[idx], kind="stable")]
         out[idx[1:]] = p[idx[:-1]]
+    return out
+
+
+def neighbours(p: np.ndarray, onset: np.ndarray, session: np.ndarray, max_gap: float | None = None) -> np.ndarray:
+    """Mean p of the previous and next trial of the same session by onset (the one neighbour at an end;
+    its own p if alone); with `max_gap`, a neighbour further away in seconds is not used."""
+    out = p.copy()
+    for s_ in np.unique(session):
+        idx = np.flatnonzero(session == s_)
+        idx = idx[np.argsort(onset[idx], kind="stable")]
+        if len(idx) < 2:
+            continue
+        q = p[idx]
+        prev, nxt = np.r_[np.nan, q[:-1]], np.r_[q[1:], np.nan]
+        if max_gap is not None:
+            gap = np.diff(onset[idx])
+            prev[1:][gap > max_gap] = np.nan
+            nxt[:-1][gap > max_gap] = np.nan
+        both = np.vstack([prev, nxt])
+        has = np.isfinite(both).any(0)
+        out[idx[has]] = np.nanmean(both[:, has], 0)
     return out
 
 
@@ -496,6 +552,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
+    p.add_argument("--smooth", action="store_true", help="with --trial-weights --position: smoothing between neighbours")
     p.add_argument("--shrink", action="store_true", help="with --trial-weights --position: session shift shrunk by its size")
     p.add_argument("--partial-shift", action="store_true", help="with --trial-weights --position: partial session shift")
     p.add_argument("--partial", action="store_true", help="with --trial-weights --position: partial centring in the session")
@@ -518,7 +576,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                          session_centre=a.session_centre,
                          position=position_of(trials, sessions) if a.position else None,
                          onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial,
-                         partial_shift=a.partial_shift, shrink=a.shrink)}
+                         partial_shift=a.partial_shift, shrink=a.shrink, smooth=onsets_of(trials, sessions) if a.smooth else None,
+                         fixed_smooth=a.fixed_smooth)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

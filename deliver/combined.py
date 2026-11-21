@@ -20,6 +20,12 @@ participant's and of the session's probabilities, n the trials of the session wi
 K = 32, the value most chosen on seeds 6 to 10 (32, 16, 32, 16, 32); on seeds 1 to 5 the loop kept
 the full shift (K = 0) and the test gave -0.001 [-0.002 ; -0.000], on seeds 6 to 10 +0.002 [-0.001 ;
 +0.005].
+Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --smooth --fixed-smooth),
+before the shift each mean probability is mixed with that of its neighbours in the session:
+0.9 * p + 0.1 * (mean p of the previous and next trial by onset, a neighbour more than 120 s away not
+used); the training ratings of consecutive trials correlate at 0.118. Test: 0.000 [-0.004 ; +0.003]
+(seeds 1 to 5) and +0.004 [-0.000 ; +0.007] (seeds 6 to 10), 0.1 taken from seeds 6 to 10. Without the
+onsets (`onset` missing), no smoothing.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the
 delivered path. Trained by deliver/train_combined.py; predictions by deliver/predict.py.
 
@@ -94,6 +100,27 @@ def boosting_proba(boosting, features: list, table: pd.DataFrame) -> np.ndarray:
 
 
 SHRINK_K = 32
+SMOOTH, MAX_GAP = 0.1, 120.0
+
+
+def neighbours(p: np.ndarray, onset: np.ndarray, session: np.ndarray, max_gap: float = MAX_GAP) -> np.ndarray:
+    """Mean p of the previous and next trial of the same session by onset, a neighbour more than
+    `max_gap` s away (or without an onset) not used; its own p without any neighbour."""
+    out = p.copy()
+    for s_ in pd.unique(session):
+        idx = np.flatnonzero((session == s_) & np.isfinite(onset))
+        idx = idx[np.argsort(onset[idx], kind="stable")]
+        if len(idx) < 2:
+            continue
+        q = p[idx]
+        prev, nxt = np.r_[np.nan, q[:-1]], np.r_[q[1:], np.nan]
+        gap = np.diff(onset[idx])
+        prev[1:][gap > max_gap] = np.nan
+        nxt[:-1][gap > max_gap] = np.nan
+        both = np.vstack([prev, nxt])
+        has = np.isfinite(both).any(0)
+        out[idx[has]] = np.nanmean(both[:, has], 0)
+    return out
 
 
 def shrunk_shift(p: np.ndarray, who: np.ndarray, session: np.ndarray, k: float = SHRINK_K) -> np.ndarray:
@@ -105,9 +132,11 @@ def shrunk_shift(p: np.ndarray, who: np.ndarray, session: np.ndarray, k: float =
     return p - (m_part - 0.5) - n / (n + k) * (m_sess - m_part)
 
 
-def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray | None = None) -> np.ndarray:
-    """Mean of the models each trial has, then shifted by its session, shrunk by the session's size
-    (`shrunk_shift`; the full shift without `who`); NaN without any model."""
+def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray | None = None,
+            onset: np.ndarray | None = None) -> np.ndarray:
+    """Mean of the models each trial has, smoothed with its neighbours (with `onset`), then shifted by
+    its session, shrunk by the session's size (`shrunk_shift`; the full shift without `who`); NaN
+    without any model."""
     from threshold import shift
     p = np.vstack(list(members.values()))
     n = np.isfinite(p).sum(0)
@@ -115,8 +144,10 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
     out = np.full(len(mean), np.nan)
     ok = np.isfinite(mean)
     if ok.any():
-        sess = np.asarray(session)[ok]
-        moved = shift(mean[ok], sess) if who is None else shrunk_shift(mean[ok], np.asarray(who)[ok], sess)
+        sess, m = np.asarray(session)[ok], mean[ok]
+        if onset is not None:
+            m = (1 - SMOOTH) * m + SMOOTH * neighbours(m, np.asarray(onset, float)[ok], sess)
+        moved = shift(m, sess) if who is None else shrunk_shift(m, np.asarray(who)[ok], sess)
         out[ok] = np.clip(moved, 0.0, 1.0)
     return out
 
@@ -131,4 +162,5 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
                "body": fusion.predict_windows(model["body"], body_win, body_usable, who),
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
-    return stacked(members, table.session.to_numpy(), who), members
+    onset = table.onset.to_numpy(float) if "onset" in table else None
+    return stacked(members, table.session.to_numpy(), who, onset), members
