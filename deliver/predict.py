@@ -198,7 +198,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     print(f"{len(sessions)} session(s) to predict", flush=True)
     stack, encoders = (None, None) if multimodal is None or not sessions else load_combined(
         out_dir, fusion_file.with_name(combined.MODEL_FILE.name) if combined_file is None else Path(combined_file))
-    if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features)):
+    if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features) - {combined.PLACE}):
         raise ValueError(f"the combined model needs measures the delivered one does not measure: {sorted(lack)}")
     found, failed = [], []
     for pid, day in sessions:
@@ -212,7 +212,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                 measures_failed.append(f"{pid}_day-{day}")
                 log_failure(out_dir, f"{pid}_day-{day}", f"measures {type(err).__name__}: {err}")
                 print(f"{pid}_day-{day}: measures FAILED {type(err).__name__}: {err}", flush=True)
-            found.append(t.drop(columns="onset"))
+            found.append(t)
             print(f"{pid}_day-{day}: ok", flush=True)
         except Exception as err:                      # one unreadable session must not stop the others
             failed.append(f"{pid}_day-{day}")
@@ -250,9 +250,12 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     wanted = wanted[[*keys, "video"]].astype({"day": int, "start_marker": int}) if len(wanted) else \
         pd.DataFrame(columns=[*keys, "video"])
     measured = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=[*keys, *features])
-    measured = measured.reindex(columns=[*keys, *features])
+    measured = measured.reindex(columns=[*keys, "onset", *features])
     table = wanted.merge(measured.astype({"day": int, "start_marker": int}), on=keys, how="left", validate="many_to_one")
     table[features] = table[features].astype(float)
+    table[combined.PLACE] = combined.place(table.onset.astype(float).to_numpy(),
+                                           [f"{p}_day-{d}" for p, d in zip(table.participant_id, table.day)])
+    table = table.drop(columns="onset")
     pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
         columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
     pred["model"] = np.where(pred.n_signals.to_numpy() > 0, "heart_eda", "none") if len(pred) else []

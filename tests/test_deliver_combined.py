@@ -83,3 +83,10 @@ def test_a_refitted_member_keeps_its_encoder(tmp_path):
     enc, head = refit_member({**w, **lg}, trials, win, np.ones(n, bool))
     assert set(enc) == set(w) and all(np.array_equal(enc[k], w[k]) for k in w)
     assert head["coef"].shape == (32,)
+
+
+def test_place_ranks_the_onsets_of_each_session_and_leaves_missing_ones():
+    onset = np.array([30.0, 10.0, np.nan, 20.0, 5.0, 50.0])
+    session = np.array(["a", "a", "a", "a", "b", "b"])
+    p = combined.place(onset, session)
+    assert np.allclose(p[[0, 1, 3, 4, 5]], [1.0, 0.0, 0.5, 0.0, 1.0]) and np.isnan(p[2])

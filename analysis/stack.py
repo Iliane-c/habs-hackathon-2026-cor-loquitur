@@ -94,6 +94,28 @@ fusion and body, the measures) are centred again within the session, at training
 no rating used; everything else is the delivered model (trials weighted). Reference: the delivered
 model (`trial_weighted`). Rule: delivered only if `session_centred` minus `trial_weighted` is positive
 and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The twenty-third test.
+Place in the session (`--session-shift --trial-weights --position`, with --body BODY_EMB), written on
+21 November before its run. A rating depends on when the video comes: habituation and fatigue lower
+arousal late in a session, novelty raises it early (order effects on affective ratings, e.g.
+Lang-type picture studies; serial dependence of arousal ratings). The order of presentation is hidden
+for the held-out participants, but the onsets of their trials are in their recordings. Here one input
+is added per trial: the rank of its onset in its session divided by the number of trials of the
+session (0 first, 1 last), centred within the participant like the measures; it enters the logistic
+regression and the boosting. No video and no rating is used. Everything else is the delivered model.
+Reference: the delivered model (`trial_weighted`). Rule: delivered only if `position` minus
+`trial_weighted` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The
+twenty-fourth test.
+Contrast with the previous trial (`--session-shift --trial-weights --contrast`, with --body BODY_EMB),
+written on 21 November before its run. Sequential affective ratings show contrast (a video seems
+less intense after a more intense one) or, for arousal, sometimes assimilation (PMC4451429; van den
+Burg et al. 2021). Here the delivered probability p of a trial (mean of the four members, before the
+session shift) becomes p - lam * (p_prev - median of p in the session), where p_prev is p of the
+previous scored trial of the session (by onset; the first trial keeps p), then the session shift.
+lam is chosen in an inner loop on the grid -1 .. 1 by 0.25 (negative: assimilation), by the balanced
+accuracy on the other groups, then applied to each group. No video and no rating is used at
+prediction. Reference: the delivered model (`trial_weighted`). Rule: delivered only if `contrast`
+minus `trial_weighted` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to
+10. The twenty-fifth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -181,7 +203,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               seed: int = 0, session: np.ndarray | None = None, weights: bool = False,
               logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None,
               weigh_trials: bool = False, scr: np.ndarray | None = None,
-              session_centre: bool = False) -> dict:
+              session_centre: bool = False, position: np.ndarray | None = None,
+              onset: np.ndarray | None = None) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -204,7 +227,9 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         rating = np.asarray(first["rating"], float)
         out = {}
         from fusion import centre_rows
-        if session_centre:
+        if position is not None:
+            cases = (("trial_weighted", True, x), ("position", True, np.column_stack([x, position])))
+        elif session_centre:
             cases = (("trial_weighted", True, x), ("session_centred", True, centre_rows(x, session)))
         else:
             cases = (("trial_weighted", True, x), ("scr", True, np.column_stack([x, scr]))) if scr is not None else             (("unweighted", False, x), ("trial_weighted", True, x))
@@ -229,7 +254,26 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                 member.kind = kind
                 parts.append(member(runs, emb))
             out[name] = shift(np.mean(parts, axis=0), session)
+            if name == "trial_weighted" and onset is not None:
+                raw = np.mean(parts, axis=0)
         proba.update(out)
+        if onset is not None:
+            prev = previous(raw, onset, session)
+            centred = prev - pd_median(raw, session)
+            ids, codes = np.unique(who, return_inverse=True)
+            group = fusion[min(fusion)]["fold"].astype(int)
+            grid = np.arange(-1, 1.01, 0.25)
+            cands = np.vstack([np.clip(shift(raw - lam * centred, session), 0, 1) for lam in grid])
+            res = np.full(len(y), np.nan)
+            lams = []
+            for g in np.unique(group):
+                tr = group != g
+                score = [_balanced(_stats(y[tr], c[tr], codes[tr], len(ids)), np.unique(codes[tr])) for c in cands]
+                b = int(np.nanargmax(score))
+                res[~tr] = cands[b, ~tr]
+                lams.append(float(grid[b]))
+            proba["contrast"] = res
+            chosen = np.array(lams)
     if more is not None:
         assert session is not None, "more seeds are compared with the combined model"
         mf, mb = more
@@ -280,14 +324,15 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("trial_weighted" if scr is not None or session_centre else "unweighted" if weigh_trials else
+    cand = "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
                              for i, a in enumerate(members) for b in members[i + 1:]},
             "candidate": cand, f"{cand}_minus_{ref}": d,
+            **({"lambda_per_group": chosen.tolist()} if onset is not None else {}),
             **({"weights": {"members": list(members), "per_group": chosen.tolist(),
                             "mean": chosen.mean(0).tolist()}} if weights else {}),
             "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
@@ -315,6 +360,48 @@ def scr_of(trials, sessions) -> np.ndarray:
     return centre_rows(v, who)[scored][:, 0]
 
 
+def previous(p: np.ndarray, onset: np.ndarray, session: np.ndarray) -> np.ndarray:
+    """p of the previous trial of the same session by onset; the first trial keeps its own p."""
+    out = p.copy()
+    for s_ in np.unique(session):
+        idx = np.flatnonzero(session == s_)
+        idx = idx[np.argsort(onset[idx], kind="stable")]
+        out[idx[1:]] = p[idx[:-1]]
+    return out
+
+
+def pd_median(p: np.ndarray, session: np.ndarray) -> np.ndarray:
+    import pandas as pd
+    return pd.Series(p).groupby(pd.Series(session)).transform("median").to_numpy()
+
+
+def onsets_of(trials, sessions) -> np.ndarray:
+    """The onset of every scored trial (order of blend.scored_measures)."""
+    from blend import SETS
+    from fusion import DELIVERED, all_windows
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    return t.onset.to_numpy(float)[scored]
+
+
+def place(onset: np.ndarray, session: np.ndarray) -> np.ndarray:
+    """Rank of each onset in its session divided by the number of trials minus one (0 first, 1 last)."""
+    import pandas as pd
+    r = pd.Series(onset).groupby(pd.Series(session)).rank(method="first").to_numpy() - 1
+    n = pd.Series(onset).groupby(pd.Series(session)).transform("size").to_numpy()
+    return np.where(n > 1, r / np.maximum(n - 1, 1), 0.5)
+
+
+def position_of(trials, sessions) -> np.ndarray:
+    """The place of every scored trial in its session (all its trials counted), centred within the participant."""
+    from blend import SETS, centre_rows
+    from fusion import DELIVERED, all_windows
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    v = place(t.onset.to_numpy(float), t.session.to_numpy())[:, None]
+    return centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored][:, 0]
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
@@ -330,6 +417,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--contrast", action="store_true", help="with --trial-weights: contrast with the previous trial")
+    p.add_argument("--position", action="store_true", help="with --trial-weights: the place of the trial in its session")
     p.add_argument("--session-centre", action="store_true", help="with --trial-weights: inputs centred within the session")
     p.add_argument("--scr", action="store_true", help="with --trial-weights: the phasic skin response added (see the docstring)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
@@ -344,7 +433,9 @@ def main(argv: Sequence[str] | None = None) -> None:
                          weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked,
                          more=(load(a.more_fusion), load(a.more_body)) if a.more_fusion else None,
                          weigh_trials=a.trial_weights, scr=scr_of(trials, sessions) if a.scr else None,
-                         session_centre=a.session_centre)}
+                         session_centre=a.session_centre,
+                         position=position_of(trials, sessions) if a.position else None,
+                         onset=onsets_of(trials, sessions) if a.contrast else None)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

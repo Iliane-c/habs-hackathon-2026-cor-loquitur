@@ -77,6 +77,37 @@ def measures_data(trials: pd.DataFrame, features: Sequence[str]) -> tuple[pd.Dat
     return data, weights_of(data.arousal.to_numpy(float), data.participant_id.to_numpy())
 
 
+def refit_place(a) -> None:
+    """Add `place` to the measures of `logistic` and `boosting` of the delivered (weighted) model; the
+    members are kept. Decision of 21 November 2026 by the author, without a rule asking for it:
+    analysis/stack.py --position gave +0.002 [-0.004 ; +0.007] (seeds 1 to 5) and +0.005 [-0.001 ;
+    +0.011] (seeds 6 to 10)."""
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "trial_weights" in meta and combined.PLACE not in meta["blend"]["features"], "not the weighted model"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    folder = Path(a.sessions) / "sessions"
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    trials, _, _ = all_windows(trials, [s for s in sessions if s is not None])
+    trials[combined.PLACE] = combined.place(trials.onset.to_numpy(float), trials.session.to_numpy())
+    features = [*meta["blend"]["features"], combined.PLACE]
+    data, w = measures_data(trials, features)
+    blend = {**meta["blend"], "features": features,
+             **{k: (v.tolist() if hasattr(v, "tolist") else v)
+                for k, v in head(data[features].to_numpy(float), data.y.to_numpy(float), w).items()}}
+    boosting = decode._model("boosting").fit(data[features].to_numpy(float), data.y.to_numpy(float), sample_weight=w)
+    meta = {**meta, "blend": blend, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "place": {"input": "rank of the onset in the session / (number of trials - 1), centred within the participant",
+                      "decision": "delivered on 21 November 2026 by the author, without a rule asking for it",
+                      "test": "analysis/stack.py --position: +0.002 [-0.004 ; +0.007] (seeds 1-5), "
+                              "+0.005 [-0.001 ; +0.011] (seeds 6-10)"}}
+    members = {g: [({k: v for k, v in m.items() if k not in HEAD}, {k: m[k] for k in HEAD})
+                   for m in model[g]["members"]] for g in ("fusion", "body")}
+    combined.save(members["fusion"], members["body"], boosting, meta, Path(a.model), Path(a.boosting))
+    print(f"wrote {a.model} and {a.boosting} with {combined.PLACE}")
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
@@ -86,7 +117,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--model", default=str(combined.MODEL_FILE))
     p.add_argument("--boosting", default=str(combined.BOOSTING_FILE))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
+    p.add_argument("--place", action="store_true", help="only add the place in the session (see refit_place)")
     a = p.parse_args(argv)
+    if a.place:
+        return refit_place(a)
     import body_encoders
     import heart_encoder
     model = combined.load(Path(a.model), Path(a.boosting))

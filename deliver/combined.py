@@ -10,6 +10,9 @@ the mean of four models, then a shift by the median of the session:
   logistic  the regression on the 24 per-trial measures (`blend` of deliver/fusion.py);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      p - median of the session + 0.5 (analysis/threshold.shift), no rating used.
+Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --position), the
+measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
+divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the
 delivered path. Trained by deliver/train_combined.py; predictions by deliver/predict.py.
 
@@ -33,6 +36,20 @@ from deliver import fusion  # noqa: E402
 MODEL_FILE = ROOT / "deliver" / "combined_model.npz"
 BOOSTING_FILE = ROOT / "deliver" / "combined_boosting.pkl"
 GROUPS = {"fusion": "f", "body": "b"}
+
+
+PLACE = "place"
+
+
+def place(onset: np.ndarray, session: np.ndarray) -> np.ndarray:
+    """Rank of each onset in its session over the number of trials minus one (0 first, 1 last); NaN
+    without an onset. No video and no rating is read."""
+    onset = np.asarray(onset, float)
+    s = pd.Series(onset).where(np.isfinite(onset))
+    g = s.groupby(pd.Series(np.asarray(session)))
+    r = g.rank(method="first").to_numpy() - 1
+    n = g.transform("count").to_numpy()
+    return np.where(np.isfinite(r), np.where(n > 1, r / np.maximum(n - 1, 1), 0.5), np.nan)
 
 
 def save(fusion_members: list, body_members: list, boosting, meta: dict, path: Path = MODEL_FILE,

@@ -301,6 +301,20 @@ l'être seulement par participant : −0,005 [−0,012 ; +0,001] sur les graines
 [−0,011 ; +0,002] sur 6 à 10. **La règle n'est pas remplie** ; la moyenne d'une séance repose sur deux fois
 moins d'essais, et le recentrage des probabilités par séance suffit.
 
+**Place de la vidéo dans la séance** (21/11, vingt-quatrième test, règle écrite avant dans
+`analysis/stack.py`, référence : le modèle livré). Une entrée de plus, le rang du début de l'essai dans sa
+séance (de 0 à 1), lu dans l'enregistrement, sans la vidéo ni l'ordre de présentation masqué : +0,002
+[−0,004 ; +0,007] sur les graines 1 à 5 et +0,005 [−0,001 ; +0,011] sur 6 à 10. **La règle n'est pas
+remplie.** **Livrée quand même le 21/11, par décision de l'auteur et sans qu'une règle le demande** :
+`place` entre dans la régression sur les mesures et les arbres du modèle combiné (`deliver/combined.py`,
+`deliver/reweight_combined.py --place`). Ce gain éventuel ne vient pas du corps mais du déroulé de
+l'expérience (habituation) : à dire dans l'article. Performance attendue inchangée (0,561).
+
+**Contraste avec l'essai précédent** (21/11, vingt-cinquième test, règle écrite avant, référence : le
+modèle livré). La probabilité devient p − λ × (p de l'essai précédent − médiane de la séance), λ choisi
+dans une boucle interne : −0,003 [−0,006 ; 0,000] et −0,003 [−0,005 ; +0,000]. **La règle n'est pas
+remplie** ; λ = 0 est choisi dans 8 groupes sur 10 : les notes ne dépendent pas de la vidéo précédente.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

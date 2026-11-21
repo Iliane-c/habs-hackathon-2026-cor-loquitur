@@ -147,3 +147,16 @@ def test_session_centred_inputs_are_compared_with_the_delivered_model():
     out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
                           weigh_trials=True, session_centre=True)
     assert out["candidate"] == "session_centred" and "session_centred_minus_trial_weighted" in out
+
+
+def test_place_goes_from_zero_to_one_within_each_session():
+    onset = np.array([30.0, 10.0, 20.0, 5.0, 50.0])
+    session = np.array(["a", "a", "a", "b", "b"])
+    assert np.allclose(stack.place(onset, session), [1.0, 0.0, 0.5, 0.0, 1.0])
+
+
+def test_previous_takes_the_trial_before_in_its_session():
+    p = np.array([0.1, 0.2, 0.3, 0.4, 0.5])
+    onset = np.array([30.0, 10.0, 20.0, 5.0, 50.0])
+    session = np.array(["a", "a", "a", "b", "b"])
+    assert np.allclose(stack.previous(p, onset, session), [0.3, 0.2, 0.2, 0.4, 0.4])
