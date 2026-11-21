@@ -164,6 +164,17 @@ few groups; here l = 0.1, the value seeds 6 to 10 chose in every group, is fixed
 than 120 s away is not used. Since l comes from seeds 6 to 10, seeds 1 to 5 are the honest check.
 Reference: `position`. Rule: delivered only if `smoothed` minus `position` is positive and its interval
 excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirtieth test.
+Shifted windows (`--session-shift --trial-weights --position --versus-fusion F --versus-body B`), written
+on 21 November before its run. The probabilities are noisy trial by trial, and the body answers a video
+with a delay that varies between people: a single window can miss part of the answer. Test-time
+augmentation averages the predictions over moved copies of the input. Here the seeds are trained again
+(analysis/pretrain_seeds.py --tta) with the input of every regression the mean of the embeddings of the
+window and of the window moved by -2, -1, +1 and +2 s (a moved window that cannot be used is replaced by
+the trial's own; the moved windows may reach 2 s after the video or before its 5 s of baseline). The
+encoders are trained as before. The candidate is `position` (the reference of the last tests: weighted
+trials, place, full shift) computed on the new seeds, the reference `position` on the seed files of
+the earlier tests, on the same trials. Rule: delivered only if the difference is positive and its
+interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-first test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -253,7 +264,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               weigh_trials: bool = False, scr: np.ndarray | None = None,
               session_centre: bool = False, position: np.ndarray | None = None,
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
-              shrink: bool = False, smooth: np.ndarray | None = None,
+              shrink: bool = False, smooth: np.ndarray | None = None, keep: dict | None = None,
               fixed_smooth: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
@@ -437,6 +448,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     ref = ("position" if partial or partial_shift or shrink or smooth is not None else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
+    if keep is not None:
+        keep.update(proba=proba, y=y, who=who)
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
             "correlations": {f"{a}_{b}": float(np.corrcoef(proba[a], proba[b])[0, 1])
@@ -552,6 +565,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
+    p.add_argument("--versus-body")
     p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
     p.add_argument("--smooth", action="store_true", help="with --trial-weights --position: smoothing between neighbours")
     p.add_argument("--shrink", action="store_true", help="with --trial-weights --position: session shift shrunk by its size")
@@ -578,6 +593,18 @@ def main(argv: Sequence[str] | None = None) -> None:
                          onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial,
                          partial_shift=a.partial_shift, shrink=a.shrink, smooth=onsets_of(trials, sessions) if a.smooth else None,
                          fixed_smooth=a.fixed_smooth)}
+    if a.versus_fusion:
+        mine, theirs = {}, {}
+        args = dict(session=sessions_of(trials, sessions), weigh_trials=True, position=position_of(trials, sessions))
+        new = summarise(load(a.versus_fusion), load(a.versus_body), hand["measures"], keep=mine, **args)
+        summarise(fusion, body, hand["measures"], keep=theirs, **args)
+        assert np.array_equal(mine["y"], theirs["y"]) and np.array_equal(mine["who"], theirs["who"])
+        d = paired_difference(y, mine["proba"]["position"], theirs["proba"]["position"], who, 2000, 0)
+        results = {**results, "candidate": "shifted_windows", "shifted_windows_models": new["models"],
+                   "shifted_windows_minus_position": d,
+                   "rule": {"text": "deliver the shifted windows only if shifted_windows minus position is positive "
+                                    "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

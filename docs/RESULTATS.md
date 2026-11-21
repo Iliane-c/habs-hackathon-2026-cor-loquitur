@@ -354,6 +354,14 @@ mêlée à celle de ses voisins, (1 − l) × p + l × moyenne des voisins, avan
 **La règle n'est pas remplie.** La seconde version est livrée quand même le 21/11, par décision de
 l'auteur (`deliver/combined.py`) ; la performance attendue reste celle du modèle combiné.
 
+**Fenêtres décalées** (21/11, trente et unième test, règle écrite avant dans `analysis/stack.py`).
+Toutes les graines sont réentraînées (`analysis/pretrain_seeds.py --tta`) ; l'entrée de chaque
+régression est la moyenne des représentations de la fenêtre de l'essai et de ses copies décalées de −2,
+−1, +1 et +2 s (augmentation au moment du test). Contre la même référence sur les graines d'avant :
+−0,002 [−0,008 ; +0,004] (graines 1 à 5) et +0,003 [−0,003 ; +0,009] (6 à 10). **La règle n'est pas
+remplie.** Comme pour les quatre tests précédents, la série 6 à 10 gagne un peu et la série 1 à 5 perd un
+peu, ici sans aucune valeur choisie sur l'une des deux : l'écart entre les séries tient à leurs graines.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

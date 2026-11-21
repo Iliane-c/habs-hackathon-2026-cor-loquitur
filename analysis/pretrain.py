@@ -238,9 +238,13 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
-        cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = ()) -> dict:
+        cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = (),
+        tta: Sequence[int] = ()) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
+    `tta`: shifts in seconds (analysis/stack.py, thirty-first test); the input of every regression is
+    then the mean of the embeddings of the trial's window and of its windows moved by each shift (a moved
+    window that cannot be used is replaced by the trial's own), in training as in test.
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
     `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
@@ -337,6 +341,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             heart, has = source.trial_heart(trials, sessions)
             body = {"heart": heart}
         win, n_without_trace = {**win, **body}, int((scored & ~has).sum())
+    views = [win]
+    for d in tta:
+        assert not lag and pretrained_heart in (False, "body"), "the shifts go with fusion or the combined body"
+        moved = trials.assign(onset=trials.onset + d)
+        _, w, ok = all_windows(moved, sessions)
+        if pretrained_heart:
+            w = {**w, **source.trial_body(moved, sessions, w)[0]}
+        views.append({m: np.where(ok.reshape(-1, *[1] * (v.ndim - 1)), w[m], v) for m, v in win.items()})
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
@@ -361,7 +373,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             else:
                 mixed = name == "fusion_bbbd" or (name == "fusion_pre" and len(pre_external))
                 enc = (train_mixed if mixed else train_encoders)(data[name], epochs, rng[name])
-            emb = embed(enc, win)
+            embs = [embed(enc, v) for v in views]
+            emb = {m: np.mean([e[m] for e in embs], axis=0) for m in embs[0]}
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)
             if keep_embeddings:

@@ -113,3 +113,15 @@ def test_run_refuses_an_extra_participant_who_is_scored():
     trials, sessions = table(10, False)
     with pytest.raises(AssertionError, match="scored set"):
         run(trials, sessions, [sessions[0]], summaries=("dhr", "eda", "s3"), epochs=1, n_boot=50)
+
+
+def test_shifted_windows_keep_the_scored_trials_and_change_the_inputs():
+    trials, sessions = table(10, True)
+    trials["arousal"] = trials.arousal_c
+    plain, moved = {}, {}
+    run(trials, sessions, [], summaries=("dhr", "eda", "s3"), epochs=2, n_boot=50, names=("fusion_pre",),
+        keep=plain, keep_embeddings=True, seed=3)
+    run(trials, sessions, [], summaries=("dhr", "eda", "s3"), epochs=2, n_boot=50, names=("fusion_pre",),
+        keep=moved, keep_embeddings=True, seed=3, tta=(-1, 1))
+    assert np.array_equal(plain["who"], moved["who"]) and plain["emb_fusion_pre"].shape == moved["emb_fusion_pre"].shape
+    assert not np.allclose(plain["emb_fusion_pre"], moved["emb_fusion_pre"])
