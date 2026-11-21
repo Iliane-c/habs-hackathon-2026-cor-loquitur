@@ -126,6 +126,16 @@ groups, then applied to each group); a = 0 is the delivered model, so the loop c
 Everything else is the delivered model (trials weighted, place). Reference: the delivered model
 (`position`). Rule: delivered only if `partial` minus `position` is positive and its interval
 excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The twenty-sixth test.
+Partial session shift (`--session-shift --trial-weights --position --partial-shift`, with --body
+BODY_EMB), written on 21 November before its run, after a description of the training ratings: the
+share of trials rated high varies between the sessions of a participant more than chance (sd 0.095
+against 0.077), so forcing every session to one half, as the delivered shift does, erases a real
+difference. Here the shift is split: p - (m_part - 0.5) - b * (m_sess - m_part), m_part and m_sess
+the medians of the participant's and of the session's probabilities (before any shift), b in
+{0, 0.25, 0.5, 0.75, 1} chosen in an inner loop; b = 1 is the delivered shift, so the loop can keep
+it. No rating is used at prediction. Reference: the delivered model (`position`). Rule: delivered
+only if `partial_shift` minus `position` is positive and its interval excludes zero on seeds 1 to 5
+AND on seeds 6 to 10. The twenty-seventh test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -214,7 +224,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None,
               weigh_trials: bool = False, scr: np.ndarray | None = None,
               session_centre: bool = False, position: np.ndarray | None = None,
-              onset: np.ndarray | None = None, partial: bool = False) -> dict:
+              onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -273,9 +283,24 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                 member.kind = kind
                 parts.append(member(runs, emb))
             out[name] = shift(np.mean(parts, axis=0), session)
-            if name == "trial_weighted" and onset is not None:
+            if name == "trial_weighted" and onset is not None or name == "position" and partial_shift:
                 raw = np.mean(parts, axis=0)
         proba.update(out)
+        if partial_shift:
+            ids, codes = np.unique(who, return_inverse=True)
+            group = fusion[min(fusion)]["fold"].astype(int)
+            m_part, m_sess = pd_median(raw, who), pd_median(raw, session)
+            grid = [0.0, 0.25, 0.5, 0.75, 1.0]
+            cands = np.vstack([np.clip(raw - (m_part - 0.5) - b * (m_sess - m_part), 0, 1) for b in grid])
+            res, picked = np.full(len(y), np.nan), []
+            for g in np.unique(group):
+                tr = group != g
+                score = [_balanced(_stats(y[tr], c[tr], codes[tr], len(ids)), np.unique(codes[tr])) for c in cands]
+                b = int(np.nanargmax(score))
+                res[~tr] = cands[b, ~tr]
+                picked.append(grid[b])
+            proba["partial_shift"] = res
+            chosen = np.array(picked)
         if partial:
             ids, codes = np.unique(who, return_inverse=True)
             group = fusion[min(fusion)]["fold"].astype(int)
@@ -356,8 +381,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial else
+    cand = "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
@@ -367,6 +392,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             "candidate": cand, f"{cand}_minus_{ref}": d,
             **({"lambda_per_group": chosen.tolist()} if onset is not None else {}),
             **({"alpha_per_group": chosen.tolist()} if partial else {}),
+            **({"b_per_group": chosen.tolist()} if partial_shift else {}),
             **({"weights": {"members": list(members), "per_group": chosen.tolist(),
                             "mean": chosen.mean(0).tolist()}} if weights else {}),
             "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
@@ -451,6 +477,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--partial-shift", action="store_true", help="with --trial-weights --position: partial session shift")
     p.add_argument("--partial", action="store_true", help="with --trial-weights --position: partial centring in the session")
     p.add_argument("--contrast", action="store_true", help="with --trial-weights: contrast with the previous trial")
     p.add_argument("--position", action="store_true", help="with --trial-weights: the place of the trial in its session")
@@ -470,7 +497,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                          weigh_trials=a.trial_weights, scr=scr_of(trials, sessions) if a.scr else None,
                          session_centre=a.session_centre,
                          position=position_of(trials, sessions) if a.position else None,
-                         onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial)}
+                         onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial,
+                         partial_shift=a.partial_shift)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

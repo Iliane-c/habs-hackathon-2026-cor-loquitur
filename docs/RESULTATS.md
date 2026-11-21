@@ -322,6 +322,16 @@ séance, x − a × moyenne de séance, a ∈ {0 ; 0,25 ; 0,5} choisi dans une b
 n'est pas remplie** ; plus on recentre, plus le score baisse (a = 0,5 : 0,566 et 0,565). Les différences
 entre les jours d'une personne portent de l'information ; le recentrage des probabilités par séance suffit.
 
+**Recentrage partiel des probabilités par séance** (21/11, vingt-septième test, règle écrite avant dans
+`analysis/stack.py`, référence : le modèle livré, avec la place). La probabilité est recentrée sur la
+médiane de la personne, puis déplacée d'une part b de l'écart entre la médiane de la séance et celle de la
+personne, b ∈ {0 ; 0,25 ; 0,5 ; 0,75 ; 1} choisi dans une boucle interne (b = 1 : le modèle livré). Graines
+1 à 5 : 0,568 contre 0,568, écart 0,000 (b = 1 gardé partout) ; graines 6 à 10 : +0,002 [−0,001 ; +0,004]
+(b = 0,5 à 0,75). **La règle n'est pas remplie.** Les notes varient bien d'une séance à l'autre (écart-type
+de la part d'essais élevés par séance : 0,095, contre 0,077 par le seul hasard), mais les signaux du corps ne
+prédisent pas assez cet écart pour qu'on s'en serve : ce qu'on peut tirer de la séance, le modèle livré le
+fait déjà.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
