@@ -116,6 +116,16 @@ accuracy on the other groups, then applied to each group. No video and no rating
 prediction. Reference: the delivered model (`trial_weighted`). Rule: delivered only if `contrast`
 minus `trial_weighted` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to
 10. The twenty-fifth test.
+Partial centring within the session (`--session-shift --trial-weights --position --partial`, with
+--body BODY_EMB), written on 21 November before its run. Centring every input within the session lost
+0.005 (twenty-third test): a session mean rests on half the trials and erases a real difference
+between days. Here the inputs (embeddings of fusion and body, measures; not the place) move only part
+of the way: x - a * (mean of x in the session), x being already centred within the participant, with
+a in {0, 0.25, 0.5} chosen in an inner loop (by the balanced accuracy after the shift on the other
+groups, then applied to each group); a = 0 is the delivered model, so the loop can keep it.
+Everything else is the delivered model (trials weighted, place). Reference: the delivered model
+(`position`). Rule: delivered only if `partial` minus `position` is positive and its interval
+excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The twenty-sixth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -204,7 +214,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               logit: bool = False, ranked: bool = False, more: tuple[dict, dict] | None = None,
               weigh_trials: bool = False, scr: np.ndarray | None = None,
               session_centre: bool = False, position: np.ndarray | None = None,
-              onset: np.ndarray | None = None) -> dict:
+              onset: np.ndarray | None = None, partial: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -227,7 +237,13 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         rating = np.asarray(first["rating"], float)
         out = {}
         from fusion import centre_rows
-        if position is not None:
+        alphas = {}
+        if partial:
+            assert position is not None, "the partial centring is added to the delivered model (with the place)"
+            alphas = {"position": 0.0, "partial_25": 0.25, "partial_50": 0.5}
+            cases = tuple((n, True, np.column_stack([x - a * (x - centre_rows(x, session)), position]))
+                          for n, a in alphas.items())
+        elif position is not None:
             cases = (("trial_weighted", True, x), ("position", True, np.column_stack([x, position])))
         elif session_centre:
             cases = (("trial_weighted", True, x), ("session_centred", True, centre_rows(x, session)))
@@ -243,12 +259,15 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                         xk = r["emb_" + MODEL][k].astype(float) if emb else xm
                         if emb and member.centre:
                             xk = centre_rows(xk, session)
+                        if emb and member.alpha:
+                            xk = xk - member.alpha * (xk - centre_rows(xk, session))
                         w = trial_weights(rating, who, train) if weighted else None
                         p[test] = fit_proba(member.kind, xk, y, train, test, w)
                     ps.append(p)
                 return np.mean(ps, axis=0)
             parts = []
             member.centre = name == "session_centred"
+            member.alpha = alphas.get(name, 0.0)
             for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
                                     (fusion, False, "logistic"), (fusion, False, "boosting")):
                 member.kind = kind
@@ -257,6 +276,19 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             if name == "trial_weighted" and onset is not None:
                 raw = np.mean(parts, axis=0)
         proba.update(out)
+        if partial:
+            ids, codes = np.unique(who, return_inverse=True)
+            group = fusion[min(fusion)]["fold"].astype(int)
+            names = list(alphas)
+            res, picked = np.full(len(y), np.nan), []
+            for g in np.unique(group):
+                tr = group != g
+                score = [_balanced(_stats(y[tr], out[n][tr], codes[tr], len(ids)), np.unique(codes[tr])) for n in names]
+                b = int(np.nanargmax(score))
+                res[~tr] = out[names[b]][~tr]
+                picked.append(alphas[names[b]])
+            proba["partial"] = res
+            chosen = np.array(picked)
         if onset is not None:
             prev = previous(raw, onset, session)
             centred = prev - pd_median(raw, session)
@@ -324,8 +356,9 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
+    cand = "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial else
+           "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     d = paired_difference(y, proba[cand], proba[ref], who, n_boot, seed)
     return {"seeds": sorted(fusion), "n_trials": int(len(y)), "n_participants": int(len(ids)), "models": models,
@@ -333,6 +366,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                              for i, a in enumerate(members) for b in members[i + 1:]},
             "candidate": cand, f"{cand}_minus_{ref}": d,
             **({"lambda_per_group": chosen.tolist()} if onset is not None else {}),
+            **({"alpha_per_group": chosen.tolist()} if partial else {}),
             **({"weights": {"members": list(members), "per_group": chosen.tolist(),
                             "mean": chosen.mean(0).tolist()}} if weights else {}),
             "rule": {"text": f"deliver the {cand} only if {cand} minus {ref} is positive and its interval "
@@ -417,6 +451,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--partial", action="store_true", help="with --trial-weights --position: partial centring in the session")
     p.add_argument("--contrast", action="store_true", help="with --trial-weights: contrast with the previous trial")
     p.add_argument("--position", action="store_true", help="with --trial-weights: the place of the trial in its session")
     p.add_argument("--session-centre", action="store_true", help="with --trial-weights: inputs centred within the session")
@@ -435,7 +470,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          weigh_trials=a.trial_weights, scr=scr_of(trials, sessions) if a.scr else None,
                          session_centre=a.session_centre,
                          position=position_of(trials, sessions) if a.position else None,
-                         onset=onsets_of(trials, sessions) if a.contrast else None)}
+                         onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

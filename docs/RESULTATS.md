@@ -315,6 +315,13 @@ modèle livré). La probabilité devient p − λ × (p de l'essai précédent �
 dans une boucle interne : −0,003 [−0,006 ; 0,000] et −0,003 [−0,005 ; +0,000]. **La règle n'est pas
 remplie** ; λ = 0 est choisi dans 8 groupes sur 10 : les notes ne dépendent pas de la vidéo précédente.
 
+**Centrage partiel par séance** (21/11, vingt-sixième test, règle écrite avant dans `analysis/stack.py`,
+référence : le modèle livré, avec la place). Les entrées vont une partie du chemin vers la moyenne de la
+séance, x − a × moyenne de séance, a ∈ {0 ; 0,25 ; 0,5} choisi dans une boucle interne : −0,002
+[−0,004 ; +0,000] sur les graines 1 à 5 et 0,000 sur 6 à 10 (a = 0 gardé dans 9 groupes sur 10). **La règle
+n'est pas remplie** ; plus on recentre, plus le score baisse (a = 0,5 : 0,566 et 0,565). Les différences
+entre les jours d'une personne portent de l'information ; le recentrage des probabilités par séance suffit.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

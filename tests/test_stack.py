@@ -160,3 +160,20 @@ def test_previous_takes_the_trial_before_in_its_session():
     onset = np.array([30.0, 10.0, 20.0, 5.0, 50.0])
     session = np.array(["a", "a", "a", "b", "b"])
     assert np.allclose(stack.previous(p, onset, session), [0.3, 0.2, 0.2, 0.4, 0.4])
+
+
+def test_partial_centring_is_chosen_in_an_inner_loop_against_the_delivered_model():
+    rng = np.random.default_rng(8)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, position=rng.random(400), partial=True)
+    assert out["candidate"] == "partial" and "partial_minus_position" in out
+    assert set(out["alpha_per_group"]) <= {0.0, 0.25, 0.5}
