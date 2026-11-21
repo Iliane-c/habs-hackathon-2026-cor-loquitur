@@ -182,6 +182,16 @@ recordings of the participants to be predicted: the seeds are trained again (ana
 (their ratings stay unread; the regressions are fitted on the training participants as before).
 Everything else, the comparison and the rule are those of the thirty-first test. Delivering it would
 mean training the encoders on the platform at prediction. The thirty-second test.
+Valence and dominance as auxiliary tasks (`--session-shift --trial-weights --position --auxiliary`, with
+--body BODY_EMB), written on 21 November before its run. The training tables also give the valence and
+the dominance of every trial; learning them with the arousal can steady a regression fitted on few trials
+per person. For each embedding member (fusion, body), in every fold, two ridge regressions (alpha 10, on
+the standardised embedding) predict the valence and the dominance, centred within the participant, and
+the two predictions join the inputs of the arousal regression: out of fold (five inner groups by
+participant) for the training trials, from the fit on all of them for the test trials. No rating is used
+at prediction. Everything else is `position`. Reference: `position`. Rule: delivered only if
+`auxiliary` minus `position` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6
+to 10. The thirty-third test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -272,7 +282,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               session_centre: bool = False, position: np.ndarray | None = None,
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
               shrink: bool = False, smooth: np.ndarray | None = None, keep: dict | None = None,
-              fixed_smooth: bool = False) -> dict:
+              fixed_smooth: bool = False, aux: np.ndarray | None = None) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -301,6 +311,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             alphas = {"position": 0.0, "partial_25": 0.25, "partial_50": 0.5}
             cases = tuple((n, True, np.column_stack([x - a * (x - centre_rows(x, session)), position]))
                           for n, a in alphas.items())
+        elif position is not None and aux is not None:
+            cases = (("position", True, np.column_stack([x, position])), ("auxiliary", True, np.column_stack([x, position])))
         elif position is not None:
             cases = (("trial_weighted", True, x), ("position", True, np.column_stack([x, position])))
         elif session_centre:
@@ -319,6 +331,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                             xk = centre_rows(xk, session)
                         if emb and member.alpha:
                             xk = xk - member.alpha * (xk - centre_rows(xk, session))
+                        if emb and member.aux:
+                            xk = np.column_stack([xk, auxiliary(xk, aux, who, train, test)])
                         w = trial_weights(rating, who, train) if weighted else None
                         p[test] = fit_proba(member.kind, xk, y, train, test, w)
                     ps.append(p)
@@ -326,6 +340,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             parts = []
             member.centre = name == "session_centred"
             member.alpha = alphas.get(name, 0.0)
+            member.aux = name == "auxiliary"
             for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
                                     (fusion, False, "logistic"), (fusion, False, "boosting")):
                 member.kind = kind
@@ -451,8 +466,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial or partial_shift or shrink or smooth is not None else
+    cand = "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     if keep is not None:
@@ -502,6 +517,42 @@ def previous(p: np.ndarray, onset: np.ndarray, session: np.ndarray) -> np.ndarra
         idx = idx[np.argsort(onset[idx], kind="stable")]
         out[idx[1:]] = p[idx[:-1]]
     return out
+
+
+def auxiliary(x: np.ndarray, targets: np.ndarray, who: np.ndarray, train: np.ndarray, test: np.ndarray,
+              alpha: float = 10.0, inner: int = 5) -> np.ndarray:
+    """Ridge predictions of each target column (rows x targets) for every row: out of fold over `inner`
+    groups of participants for `train`, from the fit on all of `train` for `test`; other rows stay 0."""
+    from sklearn.linear_model import Ridge
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    out = np.zeros((len(x), targets.shape[1]))
+    ids = np.unique(who[train])
+    part = dict(zip(np.random.default_rng(0).permutation(ids), np.arange(len(ids)) % inner))
+    g = np.array([part[p] for p in who[train]])
+    for j in range(targets.shape[1]):
+        t = np.nan_to_num(targets[:, j])
+        for k in range(inner):
+            fit, pred = train[g != k], train[g == k]
+            out[pred, j] = make_pipeline(StandardScaler(), Ridge(alpha=alpha)).fit(x[fit], t[fit]).predict(x[pred])
+        out[test, j] = make_pipeline(StandardScaler(), Ridge(alpha=alpha)).fit(x[train], t[train]).predict(x[test])
+    return out
+
+
+def aux_of(trials, sessions, labels: Path = ROOT / "data" / "labels_train.csv") -> np.ndarray:
+    """Valence and dominance of every scored trial, centred within the participant (NaN when missing)."""
+    import pandas as pd
+    from blend import SETS, centre_rows
+    from fusion import DELIVERED, all_windows
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    lab = pd.read_csv(labels, usecols=["participant_id", "day", "start_marker", "rating_dominance"])
+    lab = lab.dropna(subset=["day", "start_marker"]).drop_duplicates(["participant_id", "day", "start_marker"])
+    dom = t[["participant_id", "day", "marker"]].astype({"day": int, "marker": int}).merge(
+        lab.rename(columns={"start_marker": "marker"}).astype({"day": int, "marker": int}),
+        on=["participant_id", "day", "marker"], how="left").rating_dominance.to_numpy(float)
+    v = np.column_stack([t.valence.to_numpy(float), dom])
+    return centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored]
 
 
 def neighbours(p: np.ndarray, onset: np.ndarray, session: np.ndarray, max_gap: float | None = None) -> np.ndarray:
@@ -572,6 +623,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--auxiliary", action="store_true", help="with --trial-weights --position: valence and dominance as auxiliary tasks")
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
     p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
@@ -600,7 +652,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          position=position_of(trials, sessions) if a.position else None,
                          onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial,
                          partial_shift=a.partial_shift, shrink=a.shrink, smooth=onsets_of(trials, sessions) if a.smooth else None,
-                         fixed_smooth=a.fixed_smooth)}
+                         fixed_smooth=a.fixed_smooth, aux=aux_of(trials, sessions) if a.auxiliary else None)}
     if a.versus_fusion:
         mine, theirs = {}, {}
         args = dict(session=sessions_of(trials, sessions), weigh_trials=True, position=position_of(trials, sessions))

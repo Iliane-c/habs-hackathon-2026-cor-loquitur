@@ -239,3 +239,31 @@ def test_a_neighbour_too_far_in_time_is_not_used():
     onset = np.array([0.0, 20.0, 500.0])
     out = stack.neighbours(p, onset, np.array(["a"] * 3), max_gap=120.0)
     assert np.allclose(out, [0.9, 0.1, 0.5])
+
+
+def test_auxiliary_predictions_never_see_the_test_rows():
+    rng = np.random.default_rng(12)
+    who = np.repeat([f"P{i}" for i in range(10)], 10)
+    x = rng.standard_normal((100, 3))
+    targets = np.column_stack([x[:, 0], np.where(np.arange(100) < 50, np.nan, x[:, 1])])
+    train, test = np.arange(80), np.arange(80, 100)
+    out = stack.auxiliary(x, targets, who, train, test)
+    targets[test] = 99.0
+    assert np.allclose(out, stack.auxiliary(x, targets, who, train, test))
+    assert np.corrcoef(out[test, 0], x[test, 0])[0, 1] > 0.9
+
+
+def test_the_auxiliary_candidate_is_compared_with_position():
+    rng = np.random.default_rng(13)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, position=rng.random(400), aux=rng.standard_normal((400, 2)))
+    assert out["candidate"] == "auxiliary" and "auxiliary_minus_position" in out

@@ -369,6 +369,13 @@ les régressions ajustées sur les personnes d'entraînement. Toutes les graines
 [−0,009 ; +0,002] (graines 1 à 5) et −0,003 [−0,008 ; +0,002] (6 à 10). **La règle n'est pas remplie** ;
 les deux séries baissent un peu. Le livrer aurait demandé d'entraîner les encodeurs sur la plateforme.
 
+**Valence et dominance en appoint** (21/11, trente-troisième test, règle écrite avant dans
+`analysis/stack.py`). Pour chaque modèle à représentations, deux régressions prédisent la valence et la
+dominance (centrées sur la personne, hors groupe pour les essais d'entraînement), et ces deux
+prédictions s'ajoutent aux entrées de la régression de l'arousal. −0,001 [−0,002 ; +0,001] (graines 1 à
+5) et +0,000 [−0,001 ; +0,001] (6 à 10). **La règle n'est pas remplie** ; les intervalles étroits
+montrent un effet nul, pas un gain masqué par le bruit.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
