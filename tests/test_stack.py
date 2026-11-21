@@ -193,3 +193,19 @@ def test_partial_shift_keeps_the_delivered_shift_as_one_choice():
     out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
                           weigh_trials=True, position=rng.random(400), partial_shift=True)
     assert out["candidate"] == "partial_shift" and set(out["b_per_group"]) <= {0.0, 0.25, 0.5, 0.75, 1.0}
+
+
+def test_shrunk_shift_keeps_the_delivered_shift_as_one_choice():
+    rng = np.random.default_rng(10)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None]}
+                for k in (1, 2)}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, position=rng.random(400), shrink=True)
+    assert out["candidate"] == "shrunk" and set(out["k_per_group"]) <= {0, 4, 8, 16, 32}

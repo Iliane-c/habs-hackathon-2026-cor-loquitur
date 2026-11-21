@@ -13,6 +13,13 @@ the mean of four models, then a shift by the median of the session:
 Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --position), the
 measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
 divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.
+Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --shrink), the shift is
+shrunk by the size of the session, as batch-effect correction does (ComBat, Johnson et al. 2007):
+p - (m_part - 0.5) - n / (n + K) * (m_sess - m_part), m_part and m_sess the medians of the
+participant's and of the session's probabilities, n the trials of the session with a probability,
+K = 32, the value most chosen on seeds 6 to 10 (32, 16, 32, 16, 32); on seeds 1 to 5 the loop kept
+the full shift (K = 0) and the test gave -0.001 [-0.002 ; -0.000], on seeds 6 to 10 +0.002 [-0.001 ;
++0.005].
 A trial missing a model gets the mean of the models it has; a trial with none is left to the
 delivered path. Trained by deliver/train_combined.py; predictions by deliver/predict.py.
 
@@ -86,8 +93,21 @@ def boosting_proba(boosting, features: list, table: pd.DataFrame) -> np.ndarray:
     return p
 
 
-def stacked(members: dict[str, np.ndarray], session: np.ndarray) -> np.ndarray:
-    """Mean of the models each trial has, then shifted by the median of its session; NaN without any model."""
+SHRINK_K = 32
+
+
+def shrunk_shift(p: np.ndarray, who: np.ndarray, session: np.ndarray, k: float = SHRINK_K) -> np.ndarray:
+    """p - (m_part - 0.5) - n / (n + k) * (m_sess - m_part); k = 0 is the full shift by the session."""
+    s = pd.Series(p)
+    m_part = s.groupby(pd.Series(who)).transform("median").to_numpy()
+    by = s.groupby(pd.Series(session))
+    m_sess, n = by.transform("median").to_numpy(), by.transform("size").to_numpy(float)
+    return p - (m_part - 0.5) - n / (n + k) * (m_sess - m_part)
+
+
+def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray | None = None) -> np.ndarray:
+    """Mean of the models each trial has, then shifted by its session, shrunk by the session's size
+    (`shrunk_shift`; the full shift without `who`); NaN without any model."""
     from threshold import shift
     p = np.vstack(list(members.values()))
     n = np.isfinite(p).sum(0)
@@ -95,7 +115,9 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray) -> np.ndarray:
     out = np.full(len(mean), np.nan)
     ok = np.isfinite(mean)
     if ok.any():
-        out[ok] = np.clip(shift(mean[ok], np.asarray(session)[ok]), 0.0, 1.0)
+        sess = np.asarray(session)[ok]
+        moved = shift(mean[ok], sess) if who is None else shrunk_shift(mean[ok], np.asarray(who)[ok], sess)
+        out[ok] = np.clip(moved, 0.0, 1.0)
     return out
 
 
@@ -109,4 +131,4 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
                "body": fusion.predict_windows(model["body"], body_win, body_usable, who),
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
-    return stacked(members, table.session.to_numpy()), members
+    return stacked(members, table.session.to_numpy(), who), members

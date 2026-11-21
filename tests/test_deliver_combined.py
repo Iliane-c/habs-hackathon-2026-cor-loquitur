@@ -90,3 +90,13 @@ def test_place_ranks_the_onsets_of_each_session_and_leaves_missing_ones():
     session = np.array(["a", "a", "a", "a", "b", "b"])
     p = combined.place(onset, session)
     assert np.allclose(p[[0, 1, 3, 4, 5]], [1.0, 0.0, 0.5, 0.0, 1.0]) and np.isnan(p[2])
+
+
+def test_the_shrunk_shift_moves_a_small_session_less_and_is_the_full_shift_at_k_zero():
+    p = np.array([0.2, 0.4, 0.6, 0.8, 0.7, 0.9])
+    who = np.array(["P1"] * 6)
+    session = np.array(["a", "a", "a", "a", "b", "b"])
+    full = combined.shrunk_shift(p, who, session, k=0)
+    assert np.allclose(full, p - np.array([0.5] * 4 + [0.8] * 2) + 0.5)
+    half = combined.shrunk_shift(p, who, session, k=2)
+    assert np.allclose(half[4:], p[4:] - (0.65 - 0.5) - 0.5 * (0.8 - 0.65))

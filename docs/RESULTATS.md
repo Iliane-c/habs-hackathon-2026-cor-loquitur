@@ -332,6 +332,15 @@ de la part d'essais élevés par séance : 0,095, contre 0,077 par le seul hasar
 prédisent pas assez cet écart pour qu'on s'en serve : ce qu'on peut tirer de la séance, le modèle livré le
 fait déjà.
 
+**Recentrage par séance réduit selon sa taille** (21/11, vingt-huitième test, règle écrite avant dans
+`analysis/stack.py`, après une recherche dans la littérature : la correction des effets de lot, ComBat,
+Johnson et al. 2007, réduit le décalage de chaque lot selon sa fiabilité). La part de séance du
+recentrage vaut n ÷ (n + k), n le nombre d'essais de la séance, k ∈ {0 ; 4 ; 8 ; 16 ; 32} choisi dans une
+boucle interne (k = 0 : le modèle livré). Graines 1 à 5 : −0,001 [−0,002 ; −0,000] (k = 0 gardé dans 4
+groupes sur 5) ; graines 6 à 10 : +0,002 [−0,001 ; +0,005] (k = 32, 16, 32, 16, 32). **La règle n'est pas
+remplie.** Livré quand même le 21/11, par décision de l'auteur, avec k = 32 (`deliver/combined.py`) ; la
+performance attendue reste celle du modèle combiné.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
