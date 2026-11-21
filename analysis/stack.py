@@ -175,6 +175,13 @@ encoders are trained as before. The candidate is `position` (the reference of th
 trials, place, full shift) computed on the new seeds, the reference `position` on the seed files of
 the earlier tests, on the same trials. Rule: delivered only if the difference is positive and its
 interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-first test.
+Transductive alignment (`... --versus-fusion F --versus-body B --versus-name transductive`), written on
+21 November before its run. The alignment of the four signals reads no rating, so it may also see the
+recordings of the participants to be predicted: the seeds are trained again (analysis/pretrain_seeds.py
+--transductive) with, in every fold, the sessions of the test participants added to the alignment
+(their ratings stay unread; the regressions are fitted on the training participants as before).
+Everything else, the comparison and the rule are those of the thirty-first test. Delivering it would
+mean training the encoders on the platform at prediction. The thirty-second test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -567,6 +574,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
+    p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
     p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
     p.add_argument("--smooth", action="store_true", help="with --trial-weights --position: smoothing between neighbours")
     p.add_argument("--shrink", action="store_true", help="with --trial-weights --position: session shift shrunk by its size")
@@ -600,9 +608,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         summarise(fusion, body, hand["measures"], keep=theirs, **args)
         assert np.array_equal(mine["y"], theirs["y"]) and np.array_equal(mine["who"], theirs["who"])
         d = paired_difference(y, mine["proba"]["position"], theirs["proba"]["position"], who, 2000, 0)
-        results = {**results, "candidate": "shifted_windows", "shifted_windows_models": new["models"],
-                   "shifted_windows_minus_position": d,
-                   "rule": {"text": "deliver the shifted windows only if shifted_windows minus position is positive "
+        v = a.versus_name
+        results = {**results, "candidate": v, f"{v}_models": new["models"], f"{v}_minus_position": d,
+                   "rule": {"text": f"deliver {v} only if {v} minus position is positive "
                                     "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")

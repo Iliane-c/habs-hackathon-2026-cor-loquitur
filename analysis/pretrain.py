@@ -239,12 +239,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
         cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = (),
-        tta: Sequence[int] = ()) -> dict:
+        tta: Sequence[int] = (), transductive: bool = False) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `tta`: shifts in seconds (analysis/stack.py, thirty-first test); the input of every regression is
     then the mean of the embeddings of the trial's window and of its windows moved by each shift (a moved
     window that cannot be used is replaced by the trial's own), in training as in test.
+    `transductive`: the alignment of `fusion_pre` also sees the recordings of the fold's test participants
+    (no rating of theirs is read; analysis/stack.py, thirty-second test).
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
     `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
@@ -357,7 +359,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     for k in range(K_FOLDS):
         train, test = np.flatnonzero(scored & (fold != k)), np.flatnonzero(scored & (fold == k))
         pre = usable & (fold != k)
-        own = [d for f, d in dense if f is not None and f != k]
+        own = [d for f, d in dense if f is not None and (f != k or transductive)]
         data = {"fusion": [{m: torch.from_numpy(win[m][pre & (sess == s)]) for m in MODALITIES}
                            for s in pd.unique(sess[pre])],
                 "fusion_dense": own, "fusion_pre": own + more + list(pre_external),

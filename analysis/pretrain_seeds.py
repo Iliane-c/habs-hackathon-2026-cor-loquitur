@@ -127,13 +127,14 @@ def main(argv: Sequence[str] | None = None) -> None:
                    help="fusion_pre only, warmup then cosine and a stronger weight decay (analysis/negatives.py)")
     p.add_argument("--exclude-overlap", action="store_true",
                    help="fusion_pre only, overlapping windows are not negatives (analysis/negatives.py)")
+    p.add_argument("--transductive", action="store_true", help="fusion_pre only: the alignment also sees the test participants' recordings")
     p.add_argument("--tta", action="store_true", help="fusion_pre only: embeddings averaged over windows moved by -2, -1, +1, +2 s")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
-    alone = (a.tta or a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
+    alone = (a.transductive or a.tta or a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
              or a.exclude_overlap or a.schedule or a.cross_session
              or a.sigmoid or bool(a.pre_external))
     assert not a.sigmoid or not (a.cross_session or a.schedule or a.exclude_overlap or a.variant
@@ -190,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
                          exclude_overlap=a.exclude_overlap, schedule=a.schedule,
                          cross_session=a.cross_session, sigmoid=a.sigmoid,
-                         pre_external=pre_external, tta=(-2, -1, 1, 2) if a.tta else (),
+                         pre_external=pre_external, tta=(-2, -1, 1, 2) if a.tta else (), transductive=a.transductive,
                          lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))

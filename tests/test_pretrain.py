@@ -125,3 +125,11 @@ def test_shifted_windows_keep_the_scored_trials_and_change_the_inputs():
         keep=moved, keep_embeddings=True, seed=3, tta=(-1, 1))
     assert np.array_equal(plain["who"], moved["who"]) and plain["emb_fusion_pre"].shape == moved["emb_fusion_pre"].shape
     assert not np.allclose(plain["emb_fusion_pre"], moved["emb_fusion_pre"])
+
+
+def test_the_transductive_alignment_also_sees_the_test_participants():
+    trials, sessions = table(10, True)
+    kw = dict(summaries=("dhr", "eda", "s3"), epochs=1, n_boot=50, names=("fusion_pre",), seed=3)
+    plain = run(trials, sessions, [], **kw)["mean_alignment_windows"]["fusion_pre"]
+    seen = run(trials, sessions, [], transductive=True, **kw)["mean_alignment_windows"]["fusion_pre"]
+    assert seen > plain * 1.2

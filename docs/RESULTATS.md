@@ -362,6 +362,13 @@ régression est la moyenne des représentations de la fenêtre de l'essai et de 
 remplie.** Comme pour les quatre tests précédents, la série 6 à 10 gagne un peu et la série 1 à 5 perd un
 peu, ici sans aucune valeur choisie sur l'une des deux : l'écart entre les séries tient à leurs graines.
 
+**Alignement transductif** (21/11, trente-deuxième test, règle écrite avant dans `analysis/stack.py`).
+L'alignement des quatre signaux ne lit aucune note ; il voit ici aussi les séances des personnes à
+prédire de chaque groupe (`analysis/pretrain_seeds.py --transductive`), leurs notes restant non lues et
+les régressions ajustées sur les personnes d'entraînement. Toutes les graines sont réentraînées : −0,004
+[−0,009 ; +0,002] (graines 1 à 5) et −0,003 [−0,008 ; +0,002] (6 à 10). **La règle n'est pas remplie** ;
+les deux séries baissent un peu. Le livrer aurait demandé d'entraîner les encodeurs sur la plateforme.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
