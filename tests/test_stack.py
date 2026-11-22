@@ -302,3 +302,17 @@ def test_pooled_views_take_the_peak_and_the_end_then_centre():
     assert np.allclose(pool_views(views, shifts, who, 4, 1), centre_rows(views[[0, 2, 3]].max(axis=0), who))
     assert np.allclose(pool_views(views, shifts, who, 6, 0.5),
                        centre_rows(0.5 * views[[0, 2, 3, 4]].max(axis=0) + 0.5 * views[4], who))
+
+
+def test_late_measures_follow_the_rules_of_each_signal():
+    import pandas as pd
+    t = pd.DataFrame({"session": ["s"] * 3, "trial_ix": [0, 1, 2], "keep_hr": [True, True, False],
+                      "ecg_ok": [True, True, True], "hr_pre": [70.0, 70, 70], "hr_late": [75.0, 99, 75],
+                      "n_rr_late": [10.0, 10, 10]})
+    periph = pd.DataFrame({"session": ["s"] * 3, "trial_ix": [0, 1, 2], "resp_rate_pre": [12.0, 12, 2],
+                           "resp_rate_late": [15.0, 14, 12], "resp_amp_pre": [1.0, 1, 1], "resp_amp_late": [2.0, 1, 1],
+                           "eda_tonic_pre": [1.0, 1, 1], "eda_tonic_late": [1.5, 2, 3], "eda_ok": [True, False, True]})
+    v = stack.late_measures(t, periph)
+    assert v[0, 0] == 5 and np.isnan(v[1, 0]) and np.isnan(v[2, 0])          # too large a change, no keep_hr
+    assert v[0, 1] == 3 and np.isclose(v[0, 2], np.log(2)) and np.isnan(v[2, 1])   # implausible rate
+    assert v[0, 3] == 0.5 and np.isnan(v[1, 3])

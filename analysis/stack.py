@@ -219,6 +219,18 @@ and a in {0, 0.25, 0.5, 0.75, 1} (E = 4, a = 0.5 is the delivered peak-end summa
 with `position` from the reference seed files, on the same trials. The variant with the best difference
 on seeds 1 to 5 is chosen there; rule: it replaces the delivered summary only if its difference is
 positive and its interval excludes zero on seeds 6 to 10. The thirty-sixth test.
+Change after the video (`--session-shift --trial-weights --position --late`), written on 22 November
+before its run. The body measures of `logistic` and `boosting` compare the video (0 .. 10 s) with the 5 s
+before it; the body answers late, and the tables also hold the 10 s after the video (10 .. 20 s). Four
+measures are added, each the window after the video minus the one before it: heart rate (hr_late -
+hr_pre, the heart rules of the confirmatory analysis, |change| at most MAX_DHR and at least MIN_RR_VIDEO
+beats after), breathing rate and log breathing amplitude (the plausibility rules of
+analysis/respiration.py, on the pre and late windows) and the skin's tonic level (eda_tonic_late -
+eda_tonic_pre, trials with eda_ok). Each is centred within the participant on the scored trials, a
+missing value then set to 0 (the participant's mean); no trial is dropped. They join `place` in the
+measures of `logistic` and `boosting`; the embedding members are unchanged. Same seed files, same
+trials. Reference: `position`. Rule: delivered only if `late` minus `position` is positive and its
+interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-seventh test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -658,6 +670,43 @@ def position_of(trials, sessions) -> np.ndarray:
     return centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored][:, 0]
 
 
+LATE = ("dhr_late", "d_resp_rate_late", "d_resp_amp_late", "d_eda_late")
+
+
+def late_measures(t, periph):
+    """Per trial of `t` (with session and trial_ix): the four changes after the video (LATE, thirty-seventh
+    test); NaN where a rule fails. `periph`: the peripheral tables (respiration.load_peripheral)."""
+    from confirm import MAX_DHR, MIN_RR_VIDEO
+    from respiration import RATE_RANGE
+    cols = ["resp_rate_pre", "resp_rate_late", "resp_amp_pre", "resp_amp_late", "eda_tonic_pre", "eda_tonic_late", "eda_ok"]
+    m = t[["session", "trial_ix"]].merge(periph[["session", "trial_ix", *cols]], on=["session", "trial_ix"],
+                                         how="left", validate="one_to_one")
+    heart = t.keep_hr.astype(bool).to_numpy() & t.ecg_ok.fillna(False).astype(bool).to_numpy()
+    d = (t.hr_late - t.hr_pre).to_numpy(float)
+    heart &= (np.abs(d) <= MAX_DHR) & (t.n_rr_late.to_numpy(float) >= MIN_RR_VIDEO)
+    lo, hi = RATE_RANGE
+    resp = (m.resp_rate_pre.between(lo, hi) & m.resp_rate_late.between(lo, hi)
+            & (m.resp_amp_pre > 0) & (m.resp_amp_late > 0)).to_numpy()
+    eda = m.eda_ok.fillna(False).astype(bool).to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.column_stack([np.where(heart, d, np.nan),
+                                np.where(resp, (m.resp_rate_late - m.resp_rate_pre).to_numpy(float), np.nan),
+                                np.where(resp, np.log(m.resp_amp_late / m.resp_amp_pre).to_numpy(float), np.nan),
+                                np.where(eda, (m.eda_tonic_late - m.eda_tonic_pre).to_numpy(float), np.nan)])
+
+
+def late_of(trials, sessions, folder) -> np.ndarray:
+    """The four changes after the video of every scored trial, centred within the participant, a missing
+    value set to 0 (order of blend.scored_measures)."""
+    from blend import SETS, centre_rows
+    from fusion import DELIVERED, all_windows
+    from respiration import load_peripheral
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    v = late_measures(t, load_peripheral(Path(folder)))
+    return np.nan_to_num(centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored])
+
+
 def pool_views(views: np.ndarray, shifts: np.ndarray, who: np.ndarray, end: float, w: float) -> np.ndarray:
     """w * (maximum over the windows moved by 0 .. `end` s) + (1 - w) * (the window moved by `end` s), each
     column then centred within the participant (thirty-sixth test). `views`: windows x trials x columns."""
@@ -698,6 +747,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
     p.add_argument("--peak-variants", help="seed folder pair FUSION,BODY of pretrain_seeds.py --peak-views (thirty-sixth test)")
+    p.add_argument("--late", action="store_true", help="add the four changes after the video (thirty-seventh test)")
     p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
     p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
     p.add_argument("--smooth", action="store_true", help="with --trial-weights --position: smoothing between neighbours")
@@ -747,6 +797,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         results = {**results, "candidate": v, f"{v}_models": new["models"], f"{v}_minus_position": d,
                    "rule": {"text": f"deliver {v} only if {v} minus position is positive "
                                     "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.late:
+        args = dict(session=sessions_of(trials, sessions), weigh_trials=True)
+        pos = position_of(trials, sessions)
+        mine, theirs = {}, {}
+        got = summarise(fusion, body, hand["measures"], keep=mine,
+                        position=np.column_stack([pos, late_of(trials, sessions, Path(a.sessions) / "sessions")]), **args)
+        summarise(fusion, body, hand["measures"], keep=theirs, position=pos, **args)
+        d = paired_difference(y, mine["proba"]["position"], theirs["proba"]["position"], who, 2000, 0)
+        results = {**results, "candidate": "late", "late_models": got["models"], "late_minus_position": d,
+                   "rule": {"text": "deliver late only if late minus position is positive and its interval "
+                                    "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     if a.peak_variants:
         args = dict(session=sessions_of(trials, sessions), weigh_trials=True, position=position_of(trials, sessions))

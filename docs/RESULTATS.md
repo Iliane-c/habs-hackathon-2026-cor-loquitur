@@ -404,6 +404,13 @@ meilleure variante sur 6 à 10 (pic seul, +0,005) est parmi les plus faibles sur
 réentraînées donnent un écart différent de celui du trente-cinquième test (+0,002 sur 6 à 10) : le gain
 du pic-fin tient surtout au bruit d'entraînement. La version livrée est gardée par décision de l'auteur.
 
+**Changement après la vidéo** (22/11, trente-septième test, règle écrite avant dans `analysis/stack.py`).
+Quatre mesures du corps sont ajoutées à `logistic` et `boosting` : la fenêtre des 10 s après la vidéo
+moins le repos d'avant, pour la fréquence cardiaque, la fréquence et l'amplitude respiratoires et le
+niveau tonique de la peau, avec les règles de qualité de chaque signal. Écart contre `position` :
+−0,001 [−0,006 ; +0,006] sur les graines 1 à 5, −0,003 [−0,009 ; +0,004] sur les graines 6 à 10.
+**La règle n'est pas remplie** ; le modèle livré reste inchangé.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
