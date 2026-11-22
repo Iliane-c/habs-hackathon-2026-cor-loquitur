@@ -384,6 +384,26 @@ réentraînées pour garder leurs représentations, avec et sans ces essais sur 
 +0,002 [−0,006 ; +0,009] (graines 1 à 5) et −0,005 [−0,011 ; +0,002] (6 à 10). **La règle n'est pas
 remplie.**
 
+**Règle pic-fin** (22/11, trente-cinquième test, règle écrite avant dans `analysis/stack.py`). La note
+donnée après un épisode suit surtout son moment le plus fort et sa fin (règle pic-fin de Kahneman), et le
+corps répond à la vidéo avec quelques secondes de retard. L'entrée de chaque régression devient la
+moyenne d'un pic (le maximum, dimension par dimension, des représentations des fenêtres décalées de 0,
++2 et +4 s) et d'une fin (la fenêtre décalée de +4 s), les encodeurs restant entraînés comme avant :
++0,002 [−0,005 ; +0,008] (graines 1 à 5) et +0,002 [−0,005 ; +0,010] (6 à 10). **La règle n'est pas
+remplie** ; les deux séries montent un peu, sans intervalle qui exclut zéro. **Livré par décision de
+l'auteur** (22/11) : les encodeurs du modèle livré sont gardés, seules les régressions des dix membres
+sont réajustées sur ce résumé (`deliver/reweight_combined.py --peak-end`), et la prédiction lit les
+fenêtres décalées de chaque essai. La performance attendue reste celle du modèle combiné.
+
+**Variantes du résumé pic-fin** (22/11, trente-sixième test, règle écrite avant dans `analysis/stack.py`).
+Les graines sont réentraînées une fois en gardant les représentations de chaque fenêtre décalée ; dix
+résumés en sont tirés : a × pic + (1 − a) × fin, la fin à +4 ou +6 s, a dans {0 ; ¼ ; ½ ; ¾ ; 1}. La
+meilleure variante sur les graines 1 à 5 est la version livrée (fin à +4 s, a = ½), +0,005 [−0,001 ;
++0,011] ; sur les graines 6 à 10 elle donne −0,000 [−0,008 ; +0,007]. **La règle n'est pas remplie** ; la
+meilleure variante sur 6 à 10 (pic seul, +0,005) est parmi les plus faibles sur 1 à 5. Les mêmes graines
+réentraînées donnent un écart différent de celui du trente-cinquième test (+0,002 sur 6 à 10) : le gain
+du pic-fin tient surtout au bruit d'entraînement. La version livrée est gardée par décision de l'auteur.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

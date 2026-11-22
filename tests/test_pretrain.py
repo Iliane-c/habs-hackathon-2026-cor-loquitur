@@ -127,6 +127,17 @@ def test_shifted_windows_keep_the_scored_trials_and_change_the_inputs():
     assert not np.allclose(plain["emb_fusion_pre"], moved["emb_fusion_pre"])
 
 
+def test_peak_end_pools_the_maximum_and_the_last_window():
+    trials, sessions = table(10, True)
+    trials["arousal"] = trials.arousal_c
+    mean, pe = {}, {}
+    kw = dict(summaries=("dhr", "eda", "s3"), epochs=2, n_boot=50, names=("fusion_pre",), keep_embeddings=True, seed=3, tta=(1, 2))
+    run(trials, sessions, [], keep=mean, **kw)
+    run(trials, sessions, [], keep=pe, peak_end=True, **kw)
+    assert np.array_equal(mean["who"], pe["who"]) and mean["emb_fusion_pre"].shape == pe["emb_fusion_pre"].shape
+    assert not np.allclose(mean["emb_fusion_pre"], pe["emb_fusion_pre"])
+
+
 def test_the_transductive_alignment_also_sees_the_test_participants():
     trials, sessions = table(10, True)
     kw = dict(summaries=("dhr", "eda", "s3"), epochs=1, n_boot=50, names=("fusion_pre",), seed=3)
@@ -152,3 +163,14 @@ def test_the_exploration_trials_are_embedded_but_never_scored():
     run(trials, sessions, [], keep=plain, **kw)
     assert np.allclose(keep["fusion_pre"], plain["fusion_pre"]) and len(keep["x_y"]) == keep["emb_x_fusion_pre"].shape[1]
     assert keep["emb_x_fusion_pre"].shape[0] == keep["emb_fusion_pre"].shape[0] and set(keep["x_who"]) <= set(tx.participant_id)
+
+
+def test_the_views_of_every_moved_window_are_kept():
+    trials, sessions = table(10, True)
+    trials["arousal"] = trials.arousal_c
+    kept = {}
+    run(trials, sessions, [], summaries=("dhr", "eda", "s3"), epochs=1, n_boot=50, names=("fusion_pre",),
+        keep=kept, keep_embeddings=True, keep_views=True, seed=3, tta=(2, 4))
+    v = kept["emb_views_fusion_pre"]
+    assert list(kept["view_shifts"]) == [0, 2, 4] and v.shape[1] == 3
+    assert v.shape[0] == kept["emb_fusion_pre"].shape[0] and v.shape[2:] == kept["emb_fusion_pre"].shape[1:]

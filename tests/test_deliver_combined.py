@@ -115,3 +115,57 @@ def test_stacked_smooths_only_with_onsets():
     plain = combined.stacked(members, session, who)
     smooth = combined.stacked(members, session, who, onset=np.array([0.0, 20.0, 40.0, 60.0]))
     assert not np.allclose(plain, smooth) and np.all(np.abs(smooth - 0.5) < np.abs(plain - 0.5) + 1e-12)
+
+
+def test_peak_end_is_the_mean_of_the_maximum_and_the_last_window():
+    from deliver import fusion
+    rng = np.random.default_rng(2)
+    w, _ = _member(rng)
+    n = 6
+    views = [{"brain": rng.standard_normal((n, 2, 15)), "heart": rng.standard_normal((n, 2, 60)),
+              "resp": rng.standard_normal((n, 1, 60)), "eda": rng.standard_normal((n, 1, 60))} for _ in range(3)]
+    e = [fusion.embed(w, v) for v in views]
+    assert np.allclose(fusion.peak_end(w, views), (np.maximum(np.maximum(e[0], e[1]), e[2]) + e[2]) / 2)
+    assert np.allclose(fusion.peak_end(w, [views[0]]), e[0])
+
+
+def test_the_moved_windows_are_used_only_by_a_peak_end_model(tmp_path):
+    rng = np.random.default_rng(3)
+    n = 16
+    features = ["m1"]
+    table = pd.DataFrame({"participant_id": np.repeat(["P1", "P2"], n // 2), "session": np.repeat(["P1_d1", "P2_d1"], n // 2),
+                          "m1": rng.standard_normal(n)})
+    trees = HistGradientBoostingClassifier(max_iter=5).fit(table[features].to_numpy(), np.tile([0, 1], n // 2))
+    blend = {"features": features, "scaler_mean": [0], "scaler_scale": [1], "coef": [1.0], "intercept": 0.0}
+
+    def win():
+        return {"brain": rng.standard_normal((n, 2, 15)), "heart": rng.standard_normal((n, 2, 60)),
+                "resp": rng.standard_normal((n, 1, 60)), "eda": rng.standard_normal((n, 1, 60))}
+    own, moved = win(), [win(), win()]
+    usable = np.ones(n, bool)
+    members = [_member(rng)]
+    combined.save(members, members, trees, {"blend": blend}, tmp_path / "a.npz", tmp_path / "a.pkl")
+    combined.save(members, members, trees, {"blend": blend, "peak_end": {}}, tmp_path / "b.npz", tmp_path / "b.pkl")
+    plain = combined.load(tmp_path / "a.npz", tmp_path / "a.pkl")
+    pe = combined.load(tmp_path / "b.npz", tmp_path / "b.pkl")
+    _, m0 = combined.predict(plain, table, own, usable, own, usable)
+    _, m1 = combined.predict(plain, table, own, usable, own, usable, moved, moved)
+    _, m2 = combined.predict(pe, table, own, usable, own, usable, moved, moved)
+    assert np.allclose(m0["fusion"], m1["fusion"]) and not np.allclose(m0["fusion"], m2["fusion"])
+
+
+def test_a_peak_end_refit_keeps_the_encoder(tmp_path):
+    from deliver.reweight_combined import refit_member
+    rng = np.random.default_rng(4)
+    w, lg = _member(rng)
+    n = 40
+    trials = pd.DataFrame({"participant_id": np.repeat(["P1", "P2"], n // 2), "y": np.tile([0.0, 1.0], n // 2),
+                           "arousal": rng.integers(1, 9, n).astype(float)})
+
+    def win():
+        return {"brain": rng.standard_normal((n, 2, 15)), "heart": rng.standard_normal((n, 2, 60)),
+                "resp": rng.standard_normal((n, 1, 60)), "eda": rng.standard_normal((n, 1, 60))}
+    own = win()
+    _, plain = refit_member({**w, **lg}, trials, own, np.ones(n, bool))
+    enc, pe = refit_member({**w, **lg}, trials, own, np.ones(n, bool), [win(), win()])
+    assert all(np.array_equal(enc[k], w[k]) for k in w) and not np.allclose(plain["coef"], pe["coef"])

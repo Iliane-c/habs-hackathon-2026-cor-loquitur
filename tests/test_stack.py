@@ -289,3 +289,16 @@ def test_the_exploration_trials_only_train():
                           weigh_trials=True, position=rng.random(400), labelled=labelled)
     assert out["candidate"] == "labelled_extra" and out["n_trials"] == 400
     assert out["models"]["labelled_extra"]["balanced_accuracy"] > 0.6
+
+
+def test_pooled_views_take_the_peak_and_the_end_then_centre():
+    from stack import pool_views
+    rng = np.random.default_rng(0)
+    views = rng.standard_normal((5, 8, 3))
+    shifts = np.array([0.0, -2, 2, 4, 6])
+    who = np.repeat(["a", "b"], 4)
+    from fusion import centre_rows
+    assert np.allclose(pool_views(views, shifts, who, 4, 0), centre_rows(views[3], who))
+    assert np.allclose(pool_views(views, shifts, who, 4, 1), centre_rows(views[[0, 2, 3]].max(axis=0), who))
+    assert np.allclose(pool_views(views, shifts, who, 6, 0.5),
+                       centre_rows(0.5 * views[[0, 2, 3, 4]].max(axis=0) + 0.5 * views[4], who))

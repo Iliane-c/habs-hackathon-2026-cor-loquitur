@@ -59,10 +59,14 @@ def head(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> dict:
             "intercept": float(lr.intercept_[0])}
 
 
-def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray) -> tuple[dict, dict]:
-    """The encoder of a member unchanged, its regression refitted on the weighted rated trials."""
+def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray,
+                 moved: list[dict] | None = None) -> tuple[dict, dict]:
+    """The encoder of a member unchanged, its regression refitted on the weighted rated trials; with `moved`,
+    on the peak-end summary of the trial's window and of these (deliver/fusion.peak_end)."""
     enc = {k: v for k, v in member.items() if k not in HEAD}
-    e = pd.DataFrame(delivered.embed(enc, {m: win[m][usable] for m in MODALITIES}))
+    own = {m: win[m][usable] for m in MODALITIES}
+    e = pd.DataFrame(delivered.embed(enc, own) if moved is None else
+                     delivered.peak_end(enc, [own, *[{m: v[m][usable] for m in MODALITIES} for v in moved]]))
     e["participant_id"] = trials.participant_id.to_numpy()[usable]
     cols = [c for c in e if c != "participant_id"]
     rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
@@ -108,6 +112,57 @@ def refit_place(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with {combined.PLACE}")
 
 
+def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of=None) -> list[dict]:
+    """The windows of the trials moved by fusion.PEAK_END_SHIFTS, an unusable one replaced by the trial's own
+    (`win`); with `body_of` (body_encoders.trial_body), the body windows of the moved trials too."""
+    out = []
+    for d in delivered.PEAK_END_SHIFTS:
+        moved = trials.assign(onset=trials.onset + d)
+        _, w, ok = all_windows(moved, sessions)
+        if body_of is not None:
+            w = {**w, **body_of(moved, sessions, w)[0]}
+        out.append({m: np.where(ok.reshape(-1, *[1] * (v.ndim - 1)), w[m], v) for m, v in win.items()})
+    return out
+
+
+def refit_peak_end(a) -> None:
+    """Refit the regression of every fusion and body member on the peak-end summary of the trial's window
+    and of the windows moved by +2 and +4 s, with the trial weights; encoders, `logistic` and `boosting`
+    kept. Decision of 22 November 2026 by the author, without a rule asking for it: thirty-fifth test of
+    analysis/stack.py, +0.002 [-0.005 ; +0.008] (seeds 1 to 5) and +0.002 [-0.005 ; +0.010] (6 to 10)."""
+    import body_encoders
+    import heart_encoder
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "trial_weights" in meta and "peak_end" not in meta, "not the weighted model, or already peak-end"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    print(f"{len(sessions)} sessions", flush=True)
+    fusion_members = [refit_member(m, trials, win, usable, moved_windows(trials, sessions, win))
+                      for m in model["fusion"]["members"]]
+    print("fusion refitted", flush=True)
+    heart_encoder.attach(sessions, a.heart_encoder)
+    body_encoders.attach(sessions, body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE))
+    body, _ = body_encoders.trial_body(trials, sessions, win)
+    body_win = {**win, **body}
+    body_moved = moved_windows(trials, sessions, body_win, body_encoders.trial_body)
+    body_members = [refit_member(m, trials, body_win, usable, body_moved) for m in model["body"]["members"]]
+    print("body refitted", flush=True)
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "peak_end": {"input": "mean of the maximum of the embeddings of the windows moved by 0, +2, +4 s "
+                                  "and of the +4 s one, for every fusion and body member",
+                         "shifts_s": list(delivered.PEAK_END_SHIFTS),
+                         "decision": "delivered on 22 November 2026 by the author, without a rule asking for it",
+                         "test": "analysis/stack.py, thirty-fifth test: +0.002 [-0.005 ; +0.008] (seeds 1-5), "
+                                 "+0.002 [-0.005 ; +0.010] (seeds 6-10)"}}
+    combined.save(fusion_members, body_members, model["boosting"], meta, Path(a.model), Path(a.boosting))
+    print(f"wrote {a.model} and {a.boosting} with the peak-end summary")
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
@@ -118,7 +173,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--boosting", default=str(combined.BOOSTING_FILE))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--place", action="store_true", help="only add the place in the session (see refit_place)")
+    p.add_argument("--peak-end", action="store_true", help="only refit the members on the peak-end summary")
     a = p.parse_args(argv)
+    if a.peak_end:
+        return refit_peak_end(a)
     if a.place:
         return refit_place(a)
     import body_encoders

@@ -239,12 +239,15 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
         cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = (),
-        tta: Sequence[int] = (), transductive: bool = False, labelled: tuple | None = None) -> dict:
+        tta: Sequence[int] = (), peak_end: bool = False, keep_views: bool = False, transductive: bool = False, labelled: tuple | None = None) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `tta`: shifts in seconds (analysis/stack.py, thirty-first test); the input of every regression is
     then the mean of the embeddings of the trial's window and of its windows moved by each shift (a moved
-    window that cannot be used is replaced by the trial's own), in training as in test.
+    window that cannot be used is replaced by the trial's own), in training as in test. With `peak_end`
+    (thirty-fifth test), the input is instead the mean of the maximum over these windows and the last one.
+    `keep_views` (with `keep_embeddings`): `keep` also receives `emb_views_<model>`, per fold the raw
+    embeddings of each window (the trial's own, then each shift of `tta`), and `view_shifts`.
     `transductive`: the alignment of `fusion_pre` also sees the recordings of the fold's test participants
     (no rating of theirs is read; analysis/stack.py, thirty-second test).
     `labelled`: (trials, sessions) of the exploration participants; with `keep_embeddings`, `keep` also
@@ -363,6 +366,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         scored_x = ux & tx[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
         who_x = tx.participant_id.to_numpy()
         inputs_x = {n: [] for n in names}
+    views_kept = {n: [] for n in names}
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
@@ -388,11 +392,17 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
                 mixed = name == "fusion_bbbd" or (name == "fusion_pre" and len(pre_external))
                 enc = (train_mixed if mixed else train_encoders)(data[name], epochs, rng[name])
             embs = [embed(enc, v) for v in views]
-            emb = {m: np.mean([e[m] for e in embs], axis=0) for m in embs[0]}
+            if peak_end:  # views: own, then the shifts; the last shift is the end
+                emb = {m: (np.max([e[m] for e in embs], axis=0) + embs[-1][m]) / 2 for m in embs[0]}
+            else:
+                emb = {m: np.mean([e[m] for e in embs], axis=0) for m in embs[0]}
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)
             if keep_embeddings:
                 inputs[name].append(x[scored].astype("float32"))
+                if keep_views:
+                    views_kept[name].append(np.stack([np.hstack([e[m] for m in MODALITIES])[scored]
+                                                      for e in embs]).astype("float32"))
                 if labelled is not None:
                     ex = embed(enc, wx)
                     inputs_x[name].append(np.hstack([centre_rows(np.where(scored_x[:, None], ex[m], np.nan), who_x)
@@ -413,6 +423,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})
+            if keep_views:
+                keep.update(view_shifts=np.array([0, *tta], float),
+                            **{f"emb_views_{n}": np.stack(v) for n, v in views_kept.items()})
             if labelled is not None:
                 keep.update(x_y=tx.y.to_numpy(float)[scored_x], x_who=who_x[scored_x],
                             x_rating=tx.arousal.to_numpy(float)[scored_x],

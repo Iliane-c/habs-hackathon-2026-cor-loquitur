@@ -130,12 +130,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--labelled-extra", action="store_true", help="with --embeddings: keep the inputs of the exploration trials")
     p.add_argument("--transductive", action="store_true", help="fusion_pre only: the alignment also sees the test participants' recordings")
     p.add_argument("--tta", action="store_true", help="fusion_pre only: embeddings averaged over windows moved by -2, -1, +1, +2 s")
+    p.add_argument("--peak-end", action="store_true", help="fusion_pre only: mean of the maximum over windows moved by 0, +2, +4 s and of the +4 s one")
+    p.add_argument("--peak-views", action="store_true", help="with --embeddings: keep the embeddings of the windows moved by -2, +2, +4, +6 s")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
-    alone = (a.transductive or a.tta or a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
+    alone = (a.transductive or a.tta or a.peak_end or a.peak_views or a.isc or a.embeddings or bool(a.variant) or bool(a.heart_encoder) or bool(a.body_encoder)
              or a.exclude_overlap or a.schedule or a.cross_session
              or a.sigmoid or bool(a.pre_external))
     assert not a.sigmoid or not (a.cross_session or a.schedule or a.exclude_overlap or a.variant
@@ -202,7 +204,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          keep=keep, epochs=a.epochs, isc=a.isc, keep_embeddings=a.embeddings, trainer=trainer,
                          exclude_overlap=a.exclude_overlap, schedule=a.schedule,
                          cross_session=a.cross_session, sigmoid=a.sigmoid,
-                         pre_external=pre_external, tta=(-2, -1, 1, 2) if a.tta else (), transductive=a.transductive, labelled=labelled,
+                         pre_external=pre_external, keep_views=a.peak_views, tta=(-2, 2, 4, 6) if a.peak_views else (2, 4) if a.peak_end else (-2, -1, 1, 2) if a.tta else (), peak_end=a.peak_end, transductive=a.transductive, labelled=labelled,
                          lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))

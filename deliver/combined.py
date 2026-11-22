@@ -26,6 +26,12 @@ before the shift each mean probability is mixed with that of its neighbours in t
 used); the training ratings of consecutive trials correlate at 0.118. Test: 0.000 [-0.004 ; +0.003]
 (seeds 1 to 5) and +0.004 [-0.000 ; +0.007] (seeds 6 to 10), 0.1 taken from seeds 6 to 10. Without the
 onsets (`onset` missing), no smoothing.
+Since 22 November 2026 (decision of the author, no rule met: analysis/stack.py, thirty-fifth test), the
+input of the regression of every `fusion` and `body` member is the peak-end summary of the embeddings
+(deliver/fusion.peak_end) of the trial's window and of the windows moved by +2 and +4 s (an unusable
+moved window replaced by the trial's own): the mean of their maximum and of the +4 s one. Test: +0.002
+[-0.005 ; +0.008] (seeds 1 to 5) and +0.002 [-0.005 ; +0.010] (seeds 6 to 10). Without the moved
+windows, the trial's own alone (a model without `peak_end` in `meta` never uses them).
 A trial missing a model gets the mean of the models it has; a trial with none is left to the
 delivered path. Trained by deliver/train_combined.py; predictions by deliver/predict.py.
 
@@ -153,13 +159,17 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
 
 
 def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, body_win: dict,
-            body_usable: np.ndarray) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+            body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None
+            ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The probability of the combined model for every row of `table` (one row per trial, with
-    `participant_id`, `session` and the measures), and that of each of its four models."""
+    `participant_id`, `session` and the measures), and that of each of its four models. `moved`,
+    `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds `peak_end`."""
+    if "peak_end" not in model["meta"]:
+        moved = body_moved = None
     who = table.participant_id.to_numpy()
     blend = model["meta"]["blend"]
-    members = {"fusion": fusion.predict_windows(model["fusion"], win, usable, who),
-               "body": fusion.predict_windows(model["body"], body_win, body_usable, who),
+    members = {"fusion": fusion.predict_windows(model["fusion"], win, usable, who, moved),
+               "body": fusion.predict_windows(model["body"], body_win, body_usable, who, body_moved),
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
     onset = table.onset.to_numpy(float) if "onset" in table else None

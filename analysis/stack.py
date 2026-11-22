@@ -202,6 +202,23 @@ encoders, the measures and the place, the trial weights computed among them), ne
 score stays on the confirmation trials. The reference is `position` from the same seed files, so both
 share their encoders. Rule: delivered only if `labelled_extra` minus `position` is positive and its
 interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-fourth test.
+Peak-end rule (`--session-shift --trial-weights --position --versus-fusion F --versus-body B
+--versus-name peak_end`), written on 22 November before its run. A felt arousal rated after an episode
+follows its strongest moment and its end more than its mean (Kahneman's peak-end rule), and the body
+answers a video a few seconds late. The seeds are trained again (analysis/pretrain_seeds.py --peak-end)
+with the input of every regression the mean of a peak and an end: the peak is the maximum, dimension by
+dimension, of the embeddings of the window moved by 0, +2 and +4 s; the end is the embedding of the
+window moved by +4 s (a moved window that cannot be used is replaced by the trial's own). The encoders
+are trained as before. Comparison and rule are those of the thirty-first test. The thirty-fifth test.
+Improving the peak-end summary (`--session-shift --trial-weights --position --peak-variants`, with seeds
+of analysis/pretrain_seeds.py --peak-views), written on 22 November before its run. The seeds are trained
+again keeping, per fold, the embeddings of the windows moved by -2, 0, +2, +4 and +6 s; the encoders are
+trained as before. Ten summaries are computed from them, each centred within the participant as before:
+a * (maximum over the windows moved by 0 .. E s) + (1 - a) * (the window moved by E s), for E in {4, 6}
+and a in {0, 0.25, 0.5, 0.75, 1} (E = 4, a = 0.5 is the delivered peak-end summary). Each is compared
+with `position` from the reference seed files, on the same trials. The variant with the best difference
+on seeds 1 to 5 is chosen there; rule: it replaces the delivered summary only if its difference is
+positive and its interval excludes zero on seeds 6 to 10. The thirty-sixth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -641,6 +658,25 @@ def position_of(trials, sessions) -> np.ndarray:
     return centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored][:, 0]
 
 
+def pool_views(views: np.ndarray, shifts: np.ndarray, who: np.ndarray, end: float, w: float) -> np.ndarray:
+    """w * (maximum over the windows moved by 0 .. `end` s) + (1 - w) * (the window moved by `end` s), each
+    column then centred within the participant (thirty-sixth test). `views`: windows x trials x columns."""
+    from fusion import centre_rows
+    sel = (shifts >= 0) & (shifts <= end)
+    last = int(np.flatnonzero(shifts == end)[0])
+    return centre_rows(w * views[sel].max(axis=0) + (1 - w) * views[last], who)
+
+
+def pooled(runs: dict[int, dict], end: float, w: float) -> dict[int, dict]:
+    """The seed files with `emb_<MODEL>` replaced by the pooled views of every fold."""
+    out = {}
+    for k, r in runs.items():
+        v, s = r["emb_views_" + MODEL], r["view_shifts"]
+        out[k] = {**r, "emb_" + MODEL: np.stack([pool_views(v[f].astype(float), s, r["who"], end, w)
+                                                for f in range(len(v))]).astype("float32")}
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
@@ -661,6 +697,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--auxiliary", action="store_true", help="with --trial-weights --position: valence and dominance as auxiliary tasks")
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
+    p.add_argument("--peak-variants", help="seed folder pair FUSION,BODY of pretrain_seeds.py --peak-views (thirty-sixth test)")
     p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
     p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
     p.add_argument("--smooth", action="store_true", help="with --trial-weights --position: smoothing between neighbours")
@@ -711,6 +748,21 @@ def main(argv: Sequence[str] | None = None) -> None:
                    "rule": {"text": f"deliver {v} only if {v} minus position is positive "
                                     "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.peak_variants:
+        args = dict(session=sessions_of(trials, sessions), weigh_trials=True, position=position_of(trials, sessions))
+        theirs = {}
+        summarise(fusion, body, hand["measures"], keep=theirs, **args)
+        raw = [load(f) for f in a.peak_variants.split(",")]
+        variants = {}
+        for end in (4, 6):
+            for w in (0, 0.25, 0.5, 0.75, 1):
+                mine = {}
+                got = summarise(*[pooled(r, end, w) for r in raw], hand["measures"], keep=mine, **args)
+                assert np.array_equal(mine["y"], theirs["y"]) and np.array_equal(mine["who"], theirs["who"])
+                d = paired_difference(y, mine["proba"]["position"], theirs["proba"]["position"], who, 2000, 0)
+                variants[f"end{end}_peak{w}"] = {"balanced_accuracy": got["models"]["position"]["balanced_accuracy"],
+                                                 "difference": d["difference"], "ci": d["ci"]}
+        results = {**results, "peak_variants": variants}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 
