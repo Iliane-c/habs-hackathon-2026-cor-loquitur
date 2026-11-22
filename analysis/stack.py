@@ -192,6 +192,16 @@ participant) for the training trials, from the fit on all of them for the test t
 at prediction. Everything else is `position`. Reference: `position`. Rule: delivered only if
 `auxiliary` minus `position` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6
 to 10. The thirty-third test.
+Rated exploration trials in training (`--session-shift --trial-weights --position --labelled-extra
+--extra-sessions out/exploration_v2`, with seeds of analysis/pretrain_seeds.py --labelled-extra),
+written on 21 November before its run, with the author's agreement to read the exploration ratings for
+training (the hypotheses are not touched). The regressions learn from the confirmation trials only; the
+exploration participants (3051 complete rated trials, 63 people) feed only the alignment. Here, in every
+fold, their scored trials join the training rows of every member (the embeddings from that fold's
+encoders, the measures and the place, the trial weights computed among them), never the test rows; the
+score stays on the confirmation trials. The reference is `position` from the same seed files, so both
+share their encoders. Rule: delivered only if `labelled_extra` minus `position` is positive and its
+interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-fourth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -282,7 +292,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               session_centre: bool = False, position: np.ndarray | None = None,
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
               shrink: bool = False, smooth: np.ndarray | None = None, keep: dict | None = None,
-              fixed_smooth: bool = False, aux: np.ndarray | None = None) -> dict:
+              fixed_smooth: bool = False, aux: np.ndarray | None = None, labelled: dict | None = None) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -311,6 +321,11 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             alphas = {"position": 0.0, "partial_25": 0.25, "partial_50": 0.5}
             cases = tuple((n, True, np.column_stack([x - a * (x - centre_rows(x, session)), position]))
                           for n, a in alphas.items())
+        elif position is not None and labelled is not None:
+            cases = (("position", True, np.column_stack([x, position])),
+                     ("labelled_extra", True, np.column_stack([x, position])))
+            xm_extra = np.column_stack([labelled["x"], labelled["position"]])
+            w_extra = trial_weights(labelled["rating"], labelled["who"], np.arange(len(labelled["y"])))
         elif position is not None and aux is not None:
             cases = (("position", True, np.column_stack([x, position])), ("auxiliary", True, np.column_stack([x, position])))
         elif position is not None:
@@ -334,6 +349,14 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                         if emb and member.aux:
                             xk = np.column_stack([xk, auxiliary(xk, aux, who, train, test)])
                         w = trial_weights(rating, who, train) if weighted else None
+                        if member.extra:
+                            xe = r["emb_x_" + MODEL][k].astype(float) if emb else xm_extra
+                            assert np.array_equal(r["x_y"] if emb else labelled["y"], labelled["y"]), "not the same extra trials"
+                            xa = np.vstack([xk, xe])
+                            ya = np.r_[y, labelled["y"]]
+                            tr = np.r_[train, len(y) + np.arange(len(xe))]
+                            p[test] = fit_proba(member.kind, xa, ya, tr, test, np.r_[w, w_extra] if weighted else None)
+                            continue
                         p[test] = fit_proba(member.kind, xk, y, train, test, w)
                     ps.append(p)
                 return np.mean(ps, axis=0)
@@ -341,6 +364,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             member.centre = name == "session_centred"
             member.alpha = alphas.get(name, 0.0)
             member.aux = name == "auxiliary"
+            member.extra = name == "labelled_extra"
             for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
                                     (fusion, False, "logistic"), (fusion, False, "boosting")):
                 member.kind = kind
@@ -466,8 +490,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None else
+    cand = "labelled_extra" if labelled is not None else "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None or labelled is not None else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     if keep is not None:
@@ -537,6 +561,15 @@ def auxiliary(x: np.ndarray, targets: np.ndarray, who: np.ndarray, train: np.nda
             out[pred, j] = make_pipeline(StandardScaler(), Ridge(alpha=alpha)).fit(x[fit], t[fit]).predict(x[pred])
         out[test, j] = make_pipeline(StandardScaler(), Ridge(alpha=alpha)).fit(x[train], t[train]).predict(x[test])
     return out
+
+
+def rating_of(trials, sessions) -> np.ndarray:
+    """The arousal rating of every scored trial (order of blend.scored_measures)."""
+    from blend import SETS
+    from fusion import DELIVERED, all_windows
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    return t.arousal.to_numpy(float)[scored]
 
 
 def aux_of(trials, sessions, labels: Path = ROOT / "data" / "labels_train.csv") -> np.ndarray:
@@ -623,6 +656,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--more-fusion", help="five more fusion seeds (see the docstring)")
     p.add_argument("--more-body", help="five more body seeds (see the docstring)")
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median| (see the docstring)")
+    p.add_argument("--labelled-extra", action="store_true", help="with --trial-weights --position: rated exploration trials in training")
+    p.add_argument("--extra-sessions", default=str(ROOT / "out" / "exploration_v2"))
     p.add_argument("--auxiliary", action="store_true", help="with --trial-weights --position: valence and dominance as auxiliary tasks")
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
@@ -639,10 +674,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
+    labelled = None
+    if a.labelled_extra:
+        import negatives
+        tx, sx = negatives.labelled_extra(a.extra_sessions, a.split, a.participants)
+        y_x, who_x, hand_x = scored_measures(tx, sx)
+        labelled = {"x": hand_x["measures"], "y": y_x, "who": who_x, "position": position_of(tx, sx),
+                    "rating": rating_of(tx, sx)}
     y, who, hand = scored_measures(trials, sessions)
     fusion, body = load(a.fusion), load(a.body)
     first = next(iter(fusion.values()))
     assert np.array_equal(y, first["y"]) and np.array_equal(who, first["who"]), "not the trials of the seed files"
+    if labelled is not None:
+        for r in (*fusion.values(), *body.values()):
+            assert np.array_equal(r["x_who"], labelled["who"]) and np.array_equal(r["x_y"], labelled["y"]),                 "not the exploration trials of the seed files"
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                **summarise(fusion, body, hand["measures"], session=sessions_of(trials, sessions) if a.session_shift else None,
                          weights=a.learned_weights, logit=a.logit_mean, ranked=a.ranked,
@@ -652,7 +697,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                          position=position_of(trials, sessions) if a.position else None,
                          onset=onsets_of(trials, sessions) if a.contrast else None, partial=a.partial,
                          partial_shift=a.partial_shift, shrink=a.shrink, smooth=onsets_of(trials, sessions) if a.smooth else None,
-                         fixed_smooth=a.fixed_smooth, aux=aux_of(trials, sessions) if a.auxiliary else None)}
+                         fixed_smooth=a.fixed_smooth, aux=aux_of(trials, sessions) if a.auxiliary else None,
+                         labelled=labelled)}
     if a.versus_fusion:
         mine, theirs = {}, {}
         args = dict(session=sessions_of(trials, sessions), weigh_trials=True, position=position_of(trials, sessions))

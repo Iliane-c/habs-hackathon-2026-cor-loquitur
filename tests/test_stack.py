@@ -267,3 +267,25 @@ def test_the_auxiliary_candidate_is_compared_with_position():
     out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
                           weigh_trials=True, position=rng.random(400), aux=rng.standard_normal((400, 2)))
     assert out["candidate"] == "auxiliary" and "auxiliary_minus_position" in out
+
+
+def test_the_exploration_trials_only_train():
+    rng = np.random.default_rng(14)
+    who = np.repeat([f"P{i:03d}" for i in range(20)], 20)
+    y = np.tile([0.0, 1.0], 200)
+    rating = y * 3 + rng.integers(0, 3, 400) - 2.5
+    session = np.array([f"{p}_d{1 + (i % 20 >= 10)}" for i, p in enumerate(who)])
+    yx = np.tile([0.0, 1.0], 50)
+    whox = np.repeat([f"X{i}" for i in range(5)], 20)
+
+    def emb_runs():
+        return {k: {"y": y, "who": who, "fold": np.repeat(np.arange(20) % 5, 20), "fusion_pre": rng.random(400),
+                    "rating": rating, "emb_fusion_pre": rng.standard_normal((5, 400, 4)) + y[None, :, None],
+                    "x_y": yx, "x_who": whox, "emb_x_fusion_pre": rng.standard_normal((5, 100, 4)) + yx[None, :, None]}
+                for k in (1, 2)}
+    labelled = {"x": rng.standard_normal((100, 3)), "y": yx, "who": whox, "position": rng.random(100),
+                "rating": yx * 3 - 1.5}
+    out = stack.summarise(emb_runs(), emb_runs(), rng.standard_normal((400, 3)), n_boot=20, session=session,
+                          weigh_trials=True, position=rng.random(400), labelled=labelled)
+    assert out["candidate"] == "labelled_extra" and out["n_trials"] == 400
+    assert out["models"]["labelled_extra"]["balanced_accuracy"] > 0.6

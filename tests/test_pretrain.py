@@ -133,3 +133,22 @@ def test_the_transductive_alignment_also_sees_the_test_participants():
     plain = run(trials, sessions, [], **kw)["mean_alignment_windows"]["fusion_pre"]
     seen = run(trials, sessions, [], transductive=True, **kw)["mean_alignment_windows"]["fusion_pre"]
     assert seen > plain * 1.2
+
+
+
+def test_the_exploration_trials_are_embedded_but_never_scored():
+    trials, sessions = table(10, True)
+    trials["arousal"] = trials.arousal_c
+    tx, sx = table(4, True)
+    tx["arousal"] = tx.arousal_c
+    tx["participant_id"] = "X" + tx.participant_id.astype(str)
+    for s in sx:
+        s["pid"], s["session"] = "X" + s["pid"], "X" + s["session"]
+    tx["session"] = "X" + tx.session.astype(str)
+    keep = {}
+    plain = {}
+    kw = dict(summaries=("dhr", "eda", "s3"), epochs=1, n_boot=50, names=("fusion_pre",), seed=3, keep_embeddings=True)
+    run(trials, sessions, [], keep=keep, labelled=(tx, sx), **kw)
+    run(trials, sessions, [], keep=plain, **kw)
+    assert np.allclose(keep["fusion_pre"], plain["fusion_pre"]) and len(keep["x_y"]) == keep["emb_x_fusion_pre"].shape[1]
+    assert keep["emb_x_fusion_pre"].shape[0] == keep["emb_fusion_pre"].shape[0] and set(keep["x_who"]) <= set(tx.participant_id)

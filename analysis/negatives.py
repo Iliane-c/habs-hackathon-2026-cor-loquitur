@@ -150,6 +150,18 @@ def load(sessions_folder: str, extra_folder: str, split: str, participants: str)
     return trials, [s for s in sessions if s is not None], extra
 
 
+def labelled_extra(extra_folder: str, split: str, participants: str) -> tuple:
+    """The rated trials and the sessions of the exploration participants (analysis/stack.py, thirty-fourth
+    test): their ratings are read, for training only."""
+    import decode
+    from align import load_session
+    folder = Path(extra_folder) / "sessions"
+    trials, _ = decode.prepare(extra_folder, split, participants, subset="exploration")
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    return trials, [s for s in sessions if s is not None]
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="command", required=True)

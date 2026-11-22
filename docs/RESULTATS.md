@@ -376,6 +376,14 @@ prédictions s'ajoutent aux entrées de la régression de l'arousal. −0,001 [�
 5) et +0,000 [−0,001 ; +0,001] (6 à 10). **La règle n'est pas remplie** ; les intervalles étroits
 montrent un effet nul, pas un gain masqué par le bruit.
 
+**Essais notés des participants d'exploration** (22/11, trente-quatrième test, règle écrite avant dans
+`analysis/stack.py`). Les essais notés des participants d'exploration (3 051 essais, 63 personnes,
+données de la compétition) s'ajoutent aux essais d'entraînement de chaque régression ; ils ne sont
+jamais prédits ni notés, et le score porte sur les mêmes essais de confirmation. Les graines sont
+réentraînées pour garder leurs représentations, avec et sans ces essais sur les mêmes encodeurs :
++0,002 [−0,006 ; +0,009] (graines 1 à 5) et −0,005 [−0,011 ; +0,002] (6 à 10). **La règle n'est pas
+remplie.**
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

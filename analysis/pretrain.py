@@ -239,7 +239,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
         cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = (),
-        tta: Sequence[int] = (), transductive: bool = False) -> dict:
+        tta: Sequence[int] = (), transductive: bool = False, labelled: tuple | None = None) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
     `tta`: shifts in seconds (analysis/stack.py, thirty-first test); the input of every regression is
@@ -247,6 +247,10 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     window that cannot be used is replaced by the trial's own), in training as in test.
     `transductive`: the alignment of `fusion_pre` also sees the recordings of the fold's test participants
     (no rating of theirs is read; analysis/stack.py, thirty-second test).
+    `labelled`: (trials, sessions) of the exploration participants; with `keep_embeddings`, `keep` also
+    receives the input of every fold's regression for their scored trials (`emb_x_<model>`), their target,
+    participant and rating (`x_y`, `x_who`, `x_rating`), for analysis/stack.py (thirty-fourth test). The
+    probabilities of the run do not use them.
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
     `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
@@ -351,6 +355,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         if pretrained_heart:
             w = {**w, **source.trial_body(moved, sessions, w)[0]}
         views.append({m: np.where(ok.reshape(-1, *[1] * (v.ndim - 1)), w[m], v) for m, v in win.items()})
+    if labelled is not None:
+        assert not tta and not lag, "the exploration trials go without shifts or lag"
+        tx, wx, ux = all_windows(*labelled)
+        if pretrained_heart:
+            wx = {**wx, **source.trial_body(tx, labelled[1], wx)[0]}
+        scored_x = ux & tx[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+        who_x = tx.participant_id.to_numpy()
+        inputs_x = {n: [] for n in names}
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
@@ -381,6 +393,10 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             proba[name][test] = _logistic(x, y, train, test)
             if keep_embeddings:
                 inputs[name].append(x[scored].astype("float32"))
+                if labelled is not None:
+                    ex = embed(enc, wx)
+                    inputs_x[name].append(np.hstack([centre_rows(np.where(scored_x[:, None], ex[m], np.nan), who_x)
+                                                     for m in MODALITIES])[scored_x].astype("float32"))
             if name != "fusion":
                 torch.set_rng_state(state)               # the alignment of the next fold stays that of fusion.py
     rows = np.flatnonzero(scored)
@@ -397,6 +413,10 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})
+            if labelled is not None:
+                keep.update(x_y=tx.y.to_numpy(float)[scored_x], x_who=who_x[scored_x],
+                            x_rating=tx.arousal.to_numpy(float)[scored_x],
+                            **{f"emb_x_{n}": np.stack(v) for n, v in inputs_x.items()})
     return {"status": "complete", "exploratory": True, "window_s": [-PRE, POST], "step_s": STEP, "folds": K_FOLDS,
             "epochs": epochs, "n_sessions": len(sessions), "n_extra_sessions": len(extra),
             "n_extra_participants": len({s["pid"] for s in extra}),
