@@ -316,3 +316,13 @@ def test_late_measures_follow_the_rules_of_each_signal():
     assert v[0, 0] == 5 and np.isnan(v[1, 0]) and np.isnan(v[2, 0])          # too large a change, no keep_hr
     assert v[0, 1] == 3 and np.isclose(v[0, 2], np.log(2)) and np.isnan(v[2, 1])   # implausible rate
     assert v[0, 3] == 0.5 and np.isnan(v[1, 3])
+
+
+def test_onset_phases_follow_the_breath_and_the_beat():
+    t = np.arange(0, 120, 0.25)
+    resp = np.cos(2 * np.pi * 0.25 * t)             # peak every 4 s
+    beats = np.arange(0, 120, 1.0)
+    v = stack.onset_phases(np.array([40.0, 42.0, 40.5, 500.0]), t, resp, beats)
+    assert v[0, 0] > 0.9 and v[1, 0] < -0.9          # at a peak, then half a breath later
+    assert np.isclose(v[2, 2], -1) and np.isclose(v[0, 2], 1)   # half way between beats, on a beat
+    assert np.isnan(v[3]).all()                      # after the recording

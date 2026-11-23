@@ -411,6 +411,12 @@ niveau tonique de la peau, avec les règles de qualité de chaque signal. Écart
 −0,001 [−0,006 ; +0,006] sur les graines 1 à 5, −0,003 [−0,009 ; +0,004] sur les graines 6 à 10.
 **La règle n'est pas remplie** ; le modèle livré reste inchangé.
 
+**Phase au début de la vidéo** (23/11, trente-huitième test, règle écrite avant dans `analysis/stack.py`).
+Quatre mesures sont ajoutées à `logistic` et `boosting` : le cosinus et le sinus de la phase
+respiratoire et de la phase cardiaque au début de chaque vidéo. Écart contre `position` : −0,004
+[−0,008 ; +0,001] sur les graines 1 à 5, −0,006 [−0,011 ; −0,001] sur les graines 6 à 10. **La règle
+n'est pas remplie**, et ces mesures font baisser le score ; le modèle livré reste inchangé.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

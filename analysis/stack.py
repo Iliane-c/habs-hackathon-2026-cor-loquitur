@@ -231,6 +231,16 @@ missing value then set to 0 (the participant's mean); no trial is dropped. They 
 measures of `logistic` and `boosting`; the embedding members are unchanged. Same seed files, same
 trials. Reference: `position`. Rule: delivered only if `late` minus `position` is positive and its
 interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-seventh test.
+Phase at the start of the video (`--session-shift --trial-weights --position --phase`), written on 23
+November before its run. The same film may land differently depending on when it starts in the breath
+and in the heartbeat. Two phases at the onset of each trial: the breathing phase (angle of the analytic
+signal of <session>.body.csv.gz `resp`, band-passed to RESP_BAND, at the sample nearest the onset) and
+the cardiac phase (2 pi times the time since the last beat of <session>.beats.npy over the interval to
+the next beat; NaN if that interval is outside 0.3 .. 2 s). Four measures, the cosine and sine of each,
+each centred within the participant on the scored trials, a missing value then 0; no trial is dropped.
+They join `place` in the measures of `logistic` and `boosting`; the embedding members are unchanged.
+Same seed files, same trials. Reference: `position`. Rule: delivered only if `phase` minus `position`
+is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-eighth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -707,6 +717,55 @@ def late_of(trials, sessions, folder) -> np.ndarray:
     return np.nan_to_num(centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored])
 
 
+def onset_phases(onset: np.ndarray, t: np.ndarray, resp: np.ndarray, beats: np.ndarray) -> np.ndarray:
+    """Per onset (s): cos and sin of the breathing phase, then of the cardiac phase (thirty-eighth test).
+    `t`, `resp`: the respiration at BODY_FS Hz; `beats`: the beat times (s)."""
+    from scipy.signal import butter, hilbert, sosfiltfilt
+    from cor.peripheral import RESP_BAND
+    onset = np.asarray(onset, float)
+    out = np.full((len(onset), 4), np.nan)
+    r = np.asarray(resp, float)
+    if np.isfinite(r).mean() > 0.9 and len(r) > 60:
+        fs = 1 / np.median(np.diff(t))
+        r = np.interp(np.arange(len(r)), np.flatnonzero(np.isfinite(r)), r[np.isfinite(r)])
+        ph = np.angle(hilbert(sosfiltfilt(butter(2, RESP_BAND, "bandpass", fs=fs, output="sos"), r - r.mean())))
+        k = np.clip(np.searchsorted(t, onset), 0, len(t) - 1)
+        ok = np.abs(t[k] - onset) <= 1 / fs
+        out[ok, 0], out[ok, 1] = np.cos(ph[k[ok]]), np.sin(ph[k[ok]])
+    b = np.sort(np.asarray(beats, float))
+    j = np.searchsorted(b, onset, side="right")
+    inside = (j > 0) & (j < len(b))
+    jj = np.clip(j, 1, max(len(b) - 1, 1))
+    if len(b) > 1:
+        rr = b[jj] - b[jj - 1]
+        ok = inside & (rr >= 0.3) & (rr <= 2)
+        a = 2 * np.pi * (onset - b[jj - 1]) / rr
+        out[ok, 2], out[ok, 3] = np.cos(a[ok]), np.sin(a[ok])
+    return out
+
+
+def phase_of(trials, sessions, folder) -> np.ndarray:
+    """The four onset phases of every scored trial, centred within the participant, a missing value set to
+    0 (order of blend.scored_measures)."""
+    import pandas as pd
+    from blend import SETS, centre_rows
+    from fusion import DELIVERED, all_windows
+    from respiration import load_peripheral
+    folder = Path(folder)
+    t, _, usable = all_windows(trials, sessions)
+    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    m = t[["session", "trial_ix"]].merge(load_peripheral(folder)[["session", "trial_ix", "onset"]],
+                                         on=["session", "trial_ix"], how="left", validate="one_to_one")
+    v = np.full((len(t), 4), np.nan)
+    for s, rows in m.groupby("session").groups.items():
+        body = pd.read_csv(folder / f"{s}.body.csv.gz")
+        bf = folder / f"{s}.beats.npy"
+        beats = np.load(bf) if bf.exists() else np.empty(0)
+        idx = np.asarray(rows)
+        v[idx] = onset_phases(m.onset.to_numpy(float)[idx], body.t.to_numpy(float), body.resp.to_numpy(float), beats)
+    return np.nan_to_num(centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored])
+
+
 def pool_views(views: np.ndarray, shifts: np.ndarray, who: np.ndarray, end: float, w: float) -> np.ndarray:
     """w * (maximum over the windows moved by 0 .. `end` s) + (1 - w) * (the window moved by `end` s), each
     column then centred within the participant (thirty-sixth test). `views`: windows x trials x columns."""
@@ -747,6 +806,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
     p.add_argument("--peak-variants", help="seed folder pair FUSION,BODY of pretrain_seeds.py --peak-views (thirty-sixth test)")
+    p.add_argument("--phase", action="store_true", help="add the breathing and cardiac phases at the onset (thirty-eighth test)")
     p.add_argument("--late", action="store_true", help="add the four changes after the video (thirty-seventh test)")
     p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
     p.add_argument("--fixed-smooth", action="store_true", help="with --smooth: l = 0.1 fixed, neighbours within 120 s")
@@ -797,6 +857,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         results = {**results, "candidate": v, f"{v}_models": new["models"], f"{v}_minus_position": d,
                    "rule": {"text": f"deliver {v} only if {v} minus position is positive "
                                     "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.phase:
+        args = dict(session=sessions_of(trials, sessions), weigh_trials=True)
+        pos = position_of(trials, sessions)
+        mine, theirs = {}, {}
+        got = summarise(fusion, body, hand["measures"], keep=mine,
+                        position=np.column_stack([pos, phase_of(trials, sessions, Path(a.sessions) / "sessions")]), **args)
+        summarise(fusion, body, hand["measures"], keep=theirs, position=pos, **args)
+        d = paired_difference(y, mine["proba"]["position"], theirs["proba"]["position"], who, 2000, 0)
+        results = {**results, "candidate": "phase", "phase_models": got["models"], "phase_minus_position": d,
+                   "rule": {"text": "deliver phase only if phase minus position is positive and its interval "
+                                    "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     if a.late:
         args = dict(session=sessions_of(trials, sessions), weigh_trials=True)
