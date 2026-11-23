@@ -424,6 +424,13 @@ chaque mesure du corps, sans aucune note. Écart contre `position` : −0,004 [�
 graines 1 à 5, +0,002 [−0,006 ; +0,008] sur les graines 6 à 10. **La règle n'est pas remplie** ; le
 modèle livré reste inchangé.
 
+**Auto-apprentissage sur le participant à prédire** (23/11, quarantième test, règle écrite avant dans
+`analysis/stack.py`). Les deux modèles sur les plongements prédisent d'abord le participant, puis sont
+réajustés une fois en ajoutant ses essais les plus sûrs (20 % en haut, 20 % en bas, en nombres égaux,
+poids 0,3) avec l'étiquette prédite ; aucune de ses notes n'est lue. Écart contre `position` : −0,001
+[−0,002 ; +0,000] sur les graines 1 à 5, 0,000 [−0,001 ; +0,001] sur les graines 6 à 10. **La règle
+n'est pas remplie** ; le modèle livré reste inchangé.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

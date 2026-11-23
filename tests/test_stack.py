@@ -335,3 +335,10 @@ def test_similar_participants_weigh_more():
     assert list(ids) == ["a", "b", "c"]
     s = stack.similarity(prof, 0, np.array([1, 2]))
     assert s[0] > s[1]
+
+
+def test_pseudo_rows_take_both_ends_in_equal_numbers():
+    p = np.array([0.5, 0.9, 0.1, 0.6, 0.4, 0.8, 0.2, 0.55, 0.45, 0.7])
+    rows, lab = stack.pseudo_rows(p, 0.2)
+    assert sorted(rows[lab == 1]) == [1, 5] and sorted(rows[lab == 0]) == [2, 6]
+    assert len(stack.pseudo_rows(p[:2], 0.2)[0]) == 0
