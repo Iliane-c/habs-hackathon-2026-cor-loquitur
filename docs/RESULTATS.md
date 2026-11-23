@@ -470,6 +470,24 @@ La part fiable de la note est surtout ce que le contenu fait ressentir à tous. 
 un douzième. Comme les vidéos sœurs partagent leur contenu, 0,75 est le plafond d'un modèle qui
 connaîtrait ce contenu. Celui d'un modèle du corps seul n'est pas connu, et peut être plus bas.
 
+**Comparaison avec l'état de l'art** (24/11, recherche ciblée, pas une revue exhaustive).
+- Score : en laissant chaque sujet de côté, l'arousal se prédit entre 0,52 et 0,57 sur DEAP et entre
+  0,56 et 0,60 sur AMIGOS, souvent sans battre une réponse triviale (revue de 2025, arXiv 2505.18175).
+  Notre 0,567 est dans cette norme. Le partage des notes de chaque personne à sa médiane fixe le hasard
+  à 0,5 et évite ce piège.
+- Lisibilité : la littérature parle de cohérence entre le vécu et la physiologie (Mauss et al. 2005 ;
+  Brown et al. 2020). Elle est modeste en moyenne et varie entre personnes. Dans ce que nous avons
+  trouvé, aucune étude ne teste sa stabilité d'un jour à l'autre. La fidélité test-retest des tâches de
+  détection des battements va de 0,41 à 0,88, et des travaux récents décrivent des fluctuations d'état.
+  Limite : ces études corrèlent des séries continues ; nous corrélons une vingtaine d'essais par séance
+  (erreur type d'environ 0,2 par lisibilité), ce qui atténue toute stabilité réelle. Le nul peut venir
+  de la mesure ; des notes continues seraient nécessaires.
+- Plafond : la méthode est une forme du plafond de bruit des neurosciences (Lage-Castellanos et al.
+  2019, par moitiés ou simulation), dont les estimateurs tendent à sous-estimer le vrai plafond. Les
+  vidéos sœurs n'étant pas la même vidéo, 0,75 est sans doute une borne basse pour un modèle qui
+  connaîtrait le contenu. Une réanalyse des notes de films d'Ekman (1980) montre un arousal moins
+  partagé que la valence ; ici, deux tiers de la note centrée restent propres à la personne.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
