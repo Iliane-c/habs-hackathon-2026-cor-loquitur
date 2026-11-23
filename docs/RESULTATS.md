@@ -470,6 +470,28 @@ La part fiable de la note est surtout ce que le contenu fait ressentir à tous. 
 un douzième. Comme les vidéos sœurs partagent leur contenu, 0,75 est le plafond d'un modèle qui
 connaîtrait ce contenu. Celui d'un modèle du corps seul n'est pas connu, et peut être plus bas.
 
+**Le corps lit-il le contenu ou la personne ?** (24/11, exploratoire, règle écrite avant dans
+`analysis/components.py`). La note centrée de chaque essai noté est découpée en deux parts :
+- la part partagée : la note moyenne de la même vidéo chez les autres participants de confirmation,
+  sans la personne prédite ;
+- la part personnelle : l'écart de la personne à ce consensus.
+
+La vidéo n'entre jamais dans un modèle : elle sert seulement à découper la note après coup. Les
+corrélations de la probabilité hors-pli de `position` avec chaque part sont calculées sur 10 247
+essais et 215 participants :
+
+| | Part partagée | Part personnelle | Écart |
+|---|---|---|---|
+| Graines 1 à 5 | 0,26 [0,23 ; 0,28] | 0,06 [0,04 ; 0,08] | +0,20 [+0,17 ; +0,23] |
+| Graines 6 à 10 | 0,25 [0,23 ; 0,27] | 0,07 [0,04 ; 0,09] | +0,18 [+0,15 ; +0,22] |
+
+**Verdict de la règle : le corps suit surtout la part partagée.** Il lit surtout ce que la vidéo fait
+ressentir à tous ; il capte aussi un peu l'écart personnel, dont la corrélation est petite mais exclut
+zéro. La part personnelle contient le bruit de la note (environ la moitié de la note centrée, d'après
+les vidéos sœurs) ; même corrigée de ce bruit, sa corrélation resterait proche de 0,1, loin de 0,25.
+Limite : la part partagée peut aussi refléter des propriétés physiques des vidéos (luminosité, son),
+auxquelles la pupille et le cœur répondent sans émotion ; ce test ne les sépare pas de l'arousal ressenti.
+
 **Comparaison avec l'état de l'art** (24/11, recherche ciblée, pas une revue exhaustive).
 - Score : en laissant chaque sujet de côté, l'arousal se prédit entre 0,52 et 0,57 sur DEAP et entre
   0,56 et 0,60 sur AMIGOS, souvent sans battre une réponse triviale (revue de 2025, arXiv 2505.18175).
