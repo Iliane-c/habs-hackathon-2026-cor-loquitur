@@ -326,3 +326,12 @@ def test_onset_phases_follow_the_breath_and_the_beat():
     assert v[0, 0] > 0.9 and v[1, 0] < -0.9          # at a peak, then half a breath later
     assert np.isclose(v[2, 2], -1) and np.isclose(v[0, 2], 1)   # half way between beats, on a beat
     assert np.isnan(v[3]).all()                      # after the recording
+
+
+def test_similar_participants_weigh_more():
+    who = np.repeat(["a", "b", "c"], 4)
+    x = np.r_[np.ones(4) * [1, -1, 1, -1], np.ones(4) * [1.1, -1.1, 1.1, -1.1], np.ones(4) * [5, -5, 5, -5]][:, None]
+    ids, prof = stack.profiles(x, who)
+    assert list(ids) == ["a", "b", "c"]
+    s = stack.similarity(prof, 0, np.array([1, 2]))
+    assert s[0] > s[1]

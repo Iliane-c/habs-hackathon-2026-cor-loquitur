@@ -417,6 +417,13 @@ respiratoire et de la phase cardiaque au début de chaque vidéo. Écart contre 
 [−0,008 ; +0,001] sur les graines 1 à 5, −0,006 [−0,011 ; −0,001] sur les graines 6 à 10. **La règle
 n'est pas remplie**, et ces mesures font baisser le score ; le modèle livré reste inchangé.
 
+**Apprendre des participants qui se ressemblent** (23/11, trente-neuvième test, règle écrite avant dans
+`analysis/stack.py`). Pour chaque participant à prédire, les quatre modèles sont réajustés en donnant plus
+de poids aux participants d'entraînement dont le profil lui ressemble. Le profil est l'écart type de
+chaque mesure du corps, sans aucune note. Écart contre `position` : −0,004 [−0,011 ; +0,003] sur les
+graines 1 à 5, +0,002 [−0,006 ; +0,008] sur les graines 6 à 10. **La règle n'est pas remplie** ; le
+modèle livré reste inchangé.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],

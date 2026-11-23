@@ -241,6 +241,17 @@ each centred within the participant on the scored trials, a missing value then 0
 They join `place` in the measures of `logistic` and `boosting`; the embedding members are unchanged.
 Same seed files, same trials. Reference: `position`. Rule: delivered only if `phase` minus `position`
 is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The thirty-eighth test.
+Learning from similar participants (`--session-shift --trial-weights --position --similar`), written on
+23 November before its run. People react differently; each participant to predict is given regressions
+fitted with more weight on the training participants who resemble them. The profile of a participant is
+the standard deviation of each hand measure (`measures`, already centred within the participant) over
+all their scored trials, each column then z-scored across participants; it uses no rating, so it is
+known for a participant to predict. For each participant q of a held-out group, a training participant
+p gets exp(-d(p, q)^2 / median over p of d(p, q)^2) (d: Euclidean distance of the profiles), times the
+usual trial weights, rescaled to a mean of 1; the four members are fitted again for q with these weights.
+Same seed files, same trials, same measures (with `place`). Reference: `position`. Rule: delivered only
+if `similar` minus `position` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6
+to 10. The thirty-ninth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -307,6 +318,22 @@ def trial_weights(rating: np.ndarray, who: np.ndarray, rows: np.ndarray) -> np.n
     return w / w.mean() if w.mean() > 0 else np.ones(len(rows))
 
 
+def profiles(x: np.ndarray, who: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Per participant (sorted ids): the standard deviation of each column of `x`, z-scored across
+    participants (thirty-ninth test)."""
+    ids = np.unique(who)
+    s = np.array([np.nanstd(x[who == p], axis=0) for p in ids])
+    sd = s.std(axis=0)
+    return ids, np.nan_to_num((s - s.mean(axis=0)) / np.where(sd > 0, sd, 1))
+
+
+def similarity(prof: np.ndarray, q: int, others: np.ndarray) -> np.ndarray:
+    """exp(-d^2 / median d^2) of the profiles `others` (indices) to the profile `q`."""
+    d2 = ((prof[others] - prof[q]) ** 2).sum(axis=1)
+    m = np.median(d2)
+    return np.exp(-d2 / m) if m > 0 else np.ones(len(others))
+
+
 def fit_proba(kind: str, x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray,
               weight: np.ndarray | None = None) -> np.ndarray:
     """Probability of the test rows from `kind` of decode.py fitted on the train rows, optionally weighted."""
@@ -331,7 +358,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               session_centre: bool = False, position: np.ndarray | None = None,
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
               shrink: bool = False, smooth: np.ndarray | None = None, keep: dict | None = None,
-              fixed_smooth: bool = False, aux: np.ndarray | None = None, labelled: dict | None = None) -> dict:
+              fixed_smooth: bool = False, aux: np.ndarray | None = None, labelled: dict | None = None,
+              similar: bool = False) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -365,6 +393,10 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                      ("labelled_extra", True, np.column_stack([x, position])))
             xm_extra = np.column_stack([labelled["x"], labelled["position"]])
             w_extra = trial_weights(labelled["rating"], labelled["who"], np.arange(len(labelled["y"])))
+        elif position is not None and similar:
+            cases = (("position", True, np.column_stack([x, position])), ("similar", True, np.column_stack([x, position])))
+            prof_ids, prof = profiles(x, who)
+            prof_ix = np.searchsorted(prof_ids, who)
         elif position is not None and aux is not None:
             cases = (("position", True, np.column_stack([x, position])), ("auxiliary", True, np.column_stack([x, position])))
         elif position is not None:
@@ -396,6 +428,12 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                             tr = np.r_[train, len(y) + np.arange(len(xe))]
                             p[test] = fit_proba(member.kind, xa, ya, tr, test, np.r_[w, w_extra] if weighted else None)
                             continue
+                        if member.similar:
+                            for q in np.unique(prof_ix[test]):
+                                tq = test[prof_ix[test] == q]
+                                s = similarity(prof, q, prof_ix[train]) * w
+                                p[tq] = fit_proba(member.kind, xk, y, train, tq, s / s.mean())
+                            continue
                         p[test] = fit_proba(member.kind, xk, y, train, test, w)
                     ps.append(p)
                 return np.mean(ps, axis=0)
@@ -404,6 +442,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             member.alpha = alphas.get(name, 0.0)
             member.aux = name == "auxiliary"
             member.extra = name == "labelled_extra"
+            member.similar = name == "similar"
             for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
                                     (fusion, False, "logistic"), (fusion, False, "boosting")):
                 member.kind = kind
@@ -529,8 +568,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "labelled_extra" if labelled is not None else "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None or labelled is not None else
+    cand = "similar" if similar else "labelled_extra" if labelled is not None else "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None or labelled is not None or similar else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     if keep is not None:
@@ -806,6 +845,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--versus-fusion", help="with --versus-body: `position` of these seeds against that of --fusion/--body")
     p.add_argument("--versus-body")
     p.add_argument("--peak-variants", help="seed folder pair FUSION,BODY of pretrain_seeds.py --peak-views (thirty-sixth test)")
+    p.add_argument("--similar", action="store_true", help="weigh the training participants by their resemblance (thirty-ninth test)")
     p.add_argument("--phase", action="store_true", help="add the breathing and cardiac phases at the onset (thirty-eighth test)")
     p.add_argument("--late", action="store_true", help="add the four changes after the video (thirty-seventh test)")
     p.add_argument("--versus-name", default="shifted_windows", help="name of the --versus candidate")
@@ -857,6 +897,15 @@ def main(argv: Sequence[str] | None = None) -> None:
         results = {**results, "candidate": v, f"{v}_models": new["models"], f"{v}_minus_position": d,
                    "rule": {"text": f"deliver {v} only if {v} minus position is positive "
                                     "and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.similar:
+        mine = {}
+        got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
+                        weigh_trials=True, position=position_of(trials, sessions), similar=True)
+        d = paired_difference(y, mine["proba"]["similar"], mine["proba"]["position"], who, 2000, 0)
+        results = {**results, "candidate": "similar", "similar_models": got["models"], "similar_minus_position": d,
+                   "rule": {"text": "deliver similar only if similar minus position is positive and its interval "
+                                    "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     if a.phase:
         args = dict(session=sessions_of(trials, sessions), weigh_trials=True)
