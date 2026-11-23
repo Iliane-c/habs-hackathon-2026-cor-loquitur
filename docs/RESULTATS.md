@@ -431,6 +431,45 @@ poids 0,3) avec l'étiquette prédite ; aucune de ses notes n'est lue. Écart co
 [−0,002 ; +0,000] sur les graines 1 à 5, 0,000 [−0,001 ; +0,001] sur les graines 6 à 10. **La règle
 n'est pas remplie** ; le modèle livré reste inchangé.
 
+**La lisibilité du corps est-elle un trait de la personne ?** (23/11, exploratoire, règle écrite avant
+dans `analysis/readability.py`). La lisibilité d'une séance est la corrélation de Spearman, entre ses
+essais notés, de la probabilité hors-pli du modèle `position` et de la note d'arousal. Si elle se
+retrouvait d'un jour à l'autre, une partie de l'erreur du modèle serait une différence entre personnes
+(intéroception) plutôt que du bruit.
+- Confirmation : 57 participants ont une séance valide (au moins 10 essais notés) les deux jours.
+  Seuls 72 participants ont des essais notés deux jours, car un essai noté demande tous les signaux.
+  Corrélation jour 1 / jour 2 : −0,13 [−0,37 ; +0,13], p = 0,82.
+  - Avec les contrôles (écart type des notes, part d'essais aux signaux valides, nombre d'essais) :
+    −0,07 [−0,32 ; +0,17].
+  - Contrôle négatif (prédictions mélangées dans chaque séance) : −0,10.
+  - La plus petite corrélation détectable avec 57 paires est 0,33.
+- Réplication sur les participants d'exploration : 17 paires, +0,50 [−0,06 ; +0,85], p = 0,02. Le
+  modèle livré n'a pas pu lire leurs enregistrements bruts (absents du disque) ; leurs prédictions
+  viennent des fichiers de graines du trente-quatrième test, dont les encodeurs n'ont lu aucune de leurs
+  notes, avec les quatre membres de `position` ajustés sur la confirmation.
+- Exploratoire : lien avec l'âge −0,10 (p = 0,15) ; femmes moins hommes −0,04 [−0,09 ; +0,005].
+
+**La règle n'est pas remplie.** Sur la confirmation, rien n'indique un trait stable. La petite
+réplication va dans l'autre sens, mais son intervalle contient zéro. Avec ces effectifs, une stabilité
+modeste (sous 0,33) ne peut être ni montrée ni exclue.
+
+**Le plafond du score** (23/11, exploratoire et descriptif, choix écrits avant dans `analysis/ceiling.py`).
+Les notes sont centrées par personne (participants de confirmation).
+- Corrélation entre les notes de deux vidéos sœurs (même thème) :
+  - vues le même jour : 0,58 [0,55 ; 0,61], 9 921 paires ;
+  - vues des jours différents : 0,53 [0,49 ; 0,57], 8 747 paires, 177 participants.
+
+  L'état du jour pèse peu : environ la moitié de la variance d'une note est fiable.
+- Un prédicteur parfait de cette part fiable atteindrait une exactitude équilibrée d'environ 0,75
+  [0,73 ; 0,76] (simulation).
+- Part de la variance des notes centrées :
+  - la note moyenne de la vidéo chez les autres participants (le repère, jamais une entrée) : 0,34 ;
+  - le modèle du corps : 0,04, pour une exactitude équilibrée de 0,567.
+
+La part fiable de la note est surtout ce que le contenu fait ressentir à tous. Le corps en lit environ
+un douzième. Comme les vidéos sœurs partagent leur contenu, 0,75 est le plafond d'un modèle qui
+connaîtrait ce contenu. Celui d'un modèle du corps seul n'est pas connu, et peut être plus bas.
+
 **Référence réentraînée sur la carte graphique.** La référence ci-dessus a été entraînée sur le
 processeur, les variantes récentes sur la carte graphique. Contre une référence réentraînée sur la carte
 graphique (0,551), deux variantes passent la règle : le corps pré-entraîné figé, +0,013 [+0,003 ; +0,025],
