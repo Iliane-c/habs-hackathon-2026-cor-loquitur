@@ -3,13 +3,17 @@
 **HABS Neuro-AI Hackathon 2026 · Université Paris-Saclay · Multimodal AI track**
 
 About 300 people watched 10-second emotional clips while their brain (EEG), heart, breathing, skin and
-eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9). We asked two questions:
+eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9).
 
-1. Does the brain's background 1/f activity follow arousal, and does it move together with the heart?
-   This tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen
-   before any result.
-2. How well can arousal be predicted from brain and body for people never seen, and why does it stop
-   where it does?
+**Our question: is felt arousal written in the brain and the heart, and how much of it can be read?**
+
+We answer it in two steps:
+
+1. **Test.** Does the brain's background 1/f activity follow arousal, together with the heart? This
+   tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen before
+   any result.
+2. **Measure.** The link turns out weak, so how much of a person's arousal can brain and body read,
+   for people never seen, and what sets the limit?
 
 ## In short
 
