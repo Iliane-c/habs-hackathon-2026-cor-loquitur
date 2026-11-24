@@ -132,8 +132,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--tta", action="store_true", help="fusion_pre only: embeddings averaged over windows moved by -2, -1, +1, +2 s")
     p.add_argument("--peak-end", action="store_true", help="fusion_pre only: mean of the maximum over windows moved by 0, +2, +4 s and of the +4 s one")
     p.add_argument("--peak-views", action="store_true", help="with --embeddings: keep the embeddings of the windows moved by -2, +2, +4, +6 s")
+    p.add_argument("--jepa", action="store_true", help="fusion_pre only, with --embeddings: the joint-embedding "
+                                                        "predictive objective of analysis/jepa.py (forty-second test)")
+    p.add_argument("--jepa-variance", action="store_true", help="with --jepa: VICReg's variance term added (the fallback)")
+    p.add_argument("--hybrid", action="store_true", help="with --jepa: the contrastive loss of fusion added (forty-fourth test)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
+    assert not a.jepa or (a.embeddings and not (a.variant or a.heart_encoder or a.body_encoder or a.isc or a.sigmoid
+                                                 or a.cross_session or a.schedule or a.exclude_overlap or a.pre_external)),         "--jepa goes with --embeddings alone"
+    assert not a.jepa_variance or a.jepa, "--jepa-variance needs --jepa"
+    assert not a.hybrid or a.jepa, "--hybrid needs --jepa"
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
@@ -153,6 +161,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     if a.variant in ("own", "robust"):
         def trainer(data, epochs, rng):
             return variants.train_variant(data, epochs, rng, a.variant)
+    if a.jepa:
+        import jepa
+        trainer = jepa.trainer(variance=a.jepa_variance, hybrid=a.hybrid)
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
@@ -212,6 +223,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n in ("who", "x_who") else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})
             (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
+            if a.jepa:
+                stats = jepa.COLLAPSE[-pretrain.K_FOLDS:]
+                (cache / f"seed{k}.collapse.json").write_text(json.dumps(
+                    {"spread_per_fold": stats, "level": jepa.COLLAPSE_LEVEL, "collapsed": jepa.collapsed(stats)}, indent=1))
+                print(f"seed {k} collapsed: {jepa.collapsed(stats)}", flush=True)
             print(f"seed {k} done", flush=True)
     if alone:
         print(f"seed files in {cache}")

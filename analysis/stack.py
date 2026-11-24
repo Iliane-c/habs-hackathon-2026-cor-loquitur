@@ -262,6 +262,83 @@ each with weight PSEUDO_WEIGHT (the training trials keep their usual weights, me
 fitted again and predicts q's trials. No rating of q is used. The hand-measure members are unchanged.
 Same seed files, same trials. Reference: `position`. Rule: delivered only if `pseudo` minus `position`
 is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The fortieth test.
+Directions fixed by the literature (`--session-shift --trial-weights --position --signed`), written on
+24 November before its run, after an argumentation-based system (hypotheses such as "a large skin
+response means high arousal" kept only once replicated) suggested it. The two hand-measure members
+learn the direction of every measure from the training participants, and a direction learned there may
+not hold for a new person. Here the direction of the measures whose link to rated arousal is
+established in the literature, without looking at these data, is fixed; it is SIGNED_UP, both positive:
+  eda    phasic skin conductance response: grows with rated arousal (Lang et al. 1993, Psychophysiology
+         30:261; Bradley et al. 2001, Emotion 1:276; Kreibig 2010, Biol Psychol 84:394)
+  pupil  pupil dilation: grows with rated arousal (Bradley et al. 2008, Psychophysiology 45:602)
+Not constrained, the literature giving no single direction: the heart rate change (deceleration for
+unpleasant films whatever their arousal, Bradley et al. 2001), breathing (mixed in Kreibig 2010), the
+eyes, the EEG and the place. `logistic` becomes the same penalised regression (standardised inputs,
+C = 1, balanced classes, same trial weights) whose coefficients of SIGNED_UP may not be negative
+(L-BFGS-B with bounds); `boosting` gets `monotonic_cst` = +1 on SIGNED_UP. The embedding members are
+unchanged. Same seed files, same trials. Reference: `position`. Rule: delivered only if `signed` minus
+`position` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The
+forty-first test.
+A joint-embedding predictive member (`--session-shift --trial-weights --position --jepa F,F_NEW`),
+written on 24 November before any code or run of it. The alignment members learn by contrast (InfoNCE,
+fusion.loo_loss): a window must be told apart from negatives, and sister videos or nearby windows are
+false negatives. A JEPA (Assran et al. 2023, I-JEPA; Bardes et al. 2024, V-JEPA; for EEG, Guetschel et
+al. 2024, S-JEPA) has no negatives: it predicts, in the latent space, the embedding of a hidden part.
+Everything of `fusion_pre` is kept (pretrain.train_mixed: our encoders, DIM, the training and
+exploration recordings, EPOCHS, SESSIONS_PER_BATCH x WINDOWS_PER_SESSION, AdamW 1e-3, weight decay 1e-4,
+the seeds, hence the groups) except the objective. Each modality m has a target encoder, an exponential
+moving average of its encoder (momentum from 0.99 to 1 by a cosine over the steps, as BYOL; 0.99 rather
+than 0.996 because a fold has only about 2 200 steps, see docs/ETAT_DE_L_ART.md part 17.3), never
+trained by the gradient, and a predictor (Linear DIM -> 4 DIM, BatchNorm, ReLU, Linear 4 DIM -> DIM, as
+the two-layer predictor of BYOL and SimSiam). The predictor of m reads the mean of the other modalities'
+embeddings of the same window and predicts the target embedding of m; the loss is the mean over m of
+2 - 2 cos(prediction, target) (Grill et al. 2020). The regression reads the encoders, not the targets
+nor the predictors. These choices come from the cited papers and part 17 of docs/ETAT_DE_L_ART.md
+(revised there on 24 November, still before any code or run) and are fixed here; none is tried against
+another.
+Collapse, checked before any score and with no rating: the standard deviation, per dimension, of each
+modality's unit embedding over up to 4 096 training windows of each fold, averaged (analysis/jepa.py);
+collapse if below 0.1 / sqrt(DIM) in any modality, fold and seed. Then, once and only then, the same
+run with the variance term of VICReg (Bardes et al. 2022: hinge on the standard deviation of each
+dimension, weight 1) added to the loss, the hinge at 1 / sqrt(DIM), the spread of isotropic unit
+vectors, since the embeddings have norm 1 and could never reach VICReg's 1 (both corrections written on
+24 November, from the code, before any run); if it still collapses, the test has failed and is
+reported so. No other setting is ever changed.
+The member `jepa` is the logistic regression of `position` (trial weights, place) on these encoders,
+averaged over the seeds; the candidate is the mean of the five members (fusion, body, logistic,
+boosting, jepa) with the session shift. The seed files of the JEPA must have the groups of those of
+--fusion. Reference: `position`. Rule: delivered only if the candidate minus `position` is positive and
+its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10 (here the two series are independent:
+the JEPA encoders depend on the seed). Reported as well, descriptive: `jepa` alone against `fusion`
+alone. The forty-second test.
+A longer-trained joint-embedding predictive member (the same command, the JEPA seed files from
+`pretrain_seeds.py --embeddings --jepa --epochs 160`), written on 24 November after the forty-second test
+(negative: +0.001 and -0.002) and before any run of it. Part 17.3 of docs/ETAT_DE_L_ART.md named, before
+that test, its main limit: about 2 200 steps per fold, while a JEPA takes 5 000 to 10 000 steps to reach
+80 % of its gain (LeNEPA); the JEPA member alone was below the contrastive one (-0.009 and -0.004).
+Only the number of epochs changes, 40 -> 160 (about 8 800 steps per fold, inside that range); everything
+else of the forty-second test is kept, the momentum from 0.99 to 1 included (its cosine stretches over
+the steps), the collapse check and its single fallback too. The rule is that of the forty-second test,
+on seeds 1 to 5 AND on seeds 6 to 10 (independent series); `jepa` alone against `fusion` alone is
+reported again, descriptive. This is a second try on the same idea, so it may pass by chance more
+easily than a first; the two independent series are what guard against it. No third length is tried.
+The forty-third test.
+A contrastive and predictive alignment (`--session-shift --trial-weights --position --versus-fusion H
+--versus-body B --versus-name hybrid`, H the seed files of `pretrain_seeds.py --embeddings --jepa
+--hybrid`, B the --body folder itself), written on 24 November after the forty-third test (negative:
++0.001 and +0.000; the JEPA member alone still below the contrastive one) and before any code or run of
+it. The JEPA as a separate member adds nothing; here it shapes the contrastive encoders themselves, as
+SLIP adds a self-supervised loss to CLIP's (Mu et al. 2022, equal weights) and C-JEPA mixes a JEPA with a
+VICReg term. The encoders of `fusion` are trained on the sum, with weight 1 each, of the contrastive loss
+of fusion.train_encoders (fusion.loo_loss, learned temperature clamped as there) and of the predictive
+loss of the forty-second test (EMA targets 0.99 -> 1, the same predictors, 2 - 2 cos); 40 epochs, as the
+delivered `fusion` (160 did not help the JEPA); everything else of fusion.train_encoders is kept. No
+weight is tried against another. The collapse statistic is recorded but cannot trigger a fallback (the
+contrastive term already prevents collapse). The candidate `hybrid` is `position` with these encoders in
+place of those of `fusion` (four members, same body, same measures); reference `position`. Rule: delivered
+only if hybrid minus `position` is positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6
+to 10 (independent series). Third try on the JEPA idea: more likely than a first to pass by chance, the
+two independent series guard against it; it is the last one on this idea. The forty-fourth test.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -358,11 +435,62 @@ def similarity(prof: np.ndarray, q: int, others: np.ndarray) -> np.ndarray:
     return np.exp(-d2 / m) if m > 0 else np.ones(len(others))
 
 
+SIGNED_UP = ("eda", "pupil")
+
+
+class SignedLogistic:
+    """decode.py's logistic regression (standardised inputs, L2 with C, balanced classes) whose
+    coefficients of the columns `up` may not be negative (forty-first test)."""
+
+    def __init__(self, up: Sequence[int], C: float = 1.0):
+        self.up, self.C = list(up), C
+
+    def fit(self, x: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | None = None) -> "SignedLogistic":
+        from scipy.optimize import minimize
+        self.mean_, self.scale_ = x.mean(0), x.std(0)
+        self.scale_[self.scale_ == 0] = 1.0
+        z, y = (x - self.mean_) / self.scale_, np.asarray(y, float)
+        n1 = y.sum()
+        w = np.where(y == 1, len(y) / (2 * n1), len(y) / (2 * (len(y) - n1)))
+        if sample_weight is not None:
+            w = w * sample_weight
+        s = 2 * y - 1
+
+        def loss(theta):
+            m = s * (z @ theta[:-1] + theta[-1])
+            f = 0.5 * theta[:-1] @ theta[:-1] + self.C * (w * np.logaddexp(0, -m)).sum()
+            g = -self.C * w * s / (1 + np.exp(m))
+            return f, np.r_[theta[:-1] + z.T @ g, g.sum()]
+
+        bounds = [(0, None) if j in self.up else (None, None) for j in range(z.shape[1])] + [(None, None)]
+        self.theta_ = minimize(loss, np.zeros(z.shape[1] + 1), jac=True, method="L-BFGS-B", bounds=bounds,
+                               options={"maxiter": 1000}).x
+        return self
+
+    def predict_proba(self, x: np.ndarray) -> np.ndarray:
+        p = 1 / (1 + np.exp(-(((x - self.mean_) / self.scale_) @ self.theta_[:-1] + self.theta_[-1])))
+        return np.column_stack([1 - p, p])
+
+
 def fit_proba(kind: str, x: np.ndarray, y: np.ndarray, train: np.ndarray, test: np.ndarray,
-              weight: np.ndarray | None = None) -> np.ndarray:
-    """Probability of the test rows from `kind` of decode.py fitted on the train rows, optionally weighted."""
+              weight: np.ndarray | None = None, up: Sequence[int] = ()) -> np.ndarray:
+    """Probability of the test rows from `kind` of decode.py fitted on the train rows, optionally weighted.
+    `logistic_signed` and `boosting_signed` keep the columns `up` rising (forty-first test)."""
     if len(np.unique(y[train])) < 2 or np.ptp(x[train], axis=0).max() == 0:
         return np.full(len(test), 0.5)
+    if kind == "logistic_signed":
+        # Where decode.py's fit already has the signs, it is the bounded optimum: keep it exactly.
+        model = decode._model("logistic")
+        model.fit(x[train], y[train], **({"logisticregression__sample_weight": weight} if weight is not None else {}))
+        if (model[-1].coef_[0][list(up)] >= 0).all():
+            return model.predict_proba(x[test])[:, 1]
+        return SignedLogistic(up).fit(x[train], y[train], weight).predict_proba(x[test])[:, 1]
+    if kind == "boosting_signed":
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        cst = [1 if j in up else 0 for j in range(x.shape[1])]
+        model = HistGradientBoostingClassifier(random_state=0, class_weight="balanced", monotonic_cst=cst)
+        model.fit(x[train], y[train], sample_weight=weight)
+        return model.predict_proba(x[test])[:, 1]
     model = decode._model(kind)
     key = "logisticregression__sample_weight" if kind == "logistic" else "sample_weight"
     model.fit(x[train], y[train], **({key: weight} if weight is not None else {}))
@@ -383,7 +511,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               onset: np.ndarray | None = None, partial: bool = False, partial_shift: bool = False,
               shrink: bool = False, smooth: np.ndarray | None = None, keep: dict | None = None,
               fixed_smooth: bool = False, aux: np.ndarray | None = None, labelled: dict | None = None,
-              similar: bool = False, pseudo: bool = False) -> dict:
+              similar: bool = False, pseudo: bool = False, signed: bool = False,
+              jepa: dict | None = None) -> dict:
     """The members, the delivered blend and the stack (see the module docstring)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
@@ -417,6 +546,14 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                      ("labelled_extra", True, np.column_stack([x, position])))
             xm_extra = np.column_stack([labelled["x"], labelled["position"]])
             w_extra = trial_weights(labelled["rating"], labelled["who"], np.arange(len(labelled["y"])))
+        elif position is not None and jepa is not None:
+            cases = (("position", True, np.column_stack([x, position])), ("jepa", True, np.column_stack([x, position])))
+            for k in fusion:
+                assert k in jepa and np.array_equal(jepa[k]["fold"], fusion[k]["fold"]), "not the groups of --fusion"
+                assert np.array_equal(jepa[k]["y"], first["y"]) and np.array_equal(jepa[k]["who"], who), "not the same trials"
+        elif position is not None and signed:
+            cases = (("position", True, np.column_stack([x, position])), ("signed", True, np.column_stack([x, position])))
+            up = [decode.SETS["all"].index(c) for c in SIGNED_UP]
         elif position is not None and pseudo:
             cases = (("position", True, np.column_stack([x, position])), ("pseudo", True, np.column_stack([x, position])))
         elif position is not None and similar:
@@ -472,6 +609,9 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                                 s = similarity(prof, q, prof_ix[train]) * w
                                 p[tq] = fit_proba(member.kind, xk, y, train, tq, s / s.mean())
                             continue
+                        if member.signed and not emb:
+                            p[test] = fit_proba(member.kind + "_signed", xk, y, train, test, w, up)
+                            continue
                         p[test] = fit_proba(member.kind, xk, y, train, test, w)
                     ps.append(p)
                 return np.mean(ps, axis=0)
@@ -482,10 +622,14 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             member.extra = name == "labelled_extra"
             member.similar = name == "similar"
             member.pseudo = name == "pseudo"
+            member.signed = name == "signed"
             for runs, emb, kind in ((fusion, True, "logistic"), (body, True, "logistic"),
-                                    (fusion, False, "logistic"), (fusion, False, "boosting")):
+                                    (fusion, False, "logistic"), (fusion, False, "boosting"),
+                                    *(((jepa, True, "logistic"),) if name == "jepa" else ())):
                 member.kind = kind
                 parts.append(member(runs, emb))
+            if name == "jepa":
+                out["jepa_member"], out["fusion_member"] = parts[4], parts[0]
             out[name] = shift(np.mean(parts, axis=0), session)
             if name == "trial_weighted" and onset is not None or name == "position" and (partial_shift or shrink or smooth is not None):
                 raw = np.mean(parts, axis=0)
@@ -607,8 +751,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         models[name] = {"balanced_accuracy": float(_balanced(s, np.arange(len(ids)))),
                         "ci": [float(q) for q in np.nanpercentile(_balanced(s, draws), [2.5, 97.5])]}
     members = ("fusion", "logistic", "boosting", "body")
-    cand = "pseudo" if pseudo else "similar" if similar else "labelled_extra" if labelled is not None else "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
-    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None or labelled is not None or similar or pseudo else
+    cand = "jepa" if jepa is not None else "signed" if signed else "pseudo" if pseudo else "similar" if similar else "labelled_extra" if labelled is not None else "auxiliary" if aux is not None else "smoothed" if smooth is not None else "shrunk" if shrink else "partial_shift" if partial_shift else "partial" if partial else "contrast" if onset is not None else "position" if position is not None else "session_centred" if session_centre else "scr" if scr is not None else "trial_weighted" if weigh_trials else "more" if more is not None else "ranked" if ranked else "logit" if logit else "weighted" if weights else "combined" if session is not None else "stack"
+    ref = ("position" if partial or partial_shift or shrink or smooth is not None or aux is not None or labelled is not None or similar or pseudo or signed or jepa is not None else
            "trial_weighted" if scr is not None or session_centre or position is not None or onset is not None else "unweighted" if weigh_trials else
            "combined" if weights or logit or ranked or more is not None else "reference")
     if keep is not None:
@@ -885,6 +1029,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--versus-body")
     p.add_argument("--peak-variants", help="seed folder pair FUSION,BODY of pretrain_seeds.py --peak-views (thirty-sixth test)")
     p.add_argument("--pseudo", action="store_true", help="one round of self-training on the participant to predict (fortieth test)")
+    p.add_argument("--jepa", help="seed folder of pretrain_seeds.py --jepa --embeddings: a fifth member (forty-second test)")
+    p.add_argument("--signed", action="store_true", help="directions of eda and pupil fixed by the literature (forty-first test)")
     p.add_argument("--similar", action="store_true", help="weigh the training participants by their resemblance (thirty-ninth test)")
     p.add_argument("--phase", action="store_true", help="add the breathing and cardiac phases at the onset (thirty-eighth test)")
     p.add_argument("--late", action="store_true", help="add the four changes after the video (thirty-seventh test)")
@@ -945,6 +1091,33 @@ def main(argv: Sequence[str] | None = None) -> None:
         d = paired_difference(y, mine["proba"]["pseudo"], mine["proba"]["position"], who, 2000, 0)
         results = {**results, "candidate": "pseudo", "pseudo_models": got["models"], "pseudo_minus_position": d,
                    "rule": {"text": "deliver pseudo only if pseudo minus position is positive and its interval "
+                                    "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.jepa:
+        import jepa as jepa_module
+        stats = [json.loads(f.read_text()) for f in sorted(Path(a.jepa).glob("seed*.collapse.json"))]
+        assert len(stats) == len(fusion), "a seed of the JEPA has no collapse statistic"
+        if any(s["collapsed"] for s in stats):
+            raise SystemExit("the JEPA collapsed: rerun with --jepa-variance, once (rule of the forty-second test)")
+        mine = {}
+        got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
+                        weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa))
+        d = paired_difference(y, mine["proba"]["jepa"], mine["proba"]["position"], who, 2000, 0)
+        alone = paired_difference(y, mine["proba"]["jepa_member"], mine["proba"]["fusion_member"], who, 2000, 0)
+        results = {**results, "candidate": "jepa", "jepa_models": got["models"], "jepa_minus_position": d,
+                   "jepa_alone_minus_fusion_alone": alone,
+                   "min_spread": min(v for s in stats for f in s["spread_per_fold"] for v in f.values()),
+                   "collapse_level": jepa_module.COLLAPSE_LEVEL,
+                   "rule": {"text": "deliver jepa only if jepa minus position is positive and its interval "
+                                    "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+                            "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.signed:
+        mine = {}
+        got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
+                        weigh_trials=True, position=position_of(trials, sessions), signed=True)
+        d = paired_difference(y, mine["proba"]["signed"], mine["proba"]["position"], who, 2000, 0)
+        results = {**results, "candidate": "signed", "signed_models": got["models"], "signed_minus_position": d,
+                   "rule": {"text": "deliver signed only if signed minus position is positive and its interval "
                                     "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     if a.similar:

@@ -342,3 +342,53 @@ def test_pseudo_rows_take_both_ends_in_equal_numbers():
     rows, lab = stack.pseudo_rows(p, 0.2)
     assert sorted(rows[lab == 1]) == [1, 5] and sorted(rows[lab == 0]) == [2, 6]
     assert len(stack.pseudo_rows(p[:2], 0.2)[0]) == 0
+
+
+def test_signed_logistic_keeps_the_bounded_coefficients_non_negative():
+    rng = np.random.default_rng(4)
+    x = rng.standard_normal((400, 3))
+    y = (x[:, 0] - x[:, 1] + rng.standard_normal(400) > 0).astype(float)
+    m = stack.SignedLogistic([1]).fit(x, y)
+    assert m.theta_[1] >= 0 and m.theta_[0] > 0
+    free = stack.fit_proba("logistic", x, y, np.arange(300), np.arange(300, 400))
+    kept = stack.fit_proba("logistic_signed", x, y, np.arange(300), np.arange(300, 400), up=[0])
+    assert np.array_equal(free, kept)  # the signs already hold: decode.py's fit is kept exactly
+
+
+def test_signed_candidate_is_compared_with_position():
+    rng = np.random.default_rng(5)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, len(stack.decode.SETS["all"]))) + y[:, None]
+    r = runs(who, y, rng)
+    for v in r.values():
+        v["rating"] = y + rng.random(600)
+        v["emb_fusion_pre"] = [rng.standard_normal((600, 4)) for _ in range(5)]
+    out = stack.summarise(r, r, x, n_boot=50, session=who, weigh_trials=True,
+                          position=rng.random(600), signed=True)
+    assert out["candidate"] == "signed" and "signed_minus_position" in out
+
+
+def test_jepa_member_joins_position_and_needs_the_same_groups():
+    rng = np.random.default_rng(6)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, len(stack.decode.SETS["all"]))) + y[:, None]
+
+    def seeded():
+        r = runs(who, y, rng)
+        for v in r.values():
+            v["rating"] = y + rng.random(600)
+            v["emb_fusion_pre"] = [rng.standard_normal((600, 4)) for _ in range(5)]
+        return r
+    fusion, body, jepa = seeded(), seeded(), seeded()
+    out = stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True,
+                          position=rng.random(600), jepa=jepa)
+    assert out["candidate"] == "jepa" and "jepa_minus_position" in out
+    assert {"jepa_member", "fusion_member"} <= set(out["models"])
+    jepa[1]["fold"] = (np.arange(600) + 1) % 5
+    try:
+        stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600), jepa=jepa)
+    except AssertionError:
+        return
+    raise AssertionError("other groups were accepted")
