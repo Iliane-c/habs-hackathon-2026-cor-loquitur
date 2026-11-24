@@ -1,148 +1,73 @@
-# Cor Loquitur : is emotional arousal a joint brain-heart aperiodic state?
+# Cor Loquitur: is emotional arousal a joint brain–heart state?
 
 **HABS Neuro-AI Hackathon 2026 · Université Paris-Saclay · Multimodal AI track**
 
-> Does emotional arousal change the aperiodic (1/f) activity of the brain, and does it do so
-> jointly with the heart?
+About 300 people watched 10-second emotional clips while their brain (EEG), heart, breathing, skin and
+eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9). We asked two questions:
 
-We test, at the scale of ~300 participants and single 10-s video trials, whether the EEG
-aperiodic exponent tracks rated arousal within each person, whether this survives the control
-of cardiac artefacts, and whether it covaries with the cardiac response beyond what the video
-itself imposes. The project is framed as a **test and extension** of Catrambone et al. (2026,
-IEEE TBME), who reported enhanced heart-to-brain aperiodic coupling during emotional videos in
-27 adults. We add trial-by-trial arousal ratings, the arousal–valence distinction, an explicit
-control of cardiac leakage into the EEG, and a sample about ten times larger.
+1. Does the brain's background 1/f activity follow arousal, and does it move together with the heart?
+   This tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen
+   before any result.
+2. How well can arousal be predicted from brain and body for people never seen, and why does it stop
+   where it does?
 
-**Start here**
+## In short
+
+- **Brain and heart move together.** When a person's heart speeds up during a clip, the steepness of
+  their EEG spectrum rises with it, beyond what the clip itself imposes. This is our most solid result.
+- **The brain's direct link with arousal is tiny and does not replicate.** It holds in HABS and survives
+  the control of cardiac artefacts, but is absent from an independent dataset (FACED).
+- **Arousal can be predicted for new people, modestly.** Our model reaches a balanced accuracy of
+  **0.57** (chance 0.5), in line with the literature. Knowing which clip was shown gives 0.70; a
+  perfect predictor of the reliable part of a rating would reach about 0.75.
+- **Why it stops there: the body reads what the clip makes everyone feel**, much less what is personal
+  to each viewer. And what the clip shows and plays predicts how intense it feels, even for themes
+  never seen (r = 0.66, stimulus module).
+
+![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](reproduce/figures/score.png)
+
+*Figure 1. Our model and its five members on people never seen in training, with two independent sets
+of seeds (circles, squares). The video identity is a reference, never an input of the model.*
+
+![The model's prediction correlates 0.25 with the arousal everyone shares and 0.06 with the personal deviation](reproduce/figures/shared_personal.png)
+
+*Figure 2. Each rating split into the arousal the clip gives everyone (the mean rating of the other
+viewers) and the person's own deviation from it. The model follows the first, barely the second.*
+
+## The hypotheses, tested once
+
+Written and frozen on 11 November 2026, then tested once on 253 people never looked at before.
+β is the change of the EEG 1/f exponent per rating point, within each person.
+
+| | Hypothesis | Result | Decision |
+|---|---|---|---|
+| H1 | The exponent follows arousal | β = +0.0049 [+0.0014 ; +0.0084], p = 0.007 | Confirmed, small; **not found in FACED** (β = −0.0004 [−0.0053 ; +0.0046], 123 people) |
+| H1b | …more than it follows valence | difference +0.0008 [−0.0044 ; +0.0059] | Not confirmed |
+| H2 | H1 is not an artefact of the heart | after cardiac cleaning β = +0.0134 [+0.0065 ; +0.0202]; with cardiac covariates +0.0061 [+0.0025 ; +0.0098] | Confirmed |
+| H3 | Exponent and heart rate covary beyond the clip | β = +0.0050 per bpm [+0.0029 ; +0.0071], p = 3 × 10⁻⁶; stronger than pairing the brain of one person with the heart of another who saw the same clip (p = 0.005) | Confirmed |
+
+## How we worked
+
+- **Two groups, never mixed**: 63 participants to explore and tune, 253 to confirm, split once
+  (`config/split_v1.json`) before any result.
+- **Measures.** The EEG 1/f exponent is fitted over 3–30 Hz with the alpha band left out, a setting
+  chosen on the exploration group blind to the ratings; heart-rate change runs from 5 s before the clip
+  to its end. Mixed models centre the ratings within each person and take the clip as a fixed effect.
+- **A rule before every run.** Every later analysis is labelled exploratory and has its decision rule
+  written in its code before it first ran. A change of the model was kept only if it helped on two
+  independent sets of seeds; 44 were tested, most did not.
+- **Corrected for the number of tests**: of 371 exploratory tests, the 26 that survive Holm's correction
+  over all of them are the ones to trust.
+- **The video is never an input**, and no value of a single participant leaves the data.
+
+## Start here
 
 | To see | Read |
 |---|---|
-| The arousal model's four findings, its figures, and the one command that reruns them | [`reproduce/README.md`](reproduce/README.md) |
-| The model delivered for the held-out participants: inputs, training, evaluation, limits | [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md) |
-| How much of arousal the clip itself sets (stimulus module) | [`stimulus/README.md`](stimulus/README.md) |
-| Every result, with its rule written before its run (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
-
----
-
-## Why this question
-
-How the question was reached, from the dataset and the literature to the hypotheses, and how its answers led to the stimulus module.
-
-```mermaid
-flowchart TB
-    subgraph START["1 · The starting point"]
-        direction TB
-        A1["Hackathon track<br/>multimodal AI"]
-        A2["HABS dataset<br/>brain + heart + body<br/>while watching emotional videos"]
-    end
-
-    subgraph KNOW["2 · What the literature says"]
-        direction TB
-        B1["Arousal = intensity of emotion<br/>driven by the autonomic system<br/>that also drives the heart"]
-        B2["Under the EEG oscillations lies<br/>a 1/f background whose slope<br/>tracks brain state (sleep, anaesthesia)"]
-        B3["The heart's rhythm has<br/>1/f dynamics too;<br/>brain and heart interact"]
-    end
-
-    subgraph GAP["3 · Where we come in"]
-        direction TB
-        C1["Catrambone et al. 2026:<br/>1/f brain-heart links<br/>under emotion"]
-        C2["Our contribution: test it on 253 people,<br/>rules fixed in advance,<br/>replication on another dataset"]
-    end
-
-    subgraph LIM["4 · What the data allow"]
-        direction TB
-        D1["10-s trials: ~13 heartbeats,<br/>too few for the heart's 1/f<br/>→ use heart-rate change"]
-        D2["253 people held back<br/>for a single confirmatory test"]
-    end
-
-    Q["5 · THE QUESTION<br/>Does emotional arousal jointly change<br/>the brain's 1/f background and the heart?<br/>H1 brain follows arousal · H2 not a cardiac artefact · H3 brain and heart covary"]
-
-    subgraph NEXT["6 · What the answers raised"]
-        direction TB
-        E1["Brain and heart covary (H3),<br/>but signals predict arousal poorly<br/>while knowing the clip does well"]
-        E2["New question (stimulus module):<br/>how much of arousal is set by the clip,<br/>and what do sensors add?"]
-    end
-
-    START --> KNOW --> GAP --> LIM --> Q --> NEXT
-```
-
-## The project at a glance
-
-From the question to the message. Numbers and their meaning are in `docs/RESULTATS.md` (team analyses) and [`stimulus/README.md`](stimulus/README.md) (the stimulus module).
-
-```mermaid
-flowchart TB
-    QU["QUESTION<br/>Does emotional arousal jointly change<br/>the brain's 1/f background and the heart?"]
-
-    subgraph DATA["DATA · HABS, 10-s video trials"]
-        direction TB
-        D1["Brain<br/>EEG 1/f exponent"]
-        D2["Body<br/>heart, skin,<br/>breathing, pupil"]
-        D3["Ratings<br/>arousal, valence"]
-        D4["Split frozen before testing<br/>63 explore · 253 confirm"]
-    end
-
-    subgraph CONF["CONFIRMATORY · written 11 Nov, run once on 253 people"]
-        direction TB
-        H1["H1 · exponent follows arousal<br/>yes, but small and fragile"]
-        H2["H2 · not an artefact of the heart's<br/>electrical field · confirmed"]
-        H3["H3 · exponent and heart rate move together<br/>most solid result"]
-    end
-
-    subgraph EXP["EXPLORATORY · rule before each run, Holm over all tests"]
-        direction TB
-        E1["Replication on FACED<br/>H1 not found"]
-        E2["Multimodal AI<br/>predicts arousal at 0.57<br/>knowing the clip: 0.70"]
-        E3["stimulus module<br/>clip content predicts arousal (0.66–0.78);<br/>body follows the clip, nothing the person"]
-    end
-
-    MSG["MESSAGE<br/>1 · Brain and heart move together beyond the video.<br/>2 · The direct link with rated arousal is small and does not replicate.<br/>3 · Sensors read what the clip sets, not what the person adds:<br/>that is why multimodal AI plateaus."]
-
-    QU --> DATA --> CONF --> EXP --> MSG
-```
-
-## Hypotheses (frozen on 2026-11-11, before any confirmatory result)
-
-| | Hypothesis | Decision rule |
-|---|---|---|
-| H1 | The EEG exponent of a video varies with rated arousal, within each person | 95 % CI of the within-person effect excludes 0 |
-| H1b | …more than with valence | CI of \|β arousal\| − \|β valence\| above 0 |
-| H2 | The H1 effect survives the control of cardiac artefacts | Same sign and CI excluding 0 in both controls (cleaned subset; leak and heart-rate covariates) |
-| H3 | EEG exponent and cardiac response covary beyond the video watched | CI excluding 0 **and** above the "same video, other person" null (p < 0.05) |
-
-Any analysis added after the confirmatory run is labelled exploratory.
-Amendments made before the run are dated in the commit history.
-
-## Design
-
-- **Data.** HABS multimodal EEG emotion dataset (PREPROCESSED): 64-channel EEG at 1 kHz with
-  ECG, skin conductance, respiration and eye-tracking, recorded while participants watched
-  10-s emotional clips and rated arousal and valence (1–9).
-- **Exploration / confirmation split.** Participants are split once, per cohort
-  (`config/split_v1.json`): 63 for exploration (all tuning), 253 for confirmation, analysed
-  **once** with frozen code and settings.
-- **EEG measure.** Censored log-log regression over 3–30 Hz (alpha 7–14 Hz excluded), mean over
-  electrodes; chosen on the exploration set **blind to the ratings**, by split-half reliability
-  (`config/settings_v1.json`).
-- **Cardiac measures.** R-peak detection and RR acceptance rules; heart-rate change from the 5 s
-  before to the 10 s of the video.
-- **Cardiac leakage.** Heartbeat-locked template subtraction on a random cohort-stratified subset
-  of 30 confirmation participants (`config/clean_subset_v1.json`).
-- **Statistics.** Linear mixed models with ratings centred per participant, video as a fixed
-  effect, EMG proxy, trial order and cohort as covariates; BIC Bayes factors; permutation null
-  for H3.
-
-## Results
-
-*To be completed after the confirmatory run.* Each result below is produced by one command
-(see "Reproduce").
-
-| | Result | Figure |
-|---|---|---|
-| H1 / H1b | TBD | `out/figures/fig2_h1.png` |
-| H2 | TBD | `out/figures/fig4_cardiac_leak.png` |
-| H3 | TBD | TBD |
-| Track 2 — multimodal | Balanced accuracy 0.570 / 0.571 on participants never seen (chance 0.5, video identity 0.697, ceiling about 0.75); the body reads the arousal everyone shares (r = 0.25), little of the personal part (r = 0.06) | [`reproduce/figures/`](reproduce/README.md) |
+| The model's findings, its figures, and the one command that reruns them | [`reproduce/README.md`](reproduce/README.md) |
+| The model delivered for the held-out participants | [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md) |
+| How much of arousal the clip itself sets | [`stimulus/README.md`](stimulus/README.md) |
+| Every result with its rule (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
 
 ## Repository layout
 
@@ -151,8 +76,8 @@ process.py  entry point for the HABS platform (calls deliver/predict.py)
 deliver/    the delivered arousal model, its training scripts and its model card
 reproduce/  one script and two figures for the main findings on the model
 analysis/   one file per question, indexed in analysis/README.md
-stimulus/   the stimulus module: how much of arousal the clip sets
-cor/        extraction library (BDF reading, trials, aperiodic fits, cardiac cleaning, batching)
+stimulus/   the stimulus module: what in a clip carries its arousal
+cor/        extraction library (BDF reading, trials, 1/f fits, cardiac cleaning, batching)
 config/     frozen split, settings and cleaning subset (do not edit)
 tests/      tests of everything above (python -m pytest)
 archive/    scripts of closed questions, kept with their tests so every result stays traceable
@@ -161,63 +86,46 @@ docs/       RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), journal/
 
 ## Reproduce
 
-**Environment** (Python ≥ 3.11):
-
 ```bash
 conda create -n cor python=3.12 -y && conda activate cor
-pip install -r requirements.txt huggingface_hub
-pip install -r requirements-dev.txt                  # torch, the pre-trained encoders, the figures
-pip install --no-deps -r requirements-mantis.txt     # the Mantis encoder, apart (see the file)
+pip install -r requirements.txt huggingface_hub       # what the platform installs to run process.py
+pip install -r requirements-dev.txt                   # torch, the pre-trained encoders, the figures
+pip install --no-deps -r requirements-mantis.txt      # the Mantis encoder, apart (see the file)
 python -m pytest
 ```
 
-`requirements.txt` is what the platform installs to run `process.py`; the two others are for training
-and analysis only.
-
-**Main findings on the arousal model:** see [`reproduce/README.md`](reproduce/README.md).
-
-**Data access.** Request access to
-[HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion)
-(gated, data use agreement), then `hf auth login`. The data are never committed (`data/` and
-`out/` are git-ignored) and must be deleted at the end of the project.
-
-**Extraction of the confirmation set** (downloads, extracts and deletes raw files in batches):
+The data are gated: request access to
+[HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion),
+then `hf auth login`. They are never committed (`data/` and `out/` are git-ignored).
 
 ```bash
+# per-trial tables of the confirmation participants (downloads, extracts and deletes in batches)
 python -m cor.batch --split config/split_v1.json --subset confirmation \
     --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json \
     --batch 6 --out out/confirmation --data data --workers 3
-```
-
-**Confirmatory tests (run once):**
-
-```bash
+# the hypotheses H1 to H3, run once
 python analysis/confirm.py --sessions out/confirmation --split config/split_v1.json \
     --out out/confirmation/results.json
 ```
 
-**Exploration tools** (exploration participants only; archived, see [`archive/README.md`](archive/README.md)):
+The model's findings: [`reproduce/README.md`](reproduce/README.md). Predict on the platform's data:
+`habs run --data <data root> --out <out dir>`.
 
-```bash
-python archive/analysis/explore.py --sessions out/exploration/sessions --out out/exploration/report.csv
-python archive/analysis/clean_check.py --data data --pids P067 P119 --out out/exploration/clean_check.csv
-python archive/analysis/multimodal_explore.py --pid P067 --day 1
-```
+## Limitations
 
-## Known limitations
-
-- The split mixes the 5 cohorts, while one person may hold several IDs across cohorts.
-- Cardiac cleaning also removes brain activity locked to the heartbeat (heartbeat-evoked
-  potential).
-- Sessions stored at 998 or 999 Hz are excluded (about 2 %).
-- Split-half reliability of the per-trial exponent is low (~0.24 after EMG correction), which
-  attenuates any per-trial association.
+- One person may hold several IDs across the five cohorts, which the split cannot detect.
+- The per-trial EEG exponent is noisy (split-half reliability about 0.24), which weakens any
+  per-trial link; the H1 effect is small enough that a failed replication is not surprising.
+- Cardiac cleaning also removes brain activity locked to the heartbeat; it was applied to a subset of
+  30 participants.
+- The body's link with the clip may partly come from its light and sound, to which the pupil and heart
+  respond without emotion; the stimulus module checks this.
 
 ## Data and ethics
 
 Pseudonymised human neurophysiological data, used under the HABS data use agreement: no
-re-identification, no redistribution, deletion at the end of the project. This repository holds
-code, configuration and aggregate results only; it contains no participant-level data.
+re-identification, no redistribution, deletion at the end of the project. This repository holds code,
+configuration and aggregate results only; it contains no participant-level data.
 
 ## Licence
 
@@ -228,9 +136,13 @@ The code is under the [MIT licence](LICENSE) (Cor Loquitur, 2026). It does not c
 - `deliver/third_party/mantis/`, copied code under its own Apache-2.0 licence;
 - the HuBERT-ECG weights (CC BY-NC 4.0, non-commercial), downloaded at run time and never committed.
 
+External data and models used: FACED (Chen et al. 2023, *Scientific Data*), HuBERT-ECG (Coppola et al.
+2024), Mantis (Feofanov et al. 2025); BBBD (Madsen et al. 2025) and Pavlov et al. 2022 were tested and
+not kept. Full citations in [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md).
+
 ## Team
 
-Cor Loquitur — *TBD: names*
+Cor Loquitur: Wassim Bahmani, Iliane Chikhaoui, Thomas Taalbi, Aymen Awainia.
 
 ## Acknowledgements
 
