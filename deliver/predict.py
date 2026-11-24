@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "starting_notebooks"))
 from cor.extra import extra_session  # noqa: E402
 from cor.extract import extract_session, log_failure, read_labels  # noqa: E402
+from cor.locate import source_of  # noqa: E402
 from cor.peripheral import peripheral_session  # noqa: E402
 from deliver import combined, fusion  # noqa: E402
 from deliver import model as delivered  # noqa: E402
@@ -211,6 +212,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features) - {combined.PLACE}):
         raise ValueError(f"the combined model needs measures the delivered one does not measure: {sorted(lack)}")
     found, failed = [], []
+    sources: dict[str, int] = {}
     for pid, day in sessions:
         try:
             try:
@@ -223,7 +225,8 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                 log_failure(out_dir, f"{pid}_day-{day}", f"measures {type(err).__name__}: {err}")
                 print(f"{pid}_day-{day}: measures FAILED {type(err).__name__}: {err}", flush=True)
             found.append(t)
-            print(f"{pid}_day-{day}: ok", flush=True)
+            sources[source_of(Path(data_dir), pid, day)] = sources.get(source_of(Path(data_dir), pid, day), 0) + 1
+            print(f"{pid}_day-{day}: ok ({source_of(Path(data_dir), pid, day)})", flush=True)
         except Exception as err:                      # one unreadable session must not stop the others
             failed.append(f"{pid}_day-{day}")
             log_failure(out_dir, f"{pid}_day-{day}", f"{type(err).__name__}: {err}")
@@ -305,7 +308,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                "combined": None if stack is None else {k: stack["meta"].get(k) for k in
                                                        ("decision", "models", "then", "trained_on", "expected",
                                                         "encoders", "code_version")},
-               "combined_failed_sessions": combined_failed,
+               "data_sources": sources, "combined_failed_sessions": combined_failed,
                "fusion_failed_sessions": fusion_failed, "measures_failed_sessions": measures_failed,
                "n_trials_by_model": {k: int(v) for k, v in pred.model.value_counts().items()} if len(pred) else {},
                "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),

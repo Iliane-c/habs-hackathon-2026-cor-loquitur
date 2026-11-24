@@ -165,7 +165,8 @@ def eeg_trials(eeg: np.ndarray, electrodes: list[str], trials: pd.DataFrame, set
 
 def extra_session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, setting: dict) -> pd.DataFrame:
     """The exploratory measures of every emotion-video trial of one session, with its identifiers."""
-    folder = Path(data_dir) / "PREPROCESSED" / pid
+    from cor.locate import session_folder
+    folder = session_folder(Path(data_dir), pid, day)
     meta = json.loads((folder / f"{pid}_day-{day}_metadata.json").read_text(encoding="utf-8"))
     bdf = folder / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
     trials = trial_table(meta, labels)

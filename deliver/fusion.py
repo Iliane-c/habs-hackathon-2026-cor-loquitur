@@ -136,7 +136,8 @@ def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, ons
 
 
 def recording(data_dir: Path, pid: str, day: int) -> Path:
-    return Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+    from cor.locate import session_folder
+    return session_folder(Path(data_dir), pid, day) / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
 
 
 def session_of(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray) -> dict:

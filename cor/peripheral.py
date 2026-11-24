@@ -244,7 +244,8 @@ def peripheral_trials(sig: dict, trials: pd.DataFrame) -> pd.DataFrame:
 
 def peripheral_session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame) -> pd.DataFrame:
     """Peripheral measures of every emotion-video trial of one session, with its identifiers."""
-    folder = Path(data_dir) / "PREPROCESSED" / pid
+    from cor.locate import session_folder
+    folder = session_folder(Path(data_dir), pid, day)
     meta = json.loads((folder / f"{pid}_day-{day}_metadata.json").read_text(encoding="utf-8"))
     trials = trial_table(meta, labels)
     sig = read_peripheral(folder / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf")
