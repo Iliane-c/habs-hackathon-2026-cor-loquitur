@@ -225,9 +225,11 @@ def fit(trials: pd.DataFrame, habs: dict | None) -> dict:
     return out
 
 
-def habs_h1(folder: Path, split_file: Path, participants: Path) -> dict:
-    """The confirmatory H1 estimate of HABS and the within-participant SD of its arousal ratings."""
-    h1 = json.loads((Path(folder) / "results.json").read_text(encoding="utf-8"))["h1"]
+def habs_h1(folder: Path, split_file: Path, participants: Path, results: Path | None = None) -> dict:
+    """The confirmatory H1 estimate of HABS and the within-participant SD of its arousal ratings.
+
+    `results` is the output of analysis/confirm.py, by default `folder`/results.json."""
+    h1 = json.loads(Path(results or Path(folder) / "results.json").read_text(encoding="utf-8"))["h1"]
     split = json.loads(Path(split_file).read_text(encoding="utf-8"))
     trials = confirm.load_trials(Path(folder) / "sessions", split, "confirmation", participants)
     cols = ["exp_0_all_video", "arousal", "valence", "video", "emg_all_video", "order", "cohort"]

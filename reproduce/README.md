@@ -1,4 +1,4 @@
-# Reproduce the arousal model findings
+# Reproduce the main findings
 
 **Question.** Can rated arousal be predicted, for people never seen, from the brain and the body alone
 (EEG, heart, breathing, skin, eyes; never the video)? And if it stops at a modest score, why?
@@ -33,12 +33,32 @@ interval).*
 the video among the other participants) and the personal deviation from it. The video only splits the
 rating after the fact; it is never a model input.*
 
+## The hypotheses H1 to H3
+
+Frozen on 11 November 2026 and tested once on the 253 confirmation participants
+(`analysis/confirm.py`); H1 then tested again, exploratory, on FACED (`analysis/faced.py`; Chen et al.
+2023, *Scientific Data* 10, 740).
+
+![H1 and its cardiac controls, the replication on FACED, and H3 against its null](figures/hypotheses.png)
+
+*Figure 3. Left: within a person, a clip rated one point more intense goes with a slightly steeper EEG
+spectrum, before and after the heart's electrical field is cleaned out, and with heart covariates.
+Middle: the same effect in standardised units in HABS and in FACED, where it is absent. Right: the
+slope of the EEG exponent on heart-rate change within each person (blue) against 200 pairings of one
+person's brain with the heart of another who watched the same clip (grey): the coupling is personal,
+not set by the clip.*
+
 ## Run
 
 ```bash
-python reproduce/model_findings.py     # about one hour on a laptop CPU; writes out/reproduce/*.json
-python reproduce/figures.py            # the two figures above, from those files
+python reproduce/model_findings.py     # the model, about one hour on a laptop CPU
+python reproduce/hypotheses.py         # H1 to H3 and FACED, about half an hour
+python reproduce/figures.py            # the three figures, from out/reproduce/*.json
 ```
+
+`hypotheses.py` reruns the confirmatory models with the frozen settings and 200 permutations (seed 0);
+the replication needs the FACED tables of `python analysis/faced.py extract --data <BIDS copy of FACED>
+--out out/faced`, and is skipped without them.
 
 `model_findings.py` runs four analyses, each a documented file of `analysis/`:
 `stack.py` (score, under `jepa_models`), `readability.py`, `ceiling.py` and `components.py`. It prints the two headline

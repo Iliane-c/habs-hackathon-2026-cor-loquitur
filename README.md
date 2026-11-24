@@ -50,6 +50,13 @@ Written and frozen on 11 November 2026, then tested once on 253 people never loo
 | H2 | H1 is not an artefact of the heart | after cardiac cleaning β = +0.0134 [+0.0065 ; +0.0202]; with cardiac covariates +0.0061 [+0.0025 ; +0.0098] | Confirmed |
 | H3 | Exponent and heart rate covary beyond the clip | β = +0.0050 per bpm [+0.0029 ; +0.0071], p = 3 × 10⁻⁶; stronger than pairing the brain of one person with the heart of another who saw the same clip (p = 0.005) | Confirmed |
 
+![H1 and its cardiac controls, the replication on FACED, and H3 against its null](reproduce/figures/hypotheses.png)
+
+*Figure 3. Left: H1 holds before and after the heart's electrical field is cleaned out of the EEG.
+Middle: in standardised units, it is absent from FACED. Right: within a person, the EEG exponent
+follows heart-rate change (blue) far more than when one person's brain is paired with the heart of
+another who watched the same clip (grey, 200 pairings).*
+
 ## How we worked
 
 - **Two groups, never mixed**: 63 participants to explore and tune, 253 to confirm, split once
@@ -68,7 +75,7 @@ Written and frozen on 11 November 2026, then tested once on 253 people never loo
 
 | To see | Read |
 |---|---|
-| The model's findings, its figures, and the one command that reruns them | [`reproduce/README.md`](reproduce/README.md) |
+| The findings, their figures, and the commands that rerun them | [`reproduce/README.md`](reproduce/README.md) |
 | The model delivered for the held-out participants | [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md) |
 | How much of arousal the clip itself sets | [`stimulus/README.md`](stimulus/README.md) |
 | Every result with its rule (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
@@ -78,7 +85,7 @@ Written and frozen on 11 November 2026, then tested once on 253 people never loo
 ```
 process.py  entry point for the HABS platform (calls deliver/predict.py)
 deliver/    the delivered arousal model, its training scripts and its model card
-reproduce/  one script and two figures for the main findings on the model
+reproduce/  two scripts and three figures for the main findings (H1 to H3, the model)
 analysis/   one file per question, indexed in analysis/README.md
 stimulus/   the stimulus module: what in a clip carries its arousal
 cor/        extraction library (BDF reading, trials, 1/f fits, cardiac cleaning, batching)
@@ -107,12 +114,12 @@ then `hf auth login`. They are never committed (`data/` and `out/` are git-ignor
 python -m cor.batch --split config/split_v1.json --subset confirmation \
     --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json \
     --batch 6 --out out/confirmation --data data --workers 3
-# the hypotheses H1 to H3, run once
-python analysis/confirm.py --sessions out/confirmation --split config/split_v1.json \
-    --out out/confirmation/results.json
+# the hypotheses H1 to H3 and the replication on FACED, then the figures
+python reproduce/hypotheses.py
+python reproduce/figures.py
 ```
 
-The model's findings: [`reproduce/README.md`](reproduce/README.md). Predict on the platform's data:
+The model's findings and the files they need: [`reproduce/README.md`](reproduce/README.md). Predict on the platform's data:
 `habs run --data <data root> --out <out dir>`.
 
 ## Limitations
