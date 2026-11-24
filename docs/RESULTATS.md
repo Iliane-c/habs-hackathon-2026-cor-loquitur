@@ -431,6 +431,52 @@ poids 0,3) avec l'étiquette prédite ; aucune de ses notes n'est lue. Écart co
 [−0,002 ; +0,000] sur les graines 1 à 5, 0,000 [−0,001 ; +0,001] sur les graines 6 à 10. **La règle
 n'est pas remplie** ; le modèle livré reste inchangé.
 
+**Sens fixés par la littérature** (24/11, quarante et unième test, règle écrite avant dans
+`analysis/stack.py`, idée venue d'un système de raisonnement par arguments). Dans la régression et les
+arbres sur les mesures, la réponse de la peau et la dilatation de la pupille ne peuvent que faire monter
+la probabilité d'un arousal haut, comme le dit la littérature (Lang et al. 1993 ; Bradley et al. 2001,
+2008 ; Kreibig 2010) ; les autres mesures restent libres. Écart contre `position` : −0,000
+[−0,005 ; +0,004] sur les graines 1 à 5 et le même sur 6 à 10 : seuls les deux modèles sur les mesures
+changent, et leurs groupes ne dépendent pas des graines, donc les deux séries ne sont pas indépendantes
+pour ce test. **La règle n'est pas remplie** ; le modèle livré reste inchangé.
+
+**Une architecture prédictive à plongements joints (JEPA)** (24/11, quarante-deuxième test, règle écrite
+avant dans `analysis/stack.py`, réglages tirés de la partie 17 de `docs/ETAT_DE_L_ART.md`). Les mêmes
+encodeurs que l'alignement contrastif, entraînés autrement (`analysis/jepa.py`) : pour chaque signal, un
+prédicteur lit la moyenne des plongements des autres signaux de la même fenêtre et prédit le plongement
+d'un encodeur cible, moyenne glissante du sien (0,99 vers 1) ; pas d'exemples négatifs. Aucun
+effondrement : l'écart-type le plus bas des plongements est 0,026 (seuil 0,018), donc pas de terme de
+variance. Ajouté comme cinquième membre de `position` : +0,001 [−0,004 ; +0,006] sur les graines 1 à 5,
+−0,002 [−0,007 ; +0,003] sur les graines 6 à 10. Seul, le membre JEPA fait moins bien que le membre
+contrastif : −0,009 [−0,019 ; +0,002] et −0,004 [−0,013 ; +0,005]. Avec environ 2 200 pas par pli, bien
+moins que les 5 000 à 10 000 des JEPA publiées sur ces signaux, ce résultat était attendu. **La règle
+n'est pas remplie** ; le modèle livré reste inchangé.
+
+**La même JEPA, entraînée quatre fois plus longtemps** (24/11, quarante-troisième test, règle écrite
+avant dans `analysis/stack.py`). Seul le nombre d'époques change, 40 → 160, soit environ 8 800 pas par
+pli, dans la plage où les JEPA publiées ont fait l'essentiel de leur gain ; deuxième essai sur la même
+idée, aucune troisième durée ne sera essayée. Pas d'effondrement (écart-type le plus bas 0,048 au lieu de
+0,026 : les plongements s'étalent davantage). Cinquième membre de `position` : +0,001 [−0,004 ; +0,006]
+sur les graines 1 à 5, +0,000 [−0,005 ; +0,006] sur les graines 6 à 10. Seul, le membre JEPA reste sous
+le membre contrastif : −0,004 [−0,013 ; +0,005] et −0,005 [−0,015 ; +0,004] (0,546 → 0,550 et
+0,549 → 0,548 par rapport à 40 époques). **La règle n'est pas remplie.** Décision de l'auteur, le
+même jour, sans règle qui la demande : ce cinquième membre est livré quand même (cinq membres, graines 1
+à 5, 160 époques, `deliver/reweight_combined.py --jepa`), comme les poids des essais ou la place dans la
+séance ; la performance attendue reste celle du modèle combiné.
+Entraîner plus longtemps ne suffit donc pas : à notre échelle, prédire une modalité à partir des autres
+n'apprend rien que l'alignement contrastif n'apprenne déjà.
+
+**Un alignement contrastif et prédictif** (24/11, quarante-quatrième test, règle écrite avant dans
+`analysis/stack.py`). Plutôt qu'un membre à part, la prédiction de la JEPA façonne les encodeurs
+contrastifs eux-mêmes : ils sont entraînés sur la somme, poids 1 chacun, de la perte contrastive et de la
+perte prédictive, comme SLIP ajoute une perte auto-supervisée à celle de CLIP (Mu et al. 2022) ; 40
+époques. Le candidat est `position` avec ces encodeurs à la place de ceux de l'alignement (quatre
+membres). Pas d'effondrement. Écart contre `position` : −0,002 [−0,006 ; +0,003] sur les graines 1 à 5,
++0,000 [−0,004 ; +0,005] sur les graines 6 à 10 ; seul, le membre hybride fait 0,547 contre 0,551 pour
+l'alignement contrastif (graines 1 à 5). **La règle n'est pas remplie** ; le modèle livré reste inchangé.
+C'était le dernier essai sur la JEPA, comme la règle le prévoyait : trois formes (membre à part, entraîné
+quatre fois plus longtemps, mêlé à l'alignement), aucune ne fait mieux que l'alignement contrastif seul.
+
 **La lisibilité du corps est-elle un trait de la personne ?** (23/11, exploratoire, règle écrite avant
 dans `analysis/readability.py`). La lisibilité d'une séance est la corrélation de Spearman, entre ses
 essais notés, de la probabilité hors-pli du modèle `position` et de la note d'arousal. Si elle se

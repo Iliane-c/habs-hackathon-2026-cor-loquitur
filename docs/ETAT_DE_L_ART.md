@@ -849,6 +849,83 @@ Prudence : chaque test est le vingt-et-unième ou plus sur ces essais, et le has
 (0,4 point) dépasse les gains récents. Un gain futur devra le dépasser nettement sur les deux séries de
 graines.
 
+## 17. Une architecture prédictive à plongements joints (JEPA) à côté de l'alignement contrastif
+
+Ajouté le 24 novembre 2026, avant tout code et tout lancement du quarante-deuxième test, pour en fixer
+les réglages. Niveau de lecture : texte complet pour ECG-JEPA et S-JEPA ; pour BYOL, SimSiam, I-JEPA et
+V-JEPA, les 40 000 premiers caractères mot à mot, le reste en résumé (marqué « résumé » ci-dessous) ;
+pour LeJEPA, l'article sur l'effondrement précoce (ICLR 2026) et LeNEPA, le résumé ou une partie du
+texte ; TS-JEPA n'a pas pu être lu.
+
+### 17.1 Ce qu'est une JEPA, et ce qui change pour nous
+
+Notre alignement apprend par contraste (InfoNCE) : une fenêtre doit être reconnue parmi des négatifs, et
+les vidéos sœurs ou les fenêtres voisines sont de faux négatifs (partie 12.1). Une JEPA n'a pas de
+négatifs : un prédicteur produit, dans l'espace latent, le plongement d'une partie cachée, donné par un
+encodeur cible qui suit l'encodeur entraîné par moyenne mobile (EMA) et ne reçoit pas de gradient
+(I-JEPA, [Assran et al. 2023](https://arxiv.org/abs/2301.08243) ; V-JEPA,
+[Bardes et al. 2024](https://arxiv.org/abs/2404.08471)). La « partie cachée » est chez nous une modalité
+entière : le prédicteur lit la moyenne des autres modalités de la même fenêtre.
+
+### 17.2 Ce qui existe sur des signaux proches
+
+| Travail | Signal | Données de pré-entraînement | Réglages | Ce qu'il en dit |
+|---|---|---|---|---|
+| ECG-JEPA ([Kim 2024](https://arxiv.org/abs/2410.08559)) | ECG 12 dérivations, 10 s | ≈ 174 000 enregistrements | EMA 0,996 → 1 linéaire ; prédicteur 6 couches, moitié de la largeur de l'encodeur ; smooth L1 ; AdamW 2,5e-5, décroissance des poids 0,05 ; 100 époques ; masque aléatoire 60-70 % | Un masque élevé aide (AUC 0,884 à 0,909) ; ni l'EMA ni la profondeur du prédicteur ne sont testées |
+| S-JEPA ([Guetschel et al. 2024](https://arxiv.org/abs/2403.11772)) | EEG 62 voies | 40 sujets, 36 576 exemples | EMA sans valeur donnée ; prédicteur à 4 couches ; perte L1 ; jetons de 64 dimensions | La taille du masque spatial ne change rien ; la longueur des exemples compte |
+| PhysioJEPA ([Fox et al. 2026](https://proceedings.mlr.press/v297/fox26a.html), résumé) | pression, ECG, PPG en soins intensifs | 30 min par segment | — | Mieux qu'ECG-JEPA et qu'un réseau supervisé sur le risque |
+| EEG-VJEPA ([2025](https://arxiv.org/abs/2507.03633), résumé) | EEG traité comme une vidéo | — | — | Première adaptation de V-JEPA à l'EEG |
+
+Aucune JEPA **entre modalités** sur EEG et corps n'a été trouvée, ni aucune sur la conductance de la
+peau. Aucune ne pré-entraîne sur aussi peu de données que nous (≈ 435 sessions par pli).
+
+### 17.3 Ce que disent les études de réglage, appliqué à notre cas
+
+Notre cas : de petits encodeurs convolutifs (3 couches, 32 dimensions, sans normalisation de lot), des
+lots de 128 fenêtres (8 sessions × 16), AdamW 1e-3 constant, 40 époques, soit **environ 2 200 pas par
+pli**, contre des dizaines de milliers dans les articles cités.
+
+- **Moyenne mobile de la cible.** Valeur de base 0,996 pour BYOL ([Grill et al. 2020](https://arxiv.org/abs/2006.07733),
+  mot à mot), I-JEPA et ECG-JEPA ; 0,998 pour V-JEPA (résumé), montée à 1. Sur un entraînement plus court
+  (300 époques), BYOL trouve 0,99 meilleur que 0,999 et 0,9 (72,5 contre 69,8 et 68,4 ; résumé). Avec
+  2 200 pas, une base de 0,996 laisse la cible avec une demi-vie d'environ 170 pas, puis la fige ; 0,99
+  (demi-vie ≈ 70 pas) suit mieux un entraînement aussi court. L'article sur l'effondrement précoce (ICLR
+  2026, résumé) observe une phase d'effondrement de « milliers de pas » sur des capteurs, liée à
+  l'interaction entre la moyenne mobile et le masque : c'est l'ordre de grandeur de tout notre
+  entraînement. **Choix : base 0,99, montée à 1 par un cosinus (BYOL).**
+- **Prédicteur.** BYOL : deux couches linéaires, normalisation de lot et ReLU entre elles ; deux couches
+  font mieux qu'une ou trois (71,5 et 71,4 contre 72,5 ; résumé). SimSiam ([Chen et He 2021](https://arxiv.org/abs/2011.10566),
+  mot à mot) : sans prédicteur ou avec un prédicteur figé, effondrement (0,1 et 1,5 contre 67,7). Les
+  prédicteurs à transformeur (I-JEPA, ECG-JEPA) servent à placer des morceaux masqués dans le temps,
+  ce dont nous n'avons pas besoin. **Choix : Linear 32 → 128, normalisation de lot, ReLU, Linear 128 → 32.**
+- **Perte.** Nos plongements sont de norme 1 ; la perte cosinus 2 − 2 cos (BYOL, SimSiam) leur va.
+  V-JEPA prend L1, « plus stable » que L2, mais sur des plongements non normés. SimSiam : la version
+  symétrique fait mieux que l'asymétrique (68,1 contre 64,8, mot à mot) ; chez nous, chaque modalité
+  est prédite à son tour, ce qui est symétrique. **Choix : 2 − 2 cos, moyenne sur les quatre modalités.**
+- **Taux d'apprentissage du prédicteur.** SimSiam : un taux constant pour le prédicteur fait aussi bien ou
+  mieux qu'un taux qui décroît (68,1 contre 67,7, mot à mot). Notre taux est déjà constant. **Inchangé.**
+- **Taille des lots.** BYOL et SimSiam perdent peu à 128 (69,6 contre 72,5 pour BYOL, résumé ; 67,3 contre
+  68,1 pour SimSiam, mot à mot), car ils n'ont pas de négatifs à comparer. **Inchangé (128 fenêtres).**
+- **Décroissance des poids et durée.** ECG-JEPA et I-JEPA prennent 0,04 à 0,4 ; LeNEPA note qu'une JEPA
+  met 5 000 à 10 000 pas à atteindre 80 % de son gain, plus que notre entraînement entier. Changer la durée
+  ou la décroissance changerait deux choses à la fois, et nos essais d'un alignement plus long (−0,004)
+  et d'une décroissance plus forte (−0,002) n'ont rien donné. **Inchangés : 40 époques, 1e-4.** C'est la
+  limite principale du test : une JEPA trop peu entraînée peut échouer pour cette seule raison.
+- **Empêcher l'effondrement sans moyenne mobile.** LeJEPA ([Balestriero et LeCun 2025](https://arxiv.org/abs/2511.08544), résumé)
+  remplace la cible et l'arrêt du gradient par un terme qui rend les plongements gaussiens isotropes
+  (SIGReg), avec un seul hyperparamètre ; LeNEPA ([2026](https://huggingface.co/papers/2607.00958), en
+  partie) l'applique aux séries temporelles. VICReg ([Bardes et al. 2022](https://arxiv.org/abs/2105.04906))
+  fait de même pour la variance de chaque dimension. **Gardé comme repli unique, si l'effondrement est
+  constaté sans aucune note : le terme de variance de VICReg, poids 1.**
+
+### 17.4 Ce qu'on peut en attendre
+
+Les JEPA physiologiques publiées gagnent avec des centaines de milliers d'exemples et des encodeurs de
+dizaines de millions de paramètres ; nous avons ≈ 435 sessions et un encodeur de quelques dizaines de
+milliers. Aucun travail ne montre qu'une JEPA bat l'apprentissage contrastif à cette échelle. Le résultat
+le plus probable est nul, comme pour les autres changements de l'objectif (SigLIP −0,002, modalité
+abandonnée −0,008). Le test reste utile : il dit si les faux négatifs de l'alignement limitent le modèle.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
