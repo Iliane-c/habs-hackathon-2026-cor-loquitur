@@ -21,6 +21,44 @@ accounted for. The dataset also holds something rare: each participant's clips w
 their own theme–emotion associations**, and each trial records the emotion it was **expected** to
 elicit (`expected_emotion_label`) next to the emotions the person **reported**.
 
+## The module at a glance
+
+From the clips to the findings; each step is detailed below.
+
+```mermaid
+flowchart TB
+    subgraph IN["1 · Inputs"]
+        direction TB
+        V["256 clips<br/>image + sound"]
+        L["Ratings of 316 viewers<br/>63 train · 253 score"]
+        T["Team's trial tables<br/>brain, heart, skin,<br/>breathing, pupil"]
+    end
+
+    subgraph DESC["2 · Describe each clip (the 10 s shown)"]
+        direction TB
+        F["Physical image<br/>light, motion, cuts"]
+        S["Sound<br/>loudness, sudden sounds"]
+        E["Meaning<br/>CLIP vision-language model"]
+    end
+
+    subgraph Q["3 · Questions · rule written before each run"]
+        direction TB
+        Q1["Q1 · Does content predict a clip's arousal?<br/>r = 0.66 on themes never seen<br/>(viewers agree at r = 0.945)"]
+        Q1C["Q1b–c · Sound? CLIP with no training?<br/>sound +0.015 · zero-shot r = 0.78"]
+        Q4["Q4a · Is the intended emotion felt?<br/>45 % of trials (chance 8 %)"]
+        Q3["Q3–Q3c · Does each signal follow<br/>the clip's part or the person's part?<br/>controlled for light, motion, sound"]
+    end
+
+    subgraph OUT["4 · Findings"]
+        direction TB
+        R1["What arouses is what<br/>the clip MEANS"]
+        R2["The body follows the clip"]
+        R3["No signal follows<br/>the person's own part"]
+    end
+
+    IN --> DESC --> Q --> OUT
+```
+
 ## Questions and decision rules
 
 Rules are written here before any run on the evaluation raters, and recorded in each output.
@@ -423,6 +461,7 @@ clip means of the confirmation raters, who never served to fit anything.
 | Q4a · Is the intended emotion felt? | 45 % of trials (chance 8 %) | half the time |
 | Human ceiling · raters vs raters | *r* = 0.945 | — |
 | Q3 · Do signals follow the clip or the person? | skin and breathing follow the clip; no signal follows the person | the body reads the clip, not the person |
+| Q3c · Is it the clip's light, motion or sound? | clip effects unchanged with 7 physical properties as covariates (ratios 0.95 – 1.13) | the body follows what the clip means |
 
 ### Q1 · Clip content and clip arousal (run of 17 November 2026, config frozen the same day before the run)
 
@@ -567,6 +606,37 @@ What it says:
    rating variance with the moment), and no recorded signal reads it. What the body says about
    arousal, it says about the clip, which knowing the clip says better (0.70 against 0.53 – 0.56).
 
+### Q3c · Light, motion, cuts and loudness (run of 20 November 2026, rule written the same day)
+
+Q3 again, with seven physical properties of each clip as covariates (luminance, its change,
+contrast, motion, cuts per second, loudness, sudden sounds), fixed before any code.
+
+| Signal | Clip's part, Q3 | Clip's part, with physical control | Ratio | Verdict |
+|---|---|---|---|---|
+| Skin conductance | +0.060 | **+0.057** [+0.022, +0.095], Holm *p* = 0.003 | 0.95 | survives |
+| Breathing rate | +0.041 | **+0.046** [+0.018, +0.071], Holm *p* = 0.005 | 1.13 | survives |
+| Breathing amplitude | −0.040 | **−0.041** [−0.073, −0.015], Holm *p* = 0.008 | 1.04 | survives |
+| Heart-rate change | −0.032 | −0.039 [−0.071, −0.009], Holm *p* = 0.042 | 1.21 | follows the clip (secondary) |
+| Pupil | +0.016 | +0.014 [−0.009, +0.038], Holm *p* = 0.47 | — | does not follow arousal (secondary) |
+| EEG exponent | −0.002 | +0.002 [−0.026, +0.030] | — | follows neither part |
+
+No signal follows the person's part, as in Q3 (exponent +0.013 [−0.003, +0.029], Holm *p* = 0.62).
+
+What it says:
+1. **The body follows what the clip means, not only how it looks or sounds.** Accounting for the
+   clips' light, motion, editing and loudness leaves the clip effects on skin conductance and
+   breathing unchanged (95 – 113 % of their size). Within this dataset, these physical properties
+   do not carry the body's response to the clip.
+2. **The heart slows down for arousing clips.** Once the physical properties are accounted for,
+   the deceleration crosses the threshold (−0.039, Holm *p* = 0.042), consistent with the orienting
+   response to emotional scenes and with the deceleration that picture motion and attention produce
+   (Detenber et al. 1998). It was not a primary signal, so it is reported as a secondary finding.
+3. **The pupil still says nothing.** Unlike the luminance-corrected pupil of Pansara et al. (2025),
+   which predicted arousal well, ours follows neither part. The control here is coarse: one mean
+   luminance per clip on the team's baseline-corrected dilation, not a frame-by-frame model of each
+   person's light reflex. This null is therefore weak evidence about the pupil, and a frame-level
+   correction is the natural next step.
+
 ## Conclusion
 
 **What sets how arousing a video is.** Across 245 clips and 82 themes, the average arousal that
@@ -585,7 +655,8 @@ its light and motion, will score well without reading emotion, which is the caut
 dataset's authors; and a sensor is only worth what it says about the other parts. This explains
 why the team's multimodal models plateau near chance for unseen people (0.53 – 0.56) while knowing
 the clip reaches 0.70. Q3 makes it precise: skin conductance and breathing follow the clip's part of arousal, and no
-recorded signal follows the person's own part. The EEG exponent leans towards the person's part
+recorded signal follows the person's own part. Q3c shows that these clip effects are not carried by
+the clips' light, motion, editing or loudness: the body follows what the clip means. The EEG exponent leans towards the person's part
 (+0.013, clip part 0) but too weakly to conclude, in line with H1 being small and fragile; its
 coupling with heart rate (H3) remains the team's most solid result, and it is a link between two
 organs, not a reading of the rating.
@@ -601,8 +672,8 @@ themes); report a content-only baseline beside every physiological decoder, and 
 vision-language score is one that needs no training data at all; and compare with the agreement
 between independent groups of viewers, the ceiling of what any predictor of clip means can reach.
 
-**Open questions.** Whether the body's clip-level responses survive the clips' luminance and
-motion (the pupil does not follow either part, so light is not the obvious driver); whether the zero-shot
+**Open questions.** Whether a frame-by-frame correction of each person's light reflex lets the
+pupil read arousal, as it did in Pansara et al. (2025); whether the zero-shot
 result holds for other wordings, decided in advance, and for other models.
 
 ## Layout
