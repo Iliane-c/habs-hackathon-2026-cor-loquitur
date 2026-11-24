@@ -15,6 +15,7 @@ the ratings changes, as in the test: the two-class regression of each member, th
 the measures (`blend`) and the boosting. Each training trial weighs |rating - median of the
 participant's ratings|, scaled to a mean of 1 (a trial at the median weighs 0). No rating of a
 held-out participant is read; predictions are unchanged in form (deliver/combined.py).
+`--jepa` adds the fifth model of deliver/combined.py (see add_jepa).
 """
 import argparse
 import datetime
@@ -41,6 +42,14 @@ from fusion import all_windows  # noqa: E402
 from inputs import MODALITIES  # noqa: E402
 
 HEAD = ("scaler_mean", "scaler_scale", "coef", "intercept")
+JEPA_EPOCHS = 160
+JEPA_SEEDS = (1, 2, 3, 4, 5)
+
+
+def split(model: dict, group: str) -> list[tuple[dict, dict]]:
+    """The (encoder, regression) pairs of a group of the loaded model, as combined.save takes them."""
+    return [({k: v for k, v in m.items() if k not in HEAD}, {k: m[k] for k in HEAD})
+            for m in model.get(group, {}).get("members", [])]
 
 
 def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
@@ -106,9 +115,8 @@ def refit_place(a) -> None:
                       "decision": "delivered on 21 November 2026 by the author, without a rule asking for it",
                       "test": "analysis/stack.py --position: +0.002 [-0.004 ; +0.007] (seeds 1-5), "
                               "+0.005 [-0.001 ; +0.011] (seeds 6-10)"}}
-    members = {g: [({k: v for k, v in m.items() if k not in HEAD}, {k: m[k] for k in HEAD})
-                   for m in model[g]["members"]] for g in ("fusion", "body")}
-    combined.save(members["fusion"], members["body"], boosting, meta, Path(a.model), Path(a.boosting))
+    combined.save(split(model, "fusion"), split(model, "body"), boosting, meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
     print(f"wrote {a.model} and {a.boosting} with {combined.PLACE}")
 
 
@@ -159,8 +167,57 @@ def refit_peak_end(a) -> None:
                          "decision": "delivered on 22 November 2026 by the author, without a rule asking for it",
                          "test": "analysis/stack.py, thirty-fifth test: +0.002 [-0.005 ; +0.008] (seeds 1-5), "
                                  "+0.002 [-0.005 ; +0.010] (seeds 6-10)"}}
-    combined.save(fusion_members, body_members, model["boosting"], meta, Path(a.model), Path(a.boosting))
+    combined.save(fusion_members, body_members, model["boosting"], meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
     print(f"wrote {a.model} and {a.boosting} with the peak-end summary")
+
+
+def add_jepa(a) -> None:
+    """Add the fifth model `jepa` (deliver/combined.py) to the delivered model; the ten members, `logistic`
+    and `boosting` kept. Five members (JEPA_SEEDS): encoders trained by analysis/jepa.py for JEPA_EPOCHS
+    epochs on the windows taken every 5 s through the recordings of the training and exploration
+    participants (no rating read), as those of `fusion` (deliver/train_combined.py), then the weighted
+    two-class regression on the trial's own window (refit_member). Decision of 24 November 2026 by the
+    author, without a rule asking for it: forty-third test of analysis/stack.py, +0.001 [-0.004 ; +0.006]
+    (seeds 1 to 5) and +0.000 [-0.005 ; +0.006] (seeds 6 to 10)."""
+    import torch
+    import jepa
+    from pretrain import dense_windows, load_extra
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "peak_end" in meta and "jepa" not in meta, "not the delivered peak-end model, or already with jepa"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    allowed = set(json.loads(Path(a.split).read_text())["exploration"])
+    extra = [s for s in load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
+    assert not {s["pid"] for s in extra} & set(trials.participant_id), "an exploration participant is trained on"
+    print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
+    align = [dense_windows(s) for s in [*sessions, *extra]]
+    members = []
+    for k in JEPA_SEEDS:
+        torch.manual_seed(k)
+        enc = jepa.train_jepa(align, JEPA_EPOCHS, np.random.default_rng(k))
+        weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
+        members.append(refit_member({**weights, **{h: None for h in HEAD}}, trials, win, usable))
+        print(f"jepa member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+    assert not jepa.collapsed(jepa.COLLAPSE[-len(JEPA_SEEDS):]), "a jepa member collapsed"
+    lg = members[0][1]
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "models": [*meta["models"], "jepa"],
+            "jepa": {"input": "embeddings of the trial's own window by encoders trained by the joint-embedding "
+                              "predictive objective of analysis/jepa.py (EMA targets 0.99 -> 1, predictor, 2 - 2 cos)",
+                     "epochs": JEPA_EPOCHS, "member_seeds": list(JEPA_SEEDS),
+                     "spread": jepa.COLLAPSE[-len(JEPA_SEEDS):], "collapse_level": jepa.COLLAPSE_LEVEL,
+                     "decision": "delivered on 24 November 2026 by the author, without a rule asking for it",
+                     "test": "analysis/stack.py, forty-third test: +0.001 [-0.004 ; +0.006] (seeds 1-5), "
+                             "+0.000 [-0.005 ; +0.006] (seeds 6-10)"}}
+    combined.save(split(model, "fusion"), split(model, "body"), model["boosting"], meta, Path(a.model),
+                  Path(a.boosting), members)
+    print(f"wrote {a.model} and {a.boosting} with jepa")
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -174,7 +231,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--place", action="store_true", help="only add the place in the session (see refit_place)")
     p.add_argument("--peak-end", action="store_true", help="only refit the members on the peak-end summary")
+    p.add_argument("--jepa", action="store_true", help="only add the fifth model jepa (see add_jepa)")
+    p.add_argument("--extra", help="with --jepa: the exploration sessions, as deliver/train_combined.py")
     a = p.parse_args(argv)
+    if a.jepa:
+        assert a.extra, "--jepa needs --extra"
+        return add_jepa(a)
     if a.peak_end:
         return refit_peak_end(a)
     if a.place:

@@ -47,6 +47,13 @@ def test_the_combined_file_round_trips_and_predicts_every_trial(tmp_path):
     assert np.isfinite(p).all() and ((p >= 0) & (p <= 1)).all()
     for s in ("P1_d1", "P2_d1"):
         assert np.isclose(np.median(p[table.session == s]), 0.5)
+    combined.save([_member(rng)] * 2, [_member(rng)], trees, {"blend": blend}, tmp_path / "j.npz", tmp_path / "j.pkl",
+                  [_member(rng)] * 3)
+    with_jepa = combined.load(tmp_path / "j.npz", tmp_path / "j.pkl")
+    assert len(with_jepa["jepa"]["members"]) == 3
+    q, members = combined.predict(with_jepa, table, win, usable, body, usable)
+    assert set(members) == {"fusion", "body", "logistic", "boosting", "jepa"}
+    assert np.isfinite(q).all() and not np.allclose(q, combined.predict(model, table, win, usable, body, usable)[0])
 
 
 def test_without_its_file_the_combined_model_steps_aside(tmp_path):

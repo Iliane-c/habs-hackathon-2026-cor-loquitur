@@ -32,10 +32,17 @@ input of the regression of every `fusion` and `body` member is the peak-end summ
 moved window replaced by the trial's own): the mean of their maximum and of the +4 s one. Test: +0.002
 [-0.005 ; +0.008] (seeds 1 to 5) and +0.002 [-0.005 ; +0.010] (seeds 6 to 10). Without the moved
 windows, the trial's own alone (a model without `peak_end` in `meta` never uses them).
+Since 24 November 2026 (decision of the author, no rule met: analysis/stack.py, forty-third test), a
+fifth model `jepa`: five members (seeds 1 to 5) whose encoders are trained, on the same recordings as
+those of `fusion`, by the joint-embedding predictive objective of analysis/jepa.py for 160 epochs (each
+modality's target embedding predicted from the others, no negatives), then the weighted two-class
+regression on the embeddings of the trial's own window (no peak-end, as in the test). Test: +0.001
+[-0.004 ; +0.006] (seeds 1 to 5) and +0.000 [-0.005 ; +0.006] (seeds 6 to 10). A file without `j<k>.`
+members has no `jepa` model.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the
 delivered path. Trained by deliver/train_combined.py; predictions by deliver/predict.py.
 
-Files: deliver/combined_model.npz (the encoders and regressions, `f<k>.` and `b<k>.`, and `meta`) and
+Files: deliver/combined_model.npz (the encoders and regressions, `f<k>.`, `b<k>.` and `j<k>.`, and `meta`) and
 deliver/combined_boosting.pkl (the trees, scikit-learn). No participant data.
 """
 import json
@@ -54,7 +61,7 @@ from deliver import fusion  # noqa: E402
 
 MODEL_FILE = ROOT / "deliver" / "combined_model.npz"
 BOOSTING_FILE = ROOT / "deliver" / "combined_boosting.pkl"
-GROUPS = {"fusion": "f", "body": "b"}
+GROUPS = {"fusion": "f", "body": "b", "jepa": "j"}
 
 
 PLACE = "place"
@@ -72,8 +79,9 @@ def place(onset: np.ndarray, session: np.ndarray) -> np.ndarray:
 
 
 def save(fusion_members: list, body_members: list, boosting, meta: dict, path: Path = MODEL_FILE,
-         boosting_path: Path = BOOSTING_FILE) -> None:
-    arrays = {f"{GROUPS[g]}{k}.{name}": v for g, members in (("fusion", fusion_members), ("body", body_members))
+         boosting_path: Path = BOOSTING_FILE, jepa_members: list = ()) -> None:
+    groups = (("fusion", fusion_members), ("body", body_members), ("jepa", jepa_members))
+    arrays = {f"{GROUPS[g]}{k}.{name}": v for g, members in groups
               for k, (w, lg) in enumerate(members) for name, v in fusion._arrays(w, lg).items()}
     np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **arrays)
     with open(boosting_path, "wb") as f:
@@ -162,8 +170,9 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
             body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None
             ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The probability of the combined model for every row of `table` (one row per trial, with
-    `participant_id`, `session` and the measures), and that of each of its four models. `moved`,
-    `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds `peak_end`."""
+    `participant_id`, `session` and the measures), and that of each of its models (four, five with
+    `jepa`). `moved`, `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds
+    `peak_end` (never by `jepa`, which reads the trial's own window)."""
     if "peak_end" not in model["meta"]:
         moved = body_moved = None
     who = table.participant_id.to_numpy()
@@ -172,5 +181,7 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
                "body": fusion.predict_windows(model["body"], body_win, body_usable, who, body_moved),
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
+    if model.get("jepa", {}).get("members"):
+        members["jepa"] = fusion.predict_windows(model["jepa"], win, usable, who)
     onset = table.onset.to_numpy(float) if "onset" in table else None
     return stacked(members, table.session.to_numpy(), who, onset), members

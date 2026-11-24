@@ -8,7 +8,7 @@ Every number below comes from `docs/RESULTATS.md` or from the metadata of `deliv
 For each emotional video a participant watched, the model gives the probability that the participant
 rated the video **above their own median arousal**. It reads the EEG, the heart (ECG), the breathing,
 the skin conductance and the eyes recorded during the trial, and **never the video**. It is the mean of
-four models of different kinds, then corrected for the level of each session. On participants it never
+five models of different kinds, then corrected for the level of each session. On participants it never
 saw, its balanced accuracy is about **0.56–0.57** (chance 0.5). This is in line with the literature on
 cross-subject arousal and well below what the video identity alone would give (0.697), for a reason we
 measured: the body reads mostly the part of arousal that everyone shares, and only a little of what is
@@ -27,7 +27,7 @@ personal.
 
 ## How it works
 
-Four models, averaged:
+Five models, averaged:
 
 | Member | Input | Model |
 |---|---|---|
@@ -35,11 +35,13 @@ Four models, averaged:
 | `body` | the same, with heart read by the frozen HuBERT-ECG and breathing and skin by the frozen Mantis | logistic regression on the embeddings, 5 seeds |
 | `logistic` | 24 per-trial measures (pupil, skin, heart and breathing changes, eye movements, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region) and the place of the trial in its session | logistic regression |
 | `boosting` | the same measures | gradient-boosted trees |
+| `jepa` | the windows of `fusion`, encoded by encoders trained by joint-embedding prediction (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 
-The two embedding members summarise each trial by its peak and its end: the mean of the maximum of the
+The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` reads the trial's
+own window, as in its test): the mean of the maximum of the
 embeddings of the windows moved by 0, +2 and +4 s and of the +4 s one (the body answers late).
 
-The mean of the four probabilities is then, in this order:
+The mean of the five probabilities is then, in this order:
 1. mixed with that of its neighbouring trials in the session (0.9 / 0.1, neighbours within 120 s);
 2. shifted by the median of the session, the shift shrunk by the session's size (K = 32).
 
@@ -78,8 +80,8 @@ excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined m
 +0.010 over the previous model). Forty variants were tested this way; the list, with every result, is in
 `docs/RESULTATS.md`.
 
-**Changes delivered by decision, without meeting the rule** (each was positive on both seed sets, but
-the intervals included zero; the expected performance stays that of the combined model):
+**Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
+includes zero; the expected performance stays that of the combined model):
 
 | Since | Change | Seeds 1–5 | Seeds 6–10 |
 |---|---|---|---|
@@ -88,6 +90,7 @@ the intervals included zero; the expected performance stays that of the combined
 | 21 Nov | session shift shrunk by its size (K = 32) | −0.001 [−0.002 ; −0.000] | +0.002 [−0.001 ; +0.005] |
 | 21 Nov | smoothing with neighbouring trials | 0.000 [−0.004 ; +0.003] | +0.004 [−0.000 ; +0.007] |
 | 22 Nov | peak-end summary of the embeddings | +0.002 [−0.005 ; +0.008] | +0.002 [−0.005 ; +0.010] |
+| 24 Nov | fifth model `jepa` (joint-embedding prediction, 160 epochs) | +0.001 [−0.004 ; +0.006] | +0.000 [−0.005 ; +0.006] |
 
 ## What the model reads, and why it stops at 0.57
 
@@ -147,6 +150,7 @@ python -m deliver.reweight_combined --sessions out/confirmation --split config/s
     --heart-encoder out/ecg_emb --body-encoder out/mantis            # trial weights
 python -m deliver.reweight_combined ... --place                       # place in the session
 python -m deliver.reweight_combined ... --peak-end                    # peak-end summary
+python -m deliver.reweight_combined ... --jepa --extra out/exploration_v2   # fifth model jepa
 ```
 
 ## Licences and citations
