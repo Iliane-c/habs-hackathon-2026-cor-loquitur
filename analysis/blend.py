@@ -5,7 +5,7 @@
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. Two things
 improved the multimodal model: more recordings, and the mean of several models
-(analysis/ensemble.py). The five members of the delivered ensemble are the same model with
+(archive/analysis/ensemble.py). The five members of the delivered ensemble are the same model with
 other seeds. A model of another kind makes other errors: the logistic regression on the
 per-trial measures made by hand (`all` of analysis/decode.py: body, eyes, aperiodic exponent,
 band power). Here its probability is averaged with the one of the delivered ensemble, with equal

@@ -167,3 +167,4 @@ python -m deliver.reweight_combined ... --jepa --extra out/exploration_v2   # fi
   - Pavlov et al. 2022, *Scientific Data*, doi:10.1038/s41597-022-01414-2; OpenNeuro ds003838, CC0
     (tested in the alignment, not kept).
 - **HABS data**: used under the HABS data use agreement. The model files hold no participant data.
+- **This code**: MIT licence (`LICENSE`, Cor Loquitur 2026); the model files are not covered by it.

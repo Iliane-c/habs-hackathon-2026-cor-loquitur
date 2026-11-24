@@ -13,6 +13,15 @@ IEEE TBME), who reported enhanced heart-to-brain aperiodic coupling during emoti
 27 adults. We add trial-by-trial arousal ratings, the arousal–valence distinction, an explicit
 control of cardiac leakage into the EEG, and a sample about ten times larger.
 
+**Start here**
+
+| To see | Read |
+|---|---|
+| The arousal model's four findings, its figures, and the one command that reruns them | [`reproduce/README.md`](reproduce/README.md) |
+| The model delivered for the held-out participants: inputs, training, evaluation, limits | [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md) |
+| How much of arousal the clip itself sets (stimulus module) | [`stimulus/README.md`](stimulus/README.md) |
+| Every result, with its rule written before its run (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
+
 ---
 
 ## Why this question
@@ -83,7 +92,7 @@ flowchart TB
     subgraph EXP["EXPLORATORY · rule before each run, Holm over all tests"]
         direction TB
         E1["Replication on FACED<br/>H1 not found"]
-        E2["Multimodal AI<br/>predicts arousal at 0.53–0.56<br/>knowing the clip: 0.70"]
+        E2["Multimodal AI<br/>predicts arousal at 0.57<br/>knowing the clip: 0.70"]
         E3["stimulus module<br/>clip content predicts arousal (0.66–0.78);<br/>body follows the clip, nothing the person"]
     end
 
@@ -133,17 +142,21 @@ Amendments made before the run are dated in the commit history.
 | H1 / H1b | TBD | `out/figures/fig2_h1.png` |
 | H2 | TBD | `out/figures/fig4_cardiac_leak.png` |
 | H3 | TBD | TBD |
-| Track 2 — multimodal | TBD | `out/figures/fig3_multimodal.png` |
+| Track 2 — multimodal | Balanced accuracy 0.570 / 0.571 on participants never seen (chance 0.5, video identity 0.697, ceiling about 0.75); the body reads the arousal everyone shares (r = 0.25), little of the personal part (r = 0.06) | [`reproduce/figures/`](reproduce/README.md) |
 
 ## Repository layout
 
 ```
+process.py  entry point for the HABS platform (calls deliver/predict.py)
+deliver/    the delivered arousal model, its training scripts and its model card
+reproduce/  one script and two figures for the main findings on the model
+analysis/   one file per question, indexed in analysis/README.md
+stimulus/   the stimulus module: how much of arousal the clip sets
 cor/        extraction library (BDF reading, trials, aperiodic fits, cardiac cleaning, batching)
-analysis/   explore.py (blind setting choice), clean_check.py, confirm.py (H1–H3),
-            multimodal_explore.py (track 2, exploration only)
-config/     frozen split, settings and cleaning subset — do not edit
-docs/       state of the art, follow-up tracks, work log, hackathon platform guide
-process.py  entry point for the HABS GPU platform
+config/     frozen split, settings and cleaning subset (do not edit)
+tests/      tests of everything above (python -m pytest)
+archive/    scripts of closed questions, kept with their tests so every result stays traceable
+docs/       RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), journal/ (work notes)
 ```
 
 ## Reproduce
@@ -153,8 +166,15 @@ process.py  entry point for the HABS GPU platform
 ```bash
 conda create -n cor python=3.12 -y && conda activate cor
 pip install -r requirements.txt huggingface_hub
+pip install -r requirements-dev.txt                  # torch, the pre-trained encoders, the figures
+pip install --no-deps -r requirements-mantis.txt     # the Mantis encoder, apart (see the file)
 python -m pytest
 ```
+
+`requirements.txt` is what the platform installs to run `process.py`; the two others are for training
+and analysis only.
+
+**Main findings on the arousal model:** see [`reproduce/README.md`](reproduce/README.md).
 
 **Data access.** Request access to
 [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion)
@@ -176,12 +196,12 @@ python analysis/confirm.py --sessions out/confirmation --split config/split_v1.j
     --out out/confirmation/results.json
 ```
 
-**Exploration tools** (exploration participants only):
+**Exploration tools** (exploration participants only; archived, see [`archive/README.md`](archive/README.md)):
 
 ```bash
-python analysis/explore.py --sessions out/exploration/sessions --out out/exploration/report.csv
-python analysis/clean_check.py --data data --pids P067 P119 --out out/exploration/clean_check.csv
-python analysis/multimodal_explore.py --pid P067 --day 1
+python archive/analysis/explore.py --sessions out/exploration/sessions --out out/exploration/report.csv
+python archive/analysis/clean_check.py --data data --pids P067 P119 --out out/exploration/clean_check.csv
+python archive/analysis/multimodal_explore.py --pid P067 --day 1
 ```
 
 ## Known limitations
@@ -198,6 +218,15 @@ python analysis/multimodal_explore.py --pid P067 --day 1
 Pseudonymised human neurophysiological data, used under the HABS data use agreement: no
 re-identification, no redistribution, deletion at the end of the project. This repository holds
 code, configuration and aggregate results only; it contains no participant-level data.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE) (Cor Loquitur, 2026). It does not cover:
+- the HABS data, used under the HABS data use agreement and never in this repository;
+- the delivered model files (`deliver/*.npz`, `*.pkl`, `*.json`), learnt from the HABS data and
+  provided for the hackathon's evaluation under that agreement;
+- `deliver/third_party/mantis/`, copied code under its own Apache-2.0 licence;
+- the HuBERT-ECG weights (CC BY-NC 4.0, non-commercial), downloaded at run time and never committed.
 
 ## Team
 

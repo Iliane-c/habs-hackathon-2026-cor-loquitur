@@ -85,5 +85,7 @@ that file, the documented value 0.697 is drawn.
 
 ## Environment
 
-Python 3.12, the pinned packages of [`requirements.txt`](../requirements.txt) plus `torch` and
-`matplotlib`; the tests run with `python -m pytest`.
+Python 3.12, the pinned packages of [`requirements.txt`](../requirements.txt) and
+[`requirements-dev.txt`](../requirements-dev.txt) (torch, the encoders, matplotlib), and
+[`requirements-mantis.txt`](../requirements-mantis.txt) installed apart; the tests run with
+`python -m pytest`.

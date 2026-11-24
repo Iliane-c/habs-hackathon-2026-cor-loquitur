@@ -68,7 +68,7 @@ tested on these trials.
 
 Fifth change (`--change external --external out/pavlov`), written on 19 November before it is run.
 More people in the alignment: the EEG and the ECG of the 65 people of Pavlov et al. 2022 (Scientific
-Data, doi:10.1038/s41597-022-01414-2, CC0; analysis/pavlov.py), at rest and in a digit span task,
+Data, doi:10.1038/s41597-022-01414-2, CC0; archive/analysis/pavlov.py), at rest and in a digit span task,
 added to the alignment of fusion_pre as BBBD was to fusion_bbbd: their sessions have the brain and
 the heart only, so the alignment is trained with pretrain.train_mixed, which accepts a missing
 modality. The HABS sessions, the regression and the scored trials do not change. Chosen and judged as
@@ -172,7 +172,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     c.add_argument("--out", required=True)
     c.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     c.add_argument("--change", choices=CHANGES, default="overlap")
-    c.add_argument("--external", help="with --change external: folder of analysis/pavlov.py")
+    c.add_argument("--external", help="with --change external: folder of archive/analysis/pavlov.py")
     c.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     m = sub.add_parser("compare")
     m.add_argument("--base", required=True)

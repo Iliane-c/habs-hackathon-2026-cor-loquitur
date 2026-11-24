@@ -1,4 +1,6 @@
 pytest==9.0.2
+# the figures: reproduce/figures.py and analysis/figures.py
+matplotlib==3.10.8
 # the alignment scripts of analysis/ only (exploratory). CPU build: --index-url https://download.pytorch.org/whl/cpu
 # CUDA build (the encoders then train on the graphics card): --index-url https://download.pytorch.org/whl/cu132
 torch==2.15.0
@@ -8,5 +10,5 @@ safetensors==0.8.0
 # analysis/body_encoders.py and analysis/body_tune.py also need requirements-mantis.txt, installed apart
 opencv-python
 opencv-python
-# analysis/pavlov.py only: reads the EEGLAB sets saved as MATLAB 7.3
+# archive/analysis/pavlov.py only: reads the EEGLAB sets saved as MATLAB 7.3
 h5py==3.16.0

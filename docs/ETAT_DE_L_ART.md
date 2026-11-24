@@ -394,7 +394,7 @@ Ajouté le 14 novembre 2026. Question : quelles méthodes publiées peuvent enco
 aligne le cerveau et le corps sans étiquette, puis prédit l'arousal noté sur des personnes jamais vues ?
 Les pistes déjà testées chez nous (encodeurs entraînés avec les notes, puissance par électrode, plus
 d'enregistrements, moyenne de plusieurs modèles, seuil par personne, alignement plus long) sont décrites
-dans `docs/TRAVAIL_EN_COURS.md` ; elles ne sont pas reprises ici.
+dans `docs/journal/TRAVAIL_EN_COURS.md` ; elles ne sont pas reprises ici.
 
 Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
 n'ont pas été relus dans les articles.
@@ -490,7 +490,7 @@ Par ordre d'intérêt pour notre modèle :
 Ajouté le 15 novembre 2026. Question : quand on dispose d'un encodeur déjà entraîné ailleurs (du cœur ou du
 cerveau), comment le réentraîner sur peu de données étiquetées, pour prédire sur des personnes jamais vues,
 sans perdre ce qu'il a appris ? Un encodeur du cœur pré-entraîné et gelé a été testé chez nous
-(`analysis/heart_encoder.py`, voir `docs/TRAVAIL_EN_COURS.md`) ; cette partie porte sur l'étape suivante.
+(`analysis/heart_encoder.py`, voir `docs/journal/TRAVAIL_EN_COURS.md`) ; cette partie porte sur l'étape suivante.
 
 Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
 n'ont pas été relus dans les articles.

@@ -21,7 +21,7 @@ not in the confirmation set; their ratings are not read. FACED cannot be used he
 EEG only, and the alignment needs the body of the same person.
 
 BBBD: Madsen J, Kuppa N, Parra LC (2025), bioRxiv, doi:10.1101/2025.04.29.651259; data on Zenodo,
-doi:10.5281/zenodo.19241964 (CC-BY-4.0); files written by analysis/bbbd.py. It must be cited
+doi:10.5281/zenodo.19241964 (CC-BY-4.0); files written by archive/analysis/bbbd.py. It must be cited
 wherever these results appear. It has the EEG and the heart, the respiration for a part of its
 participants and never the skin; its videos are educational. Its windows are cut inside each
 recording (one video); the recordings of one participant and session form one session. A batch
@@ -35,7 +35,7 @@ say what each addition is worth: the windows outside the trials, the exploration
 the external dataset.
 The output holds no value of a single participant or session.
 
-`run(..., isc=True)` (analysis/intersubject.py) adds a second term to the alignment of
+`run(..., isc=True)` (archive/analysis/intersubject.py) adds a second term to the alignment of
 `fusion_pre`: for each modality, the windows of two training participants who watch the same
 video are brought together, and those of different videos apart (`train_isc`).
 
@@ -118,7 +118,7 @@ def load_extra(folder: Path) -> list[dict]:
 def load_external(folder: Path) -> list[dict]:
     """Per participant and session of an external dataset: `pid` and the windows of the recorded modalities.
 
-    The files are those of analysis/bbbd.py; an empty column of the body table is a missing modality.
+    The files are those of archive/analysis/bbbd.py; an empty column of the body table is a missing modality.
     """
     folder, groups = Path(folder), {}
     for f in sorted(folder.glob("*.series.csv.gz")):
@@ -448,7 +448,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
     p.add_argument("--extra", required=True, help="output folder of the exploration set (cor.batch --series-only)")
-    p.add_argument("--external", required=True, help="output folder of analysis/bbbd.py")
+    p.add_argument("--external", required=True, help="output folder of archive/analysis/bbbd.py")
     p.add_argument("--split", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))

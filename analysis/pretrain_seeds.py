@@ -21,7 +21,7 @@ the output, so that an interrupted run resumes; these files are never committed.
 no value of a single participant or session.
 
 --isc trains `fusion_pre` alone, with the inter-subject term of analysis/pretrain.py; the seed files
-go next to the output named, no summary is written, and analysis/intersubject.py compares the sets.
+go next to the output named, no summary is written, and archive/analysis/intersubject.py compares the sets.
 
 --embeddings trains `fusion_pre` alone and keeps, in the seed files, the input of its regression in
 every fold, so that analysis/ranking.py can try another regression on the same encoders; no summary.
@@ -118,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
     p.add_argument("--pre-external", help="fusion_pre only, sessions of an external dataset added to its alignment "
-                                          "(the folder of analysis/pavlov.py or analysis/bbbd.py)")
+                                          "(the folder of archive/analysis/pavlov.py or archive/analysis/bbbd.py)")
     p.add_argument("--sigmoid", action="store_true",
                    help="fusion_pre only, the sigmoid loss of SigLIP (analysis/negatives.py)")
     p.add_argument("--cross-session", action="store_true",

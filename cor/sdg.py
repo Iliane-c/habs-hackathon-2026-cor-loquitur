@@ -1,7 +1,7 @@
 """Exploratory continuous EEG band-power series for the brain-heart SDG model, added after the confirmatory run.
 
 Written to `<stem>.sdg.csv.gz` (cor.batch --sdg-only), one row per second of the emotion-video
-segment; the frozen session tables are never touched. The model itself (analysis/sdg.py) is
+segment; the frozen session tables are never touched. The model itself (archive/analysis/sdg.py) is
 computed from these series and the session's R peaks (`<stem>.beats.npy`), so that its settings
 can change without downloading the recordings again.
 

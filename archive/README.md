@@ -1,0 +1,18 @@
+# archive/: closed questions
+
+Scripts of questions that were answered and that neither the delivered model, `reproduce/`, the
+article nor `stimulus/` needs any more. They are kept as they ran, with their tests, so that every result of
+[`docs/RESULTATS.md`](../docs/RESULTATS.md) can still be traced to its code.
+
+```bash
+python archive/analysis/<file>.py --help      # each docstring states its question and its rule
+python -m pytest archive/tests                # their tests (not in the default `python -m pytest`)
+```
+
+| Files | What they answered |
+|---|---|
+| `explore.py`, `clean_check.py`, `data_overview.py`, `multimodal_explore.py`, `repeats.py` | Exploration before the frozen split: the EEG setting chosen blind, the cardiac cleaning, the dataset |
+| `checks.py`, `counter.py`, `hep.py`, `heart_shape.py`, `exponents.py`, `coupling.py`, `sdg.py` | Further tests of H1 to H3 and of brain-heart coupling |
+| `bbbd.py`, `pavlov.py`, `openneuro_fetch.py` | External recordings for the alignment (BBBD, Pavlov et al. 2022): tested, not kept |
+| `ensemble.py`, `finetune.py`, `holdout.py`, `intersubject.py`, `scalp.py` | Changes of the multimodal model: tested, not kept |
+| `video_features.py` | Low-level features of the clips (luminance, motion, colour) |
