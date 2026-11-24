@@ -31,3 +31,15 @@ def test_a_missing_session_keeps_the_usual_path(tmp_path):
 def test_the_source_is_named_for_the_log(tmp_path):
     _session(tmp_path / "CURATED" / "P5", "P5", 1)
     assert locate.source_of(tmp_path, "P5", 1) == "CURATED"
+
+
+def test_the_data_folder_is_walked_once_for_many_missing_sessions(tmp_path, monkeypatch):
+    import os
+    _session(tmp_path / "ELSEWHERE" / "P7", "P7", 1)
+    walks = []
+    real = os.walk
+    monkeypatch.setattr(locate.os, "walk", lambda *a, **k: walks.append(1) or real(*a, **k))
+    for pid in ("P8", "P9", "P10"):
+        assert locate.session_folder(tmp_path, pid, 1) == tmp_path / "PREPROCESSED" / pid
+    assert locate.session_folder(tmp_path, "P7", 1) == tmp_path / "ELSEWHERE" / "P7"
+    assert len(walks) == 1
