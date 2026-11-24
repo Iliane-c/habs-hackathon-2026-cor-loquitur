@@ -238,9 +238,22 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         names: Sequence[str] = NAMES, keep: dict | None = None, isc: bool = False,
         keep_embeddings: bool = False, trainer: Callable | None = None, lag: int = 0,
         pretrained_heart: bool | str = False, exclude_overlap: bool = False, schedule: bool = False,
-        cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = ()) -> dict:
+        cross_session: bool = False, sigmoid: bool = False, pre_external: Sequence[dict] = (),
+        tta: Sequence[int] = (), peak_end: bool = False, keep_views: bool = False, transductive: bool = False, labelled: tuple | None = None) -> dict:
     """Cross-validated scores with the four alignments and their paired differences (see the module docstring).
 
+    `tta`: shifts in seconds (analysis/stack.py, thirty-first test); the input of every regression is
+    then the mean of the embeddings of the trial's window and of its windows moved by each shift (a moved
+    window that cannot be used is replaced by the trial's own), in training as in test. With `peak_end`
+    (thirty-fifth test), the input is instead the mean of the maximum over these windows and the last one.
+    `keep_views` (with `keep_embeddings`): `keep` also receives `emb_views_<model>`, per fold the raw
+    embeddings of each window (the trial's own, then each shift of `tta`), and `view_shifts`.
+    `transductive`: the alignment of `fusion_pre` also sees the recordings of the fold's test participants
+    (no rating of theirs is read; analysis/stack.py, thirty-second test).
+    `labelled`: (trials, sessions) of the exploration participants; with `keep_embeddings`, `keep` also
+    receives the input of every fold's regression for their scored trials (`emb_x_<model>`), their target,
+    participant and rating (`x_y`, `x_who`, `x_rating`), for analysis/stack.py (thirty-fourth test). The
+    probabilities of the run do not use them.
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
     receives the target, the participant and the probabilities of the scored trials (analysis/pretrain_seeds.py).
     `isc`: `fusion_pre` is trained with the inter-subject term (train_isc) on the videos of the training
@@ -337,6 +350,23 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             heart, has = source.trial_heart(trials, sessions)
             body = {"heart": heart}
         win, n_without_trace = {**win, **body}, int((scored & ~has).sum())
+    views = [win]
+    for d in tta:
+        assert not lag and pretrained_heart in (False, "body"), "the shifts go with fusion or the combined body"
+        moved = trials.assign(onset=trials.onset + d)
+        _, w, ok = all_windows(moved, sessions)
+        if pretrained_heart:
+            w = {**w, **source.trial_body(moved, sessions, w)[0]}
+        views.append({m: np.where(ok.reshape(-1, *[1] * (v.ndim - 1)), w[m], v) for m, v in win.items()})
+    if labelled is not None:
+        assert not tta and not lag, "the exploration trials go without shifts or lag"
+        tx, wx, ux = all_windows(*labelled)
+        if pretrained_heart:
+            wx = {**wx, **source.trial_body(tx, labelled[1], wx)[0]}
+        scored_x = ux & tx[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+        who_x = tx.participant_id.to_numpy()
+        inputs_x = {n: [] for n in names}
+    views_kept = {n: [] for n in names}
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]
     more = [dense_of(s) for s in extra]
     proba = {n: np.full(len(trials), np.nan) for n in names}
@@ -345,7 +375,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     for k in range(K_FOLDS):
         train, test = np.flatnonzero(scored & (fold != k)), np.flatnonzero(scored & (fold == k))
         pre = usable & (fold != k)
-        own = [d for f, d in dense if f is not None and f != k]
+        own = [d for f, d in dense if f is not None and (f != k or transductive)]
         data = {"fusion": [{m: torch.from_numpy(win[m][pre & (sess == s)]) for m in MODALITIES}
                            for s in pd.unique(sess[pre])],
                 "fusion_dense": own, "fusion_pre": own + more + list(pre_external),
@@ -361,11 +391,22 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
             else:
                 mixed = name == "fusion_bbbd" or (name == "fusion_pre" and len(pre_external))
                 enc = (train_mixed if mixed else train_encoders)(data[name], epochs, rng[name])
-            emb = embed(enc, win)
+            embs = [embed(enc, v) for v in views]
+            if peak_end:  # views: own, then the shifts; the last shift is the end
+                emb = {m: (np.max([e[m] for e in embs], axis=0) + embs[-1][m]) / 2 for m in embs[0]}
+            else:
+                emb = {m: np.mean([e[m] for e in embs], axis=0) for m in embs[0]}
             x = np.hstack([centre_rows(np.where(scored[:, None], emb[m], np.nan), who) for m in MODALITIES])
             proba[name][test] = _logistic(x, y, train, test)
             if keep_embeddings:
                 inputs[name].append(x[scored].astype("float32"))
+                if keep_views:
+                    views_kept[name].append(np.stack([np.hstack([e[m] for m in MODALITIES])[scored]
+                                                      for e in embs]).astype("float32"))
+                if labelled is not None:
+                    ex = embed(enc, wx)
+                    inputs_x[name].append(np.hstack([centre_rows(np.where(scored_x[:, None], ex[m], np.nan), who_x)
+                                                     for m in MODALITIES])[scored_x].astype("float32"))
             if name != "fusion":
                 torch.set_rng_state(state)               # the alignment of the next fold stays that of fusion.py
     rows = np.flatnonzero(scored)
@@ -382,6 +423,13 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})
+            if keep_views:
+                keep.update(view_shifts=np.array([0, *tta], float),
+                            **{f"emb_views_{n}": np.stack(v) for n, v in views_kept.items()})
+            if labelled is not None:
+                keep.update(x_y=tx.y.to_numpy(float)[scored_x], x_who=who_x[scored_x],
+                            x_rating=tx.arousal.to_numpy(float)[scored_x],
+                            **{f"emb_x_{n}": np.stack(v) for n, v in inputs_x.items()})
     return {"status": "complete", "exploratory": True, "window_s": [-PRE, POST], "step_s": STEP, "folds": K_FOLDS,
             "epochs": epochs, "n_sessions": len(sessions), "n_extra_sessions": len(extra),
             "n_extra_participants": len({s["pid"] for s in extra}),

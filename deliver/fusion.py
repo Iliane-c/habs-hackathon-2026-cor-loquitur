@@ -46,6 +46,7 @@ from inputs import MODALITIES, session_inputs, trial_windows  # noqa: E402
 MODEL_FILE = ROOT / "deliver" / "fusion_model.npz"
 STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/align.py)
 LAYERS = ("conv.0", "conv.2", "conv.4")
+PEAK_END_SHIFTS = (2, 4)    # s; the windows moved by these are read with the trial's own (deliver/combined.py)
 
 
 def _conv(x: np.ndarray, w: np.ndarray, b: np.ndarray, stride: int) -> np.ndarray:
@@ -75,17 +76,30 @@ def embed(weights: dict, win: dict) -> np.ndarray:
     return np.hstack([encode(weights, m, win[m]) for m in MODALITIES])
 
 
-def predict_windows(model: dict, win: dict, usable: np.ndarray, participants: np.ndarray) -> np.ndarray:
+def peak_end(weights: dict, views: list[dict]) -> np.ndarray:
+    """The peak-end summary of the embeddings of several windows of the same trials (the trial's own first,
+    then the moved ones, the last being the end): the mean of their maximum, dimension by dimension, and
+    of the last one (analysis/pretrain.py, thirty-fifth test of analysis/stack.py)."""
+    embs = [embed(weights, v) for v in views]
+    return (np.max(embs, axis=0) + embs[-1]) / 2
+
+
+def predict_windows(model: dict, win: dict, usable: np.ndarray, participants: np.ndarray,
+                    moved: list[dict] | None = None) -> np.ndarray:
     """Probability of the high class for every trial; NaN where the window is unusable. No rating used.
 
-    With `members` in the model, the mean of the probabilities of the members.
+    With `members` in the model, the mean of the probabilities of the members. With `moved` (the windows
+    of the same trials moved by PEAK_END_SHIFTS, an unusable one replaced by the trial's own), the input is
+    the peak-end summary of the trial's window and of these.
     """
     if "members" in model:
-        return np.mean([predict_windows(m, win, usable, participants) for m in model["members"]], axis=0)
+        return np.mean([predict_windows(m, win, usable, participants, moved) for m in model["members"]], axis=0)
     usable = np.asarray(usable, bool)
     p = np.full(len(usable), np.nan)
     if usable.any():
-        e = pd.DataFrame(embed(model, {m: win[m][usable] for m in MODALITIES}))
+        own = {m: win[m][usable] for m in MODALITIES}
+        e = pd.DataFrame(embed(model, own) if moved is None else
+                         peak_end(model, [own, *[{m: v[m][usable] for m in MODALITIES} for v in moved]]))
         e["participant_id"] = np.asarray(participants)[usable]
         x = centre(e, [c for c in e if c != "participant_id"]).drop(columns="participant_id").to_numpy(float)
         z = (x - model["scaler_mean"]) / model["scaler_scale"]
@@ -122,7 +136,8 @@ def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, ons
 
 
 def recording(data_dir: Path, pid: str, day: int) -> Path:
-    return Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
+    from cor.locate import session_folder
+    return session_folder(Path(data_dir), pid, day) / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
 
 
 def session_of(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray) -> dict:

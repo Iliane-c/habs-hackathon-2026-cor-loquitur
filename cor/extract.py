@@ -64,7 +64,8 @@ def extract_session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, se
     if source == "clean" and out_dir is None:
         raise ValueError("source='clean' requires out_dir (where <out_dir>/clean/ holds the .npz files)")
     t0 = time.time()
-    folder = Path(data_dir) / "PREPROCESSED" / pid
+    from cor.locate import session_folder
+    folder = session_folder(Path(data_dir), pid, day)
     meta = json.loads((folder / f"{pid}_day-{day}_metadata.json").read_text(encoding="utf-8"))
     if source == "clean":
         sess = load_session(Path(out_dir) / "clean" / f"{pid}_day-{day}.npz")

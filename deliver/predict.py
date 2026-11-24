@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "starting_notebooks"))
 from cor.extra import extra_session  # noqa: E402
 from cor.extract import extract_session, log_failure, read_labels  # noqa: E402
+from cor.locate import source_of  # noqa: E402
 from cor.peripheral import peripheral_session  # noqa: E402
 from deliver import combined, fusion  # noqa: E402
 from deliver import model as delivered  # noqa: E402
@@ -146,20 +147,26 @@ def load_combined(out_dir: Path, model_file: Path = combined.MODEL_FILE) -> tupl
         return None, None
 
 
-def body_session(encoders: dict, data_dir: Path, pid: str, day: int, s: dict, win: dict, onsets: np.ndarray
-                 ) -> tuple[dict, np.ndarray]:
-    """The windows of the combined model for one session (deliver/body.py)."""
+def body_session(encoders: dict, data_dir: Path, pid: str, day: int, s: dict, win: dict, onsets: np.ndarray,
+                 moved: Sequence[tuple[dict, np.ndarray]] = ()) -> tuple:
+    """The windows of the combined model for one session (deliver/body.py). With `moved` (pairs of windows and
+    onsets moved together), also the body windows of each, the heart read once."""
     from deliver import body
     try:
         hub = body.heart_embeddings(encoders, *body.read_ecg(fusion.recording(data_dir, pid, day)))
     except Exception:                                 # as at training: no trace, a heart window of zeros
         hub = None
-    return body.trial_windows(encoders, s, win, onsets, hub)
+    own = body.trial_windows(encoders, s, win, onsets, hub)
+    if not moved:
+        return own
+    return (*own, [body.trial_windows(encoders, s, w, o, hub)[0] for w, o in moved])
 
 
-def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windows: dict) -> np.ndarray:
+def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windows: dict,
+                     moved: Sequence[dict] = (), body_moved: Sequence[dict] = ()) -> np.ndarray:
     """Probability of the combined model for every row of `table`; NaN for the rows of a session without
-    its windows (deliver/combined.py; `body_windows` as `windows`, with the body read by deliver/body.py)."""
+    its windows (deliver/combined.py; `body_windows` as `windows`, with the body read by deliver/body.py).
+    `moved`, `body_moved`: one dict like `windows` per shift of fusion.PEAK_END_SHIFTS (empty: no peak-end)."""
     win, usable = assemble(table, windows)
     body_win, _ = assemble(table, body_windows)
     key = list(zip(table.participant_id, table.day))
@@ -167,7 +174,9 @@ def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windo
     if win is None or body_win is None or not mine.any():
         return np.full(len(table), np.nan)
     t = table.assign(session=[f"{p}_day-{d}" for p, d in key])
-    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine)
+    mv = [assemble(table, w)[0] for w in moved] if moved and body_moved else None
+    bmv = [assemble(table, w)[0] for w in body_moved] if mv else None
+    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine, mv, bmv)
     return np.where(mine, p, np.nan)
 
 
@@ -191,6 +200,8 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     features = list(dict.fromkeys([*m["features"], *(blend["features"] if blend else [])]))
     windows, fusion_failed, measures_failed = {}, [], []
     body_windows, combined_failed = {}, []
+    moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
+    body_moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     settings_file = ROOT / "config" / "settings_v1.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8"))["settings"] if settings_file.exists() else []
     labels = read_labels(data_dir)
@@ -198,9 +209,10 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     print(f"{len(sessions)} session(s) to predict", flush=True)
     stack, encoders = (None, None) if multimodal is None or not sessions else load_combined(
         out_dir, fusion_file.with_name(combined.MODEL_FILE.name) if combined_file is None else Path(combined_file))
-    if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features)):
+    if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features) - {combined.PLACE}):
         raise ValueError(f"the combined model needs measures the delivered one does not measure: {sorted(lack)}")
     found, failed = [], []
+    sources: dict[str, int] = {}
     for pid, day in sessions:
         try:
             try:
@@ -212,8 +224,9 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                 measures_failed.append(f"{pid}_day-{day}")
                 log_failure(out_dir, f"{pid}_day-{day}", f"measures {type(err).__name__}: {err}")
                 print(f"{pid}_day-{day}: measures FAILED {type(err).__name__}: {err}", flush=True)
-            found.append(t.drop(columns="onset"))
-            print(f"{pid}_day-{day}: ok", flush=True)
+            found.append(t)
+            sources[source_of(Path(data_dir), pid, day)] = sources.get(source_of(Path(data_dir), pid, day), 0) + 1
+            print(f"{pid}_day-{day}: ok ({source_of(Path(data_dir), pid, day)})", flush=True)
         except Exception as err:                      # one unreadable session must not stop the others
             failed.append(f"{pid}_day-{day}")
             log_failure(out_dir, f"{pid}_day-{day}", f"{type(err).__name__}: {err}")
@@ -238,8 +251,17 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
             continue
         try:
             markers, w, ok = windows[(pid, day)]
-            bw, _ = body_session(encoders, data_dir, pid, day, s, w, onsets)
-            body_windows[(pid, day)] = (markers, bw, ok)
+            pairs = []
+            if "peak_end" in stack["meta"]:
+                for d in fusion.PEAK_END_SHIFTS:         # an unusable moved window: the trial's own
+                    wd, okd = fusion.trial_windows(s, onsets + d)
+                    pairs.append(({m: np.where(okd.reshape(-1, *[1] * (v.ndim - 1)), wd[m], v) for m, v in w.items()},
+                                  onsets + d))
+            got = body_session(encoders, data_dir, pid, day, s, w, onsets, pairs)
+            body_windows[(pid, day)] = (markers, got[0], ok)
+            for d, (wd, _), bd in zip(fusion.PEAK_END_SHIFTS, pairs, got[2] if pairs else []):
+                moved[d][(pid, day)] = (markers, wd, ok)
+                body_moved[d][(pid, day)] = (markers, bd, ok)
         except Exception as err:                      # the delivered model answers for this session
             combined_failed.append(f"{pid}_day-{day}")
             log_failure(out_dir, f"{pid}_day-{day}", f"combined {type(err).__name__}: {err}")
@@ -250,9 +272,13 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     wanted = wanted[[*keys, "video"]].astype({"day": int, "start_marker": int}) if len(wanted) else \
         pd.DataFrame(columns=[*keys, "video"])
     measured = pd.concat(found, ignore_index=True) if found else pd.DataFrame(columns=[*keys, *features])
-    measured = measured.reindex(columns=[*keys, *features])
+    measured = measured.reindex(columns=[*keys, "onset", *features])
     table = wanted.merge(measured.astype({"day": int, "start_marker": int}), on=keys, how="left", validate="many_to_one")
     table[features] = table[features].astype(float)
+    table[combined.PLACE] = combined.place(table.onset.astype(float).to_numpy(),
+                                           [f"{p}_day-{d}" for p, d in zip(table.participant_id, table.day)])
+    onset = table.onset.astype(float).to_numpy()
+    table = table.drop(columns="onset")
     pred = delivered.predict(m, table) if len(table) else pd.DataFrame(
         columns=[*delivered.ID, "p_high_arousal", "high_arousal", "n_signals"])
     pred["model"] = np.where(pred.n_signals.to_numpy() > 0, "heart_eda", "none") if len(pred) else []
@@ -267,7 +293,9 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
         pred["p_high_arousal"] = np.where(ok, p, pred.p_high_arousal.to_numpy(float))
         pred["model"] = name
         if stack is not None and body_windows:
-            q = combined_answers(stack, table, windows, body_windows)
+            q = combined_answers(stack, table.assign(onset=onset), windows, body_windows,
+                                 [moved[d] for d in fusion.PEAK_END_SHIFTS if moved[d]],
+                                 [body_moved[d] for d in fusion.PEAK_END_SHIFTS if body_moved[d]])
             done = np.isfinite(q)
             pred["p_high_arousal"] = np.where(done, q, pred.p_high_arousal.to_numpy(float))
             pred["model"] = np.where(done, "combined", pred.model.to_numpy())
@@ -280,7 +308,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                "combined": None if stack is None else {k: stack["meta"].get(k) for k in
                                                        ("decision", "models", "then", "trained_on", "expected",
                                                         "encoders", "code_version")},
-               "combined_failed_sessions": combined_failed,
+               "data_sources": sources, "combined_failed_sessions": combined_failed,
                "fusion_failed_sessions": fusion_failed, "measures_failed_sessions": measures_failed,
                "n_trials_by_model": {k: int(v) for k, v in pred.model.value_counts().items()} if len(pred) else {},
                "n_sessions": len(sessions), "failed_sessions": failed, "n_trials": int(len(pred)),
