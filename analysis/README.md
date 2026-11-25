@@ -12,7 +12,7 @@ arousal model from the files below.
 
 | File | Question |
 |---|---|
-| `stack.py` | The delivered model: a mean of five models of different kinds, and the later changes tested against it |
+| `stack.py` | The score of the delivered model, a mean of five models of different kinds, and of each member (the changes tested against it: `archive/analysis/stack_variants.py`) |
 | `ceiling.py` | How much of a rating can any model predict? |
 | `components.py` | Does the body read the arousal everyone shares, or the person's own deviation? |
 | `readability.py` | Is how well a person can be read a stable trait across days? |

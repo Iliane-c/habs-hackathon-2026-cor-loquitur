@@ -16,3 +16,4 @@ python -m pytest archive/tests                # their tests (not in the default 
 | `bbbd.py`, `pavlov.py`, `openneuro_fetch.py` | External recordings for the alignment (BBBD, Pavlov et al. 2022): tested, not kept |
 | `ensemble.py`, `finetune.py`, `holdout.py`, `intersubject.py`, `scalp.py` | Changes of the multimodal model: tested, not kept |
 | `video_features.py` | Low-level features of the clips (luminance, motion, colour) |
+| `stack_variants.py` | The fifteenth to the forty-fourth changes tested against the delivered model, each with its rule (`analysis/stack.py` before 25 November 2026; `analysis/stack.py` now keeps only the delivered model) |

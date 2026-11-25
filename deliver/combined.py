@@ -7,32 +7,35 @@ the mean of four models, then a shift by the median of the session:
   body      the same alignment where the heart, the respiration and the skin are read first by the
             frozen pre-trained encoders (deliver/body.py) and the negatives come from every session of
             the batch except the same video; five members, two-class regression;
-  logistic  the regression on the 24 per-trial measures (`blend` of deliver/fusion.py);
+  logistic  the regression on the per-trial measures (`blend` of deliver/fusion.py; 19 since the eye
+            data was withdrawn on 25 November 2026, deliver/reweight_combined.py --no-eyes);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      p - median of the session + 0.5 (analysis/threshold.shift), no rating used.
+The tests of the changes below that are not in analysis/stack.py any more are in
+archive/analysis/stack_variants.py (named `variants` below).
 Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --position), the
 measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
 divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.
-Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --shrink), the shift is
+Since 21 November 2026 (decision of the author, no rule met: `variants` --shrink), the shift is
 shrunk by the size of the session, as batch-effect correction does (ComBat, Johnson et al. 2007):
 p - (m_part - 0.5) - n / (n + K) * (m_sess - m_part), m_part and m_sess the medians of the
 participant's and of the session's probabilities, n the trials of the session with a probability,
 K = 32, the value most chosen on seeds 6 to 10 (32, 16, 32, 16, 32); on seeds 1 to 5 the loop kept
 the full shift (K = 0) and the test gave -0.001 [-0.002 ; -0.000], on seeds 6 to 10 +0.002 [-0.001 ;
 +0.005].
-Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --smooth --fixed-smooth),
+Since 21 November 2026 (decision of the author, no rule met: `variants` --smooth --fixed-smooth),
 before the shift each mean probability is mixed with that of its neighbours in the session:
 0.9 * p + 0.1 * (mean p of the previous and next trial by onset, a neighbour more than 120 s away not
 used); the training ratings of consecutive trials correlate at 0.118. Test: 0.000 [-0.004 ; +0.003]
 (seeds 1 to 5) and +0.004 [-0.000 ; +0.007] (seeds 6 to 10), 0.1 taken from seeds 6 to 10. Without the
 onsets (`onset` missing), no smoothing.
-Since 22 November 2026 (decision of the author, no rule met: analysis/stack.py, thirty-fifth test), the
+Since 22 November 2026 (decision of the author, no rule met: `variants`, thirty-fifth test), the
 input of the regression of every `fusion` and `body` member is the peak-end summary of the embeddings
 (deliver/fusion.peak_end) of the trial's window and of the windows moved by +2 and +4 s (an unusable
 moved window replaced by the trial's own): the mean of their maximum and of the +4 s one. Test: +0.002
 [-0.005 ; +0.008] (seeds 1 to 5) and +0.002 [-0.005 ; +0.010] (seeds 6 to 10). Without the moved
 windows, the trial's own alone (a model without `peak_end` in `meta` never uses them).
-Since 24 November 2026 (decision of the author, no rule met: analysis/stack.py, forty-third test), a
+Since 24 November 2026 (decision of the author, no rule met: `variants`, forty-third test), a
 fifth model `jepa`: five members (seeds 1 to 5) whose encoders are trained, on the same recordings as
 those of `fusion`, by the joint-embedding predictive objective of analysis/jepa.py for 160 epochs (each
 modality's target embedding predicted from the others, no negatives), then the weighted two-class

@@ -10,7 +10,8 @@ out/reproduce/ (git-ignored, aggregate values only):
                                participants never seen in training (analysis/stack.py), seeds 1-5 and 6-10
                                (under "jepa_models"; "jepa" is the delivered mean of five)
 
-The three analyses below read the mean of the first four members (the fifth, jepa, adds +0.001):
+The three analyses below read the mean of the first four members (0.570 and 0.572; since the eye data
+was withdrawn, the fifth, jepa, lowers the score, see deliver/MODEL_CARD.md):
   readability.json             is the readability of a participant stable across days?
                                (analysis/readability.py, with its replication on the exploration participants)
   ceiling.json                 how much of a rating is predictable at all (analysis/ceiling.py)
@@ -53,6 +54,8 @@ def main() -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     common = ["--sessions", a.sessions, "--split", a.split]
+    for cache in ("readability.proba.npy", "components_new.proba.npy"):
+        (out / cache).unlink(missing_ok=True)      # never reuse probabilities of an earlier model
 
     for name, fusion, body, jepa in (("score", a.fusion, a.body, a.jepa),
                                      ("score_new", a.fusion_new, a.body_new, a.jepa_new)):
