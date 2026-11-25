@@ -93,8 +93,8 @@ stimulus/   the stimulus module: what in a clip carries its arousal
 cor/        extraction library (BDF reading, trials, 1/f fits, cardiac cleaning, batching)
 config/     frozen split, settings and cleaning subset (do not edit)
 tests/      tests of everything above (python -m pytest)
-archive/    scripts of closed questions, kept with their tests so every result stays traceable
-docs/       RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), journal/ (work notes)
+archive/    scripts of closed questions and the work notes, kept so every result stays traceable
+docs/       RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), the guidelines and the dataset paper
 ```
 
 ## Reproduce

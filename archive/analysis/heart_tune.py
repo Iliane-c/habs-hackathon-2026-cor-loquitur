@@ -1,9 +1,9 @@
 """The pre-trained encoder of the heart with its last layers trained again (fine-tuning). EXPLORATORY.
 
-    python analysis/heart_tune.py cache --ecg out/ecg --weights out/hubert_ecg --out out/ecg_layers
+    python archive/analysis/heart_tune.py cache --ecg out/ecg --weights out/hubert_ecg --out out/ecg_layers
     python analysis/pretrain_seeds.py ... --heart-encoder out/ecg_emb --heart-tuned out/ecg_layers
         --weights out/hubert_ecg --out out/confirmation/pretrain_seeds_tuned.json
-    python analysis/heart_tune.py compare --base out/confirmation/pretrain_seeds
+    python archive/analysis/heart_tune.py compare --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_tuned --out out/confirmation/variant_tuned.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory.
@@ -44,7 +44,7 @@ import pandas as pd
 import torch
 from torch import nn
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402

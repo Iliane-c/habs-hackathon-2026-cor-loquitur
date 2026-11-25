@@ -2,10 +2,10 @@
 
     python analysis/pretrain_seeds.py ... --heart-encoder out/ecg_emb --heart-tuned out/ecg_layers
         --weights out/hubert_ecg --body-encoder out/mantis --out out/confirmation/pretrain_seeds_body_tuned.json
-    python analysis/body_tune.py --base out/confirmation/pretrain_seeds
+    python archive/analysis/body_tune.py --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_body_tuned --out out/confirmation/variant_body_tuned.json
     python analysis/pretrain_seeds.py ... (as above) --lora 4 --out out/confirmation/pretrain_seeds_body_lora.json
-    python analysis/body_tune.py --lora --base out/confirmation/pretrain_seeds
+    python archive/analysis/body_tune.py --lora --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_body_lora --out out/confirmation/variant_body_lora.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory.
@@ -13,11 +13,11 @@ analysis/body_encoders.py kept the three body encoders frozen: the heart by HuBE
 al. 2024, medRxiv, doi:10.1101/2024.11.14.24317328; weights `Edoardo-BS/hubert-ecg-base`, CC BY-NC
 4.0), the respiration and the skin by Mantis (Feofanov et al. 2025, arXiv:2502.15637; weights
 `paris-noah/Mantis-8M`, Apache-2.0). Here the last LAYERS layers of each are trained with the
-alignment, after the head: the setting of analysis/heart_tune.py (LAYERS, HEAD_FIRST, LR), applied
+alignment, after the head: the setting of archive/analysis/heart_tune.py (LAYERS, HEAD_FIRST, LR), applied
 to the three. The weights are never committed and cited at every use.
 
 What is trained. The inputs are those of analysis/body_encoders.py: the heart from the cached
-output of its frozen layers (analysis/heart_tune.py), the respiration and the skin from their
+output of its frozen layers (archive/analysis/heart_tune.py), the respiration and the skin from their
 windows, stretched and read by Mantis (one copy per modality). Each output is centred and scaled
 with the mean and the deviation that the frozen encoder gives in the session, so the model starts
 as the frozen one. During the first HEAD_FIRST of the epochs only the small encoders are trained;
@@ -53,7 +53,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402

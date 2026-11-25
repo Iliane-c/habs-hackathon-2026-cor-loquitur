@@ -1,10 +1,11 @@
-# Résultats chiffrés (au 19 novembre 2026)
+# Résultats chiffrés (du 11 au 25 novembre 2026)
 
 Ce document rassemble les chiffres importants des fichiers de résultats de `out/confirmation/` et de
 `out/faced/`, qui restent hors du dépôt. Il ne contient que des valeurs agrégées : aucune valeur d'un
 participant, d'une session ou d'un essai isolé.
 
-**C'est un document d'analyse : il n'est pas destiné à être commité.**
+Chaque résultat est noté avec sa règle de décision, écrite avant le calcul ; le README principal et
+`reproduce/README.md` en donnent l'essentiel en anglais.
 
 Lecture :
 - **Confirmatoire** : H1 à H3, testées une seule fois le 11/11, code figé au commit `faa3815`.

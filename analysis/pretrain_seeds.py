@@ -32,10 +32,10 @@ seed files go next to the output named, no summary is written, and analysis/vari
 --heart-encoder trains `fusion_pre` alone with the heart of a frozen pre-trained encoder: the folder of
 the embeddings of analysis/heart_encoder.py; analysis/heart_encoder.py compares. With --heart-tuned (the
 folder of `heart_tune.py cache`) and --weights, the last layers of that encoder are trained too
-(analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
+(archive/analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
 encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares);
 --body-encoder alone keeps our heart encoder. With --heart-tuned and --body-encoder, the last layers of the
-three body encoders are trained (analysis/body_tune.py, which compares); with --lora, adapters of that rank
+three body encoders are trained (archive/analysis/body_tune.py, which compares); with --lora, adapters of that rank
 are trained in those layers instead.
 
 --exclude-overlap trains `fusion_pre` alone with overlapping windows of a session left out of the
@@ -113,7 +113,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--embeddings", action="store_true", help="fusion_pre only, the inputs of its regression kept")
     p.add_argument("--variant", choices=variants.NAMES, help="fusion_pre only, with a change of analysis/variants.py")
     p.add_argument("--heart-encoder", help="fusion_pre only, folder of the embeddings of analysis/heart_encoder.py")
-    p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of analysis/heart_tune.py cache")
+    p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of archive/analysis/heart_tune.py cache")
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
@@ -180,6 +180,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if a.pre_external:
             print(f"{len(pre_external)} external sessions", flush=True)
         if a.heart_tuned:
+            sys.path.insert(0, str(ROOT / "archive" / "analysis"))   # fine-tuned encoders, tested, not kept
             import heart_tune
             from heart_encoder import load_model
             n = [heart_tune.attach(group, a.heart_encoder, a.heart_tuned) for group in (sessions, extra)]

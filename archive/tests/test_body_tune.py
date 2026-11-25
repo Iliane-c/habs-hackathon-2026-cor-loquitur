@@ -10,6 +10,8 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
 architecture = pytest.importorskip("mantis.architecture")
 sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "tests"))
 import body_encoders  # noqa: E402
 import pretrain  # noqa: E402
 from body_encoders import GENERAL, SIZE, embedder  # noqa: E402

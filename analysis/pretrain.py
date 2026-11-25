@@ -268,9 +268,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     `pretrained_heart`: the heart windows are those of analysis/heart_encoder.py (each session carries its
     embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
     of the plain run. `keep` then receives `n_without_trace`. `pretrained_heart="tuned"`: the windows are
-    those of analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
+    those of archive/analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
     respiration and the skin are those of analysis/body_encoders.py; `"general"`: the respiration and the skin
-    only, the heart stays ours; `"body_tuned"`: the windows of analysis/body_tune.py, with its `trainer`.
+    only, the heart stays ours; `"body_tuned"`: the windows of archive/analysis/body_tune.py, with its `trainer`.
     `exclude_overlap`: overlapping windows of a session are not negatives of each other in the alignment
     (analysis/negatives.py). `schedule`: the step of the alignment rises then follows a cosine, with a stronger
     weight decay (fusion.train_encoders). `cross_session`: the negatives of a window come from every session of

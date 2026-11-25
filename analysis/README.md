@@ -40,6 +40,6 @@ arousal model from the files below.
 | `heart_raw.py`, `heart_encoder.py`, `body_encoders.py` | The frozen pre-trained encoders: HuBERT-ECG for the heart, Mantis for breathing and skin |
 | `decode.py` | Per-trial measures with every leak closed, and the video-identity reference (0.697) |
 
-The other files (`blend.py`, `body_tune.py`, `heart_tune.py`, `lora.py`, `longer.py`, `negatives.py`,
-`ranking.py`, `threshold.py`, `variants.py`) are changes of the model that were tested and not kept;
-they stay here because the files above import them.
+The other files (`blend.py`, `longer.py`, `negatives.py`, `ranking.py`, `threshold.py`, `variants.py`)
+hold changes of the model that were tested and not kept, next to helpers the files above and `deliver/`
+import (the seed-file loader, the session shift, the pairwise regression of the fallback model).

@@ -10,6 +10,8 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
 pytest.importorskip("mantis.architecture")
 sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "tests"))
 import pretrain  # noqa: E402
 from body_tune import LORA_TARGETS, compare, dense_with, trainer  # noqa: E402
 from fusion import MODALITIES  # noqa: E402

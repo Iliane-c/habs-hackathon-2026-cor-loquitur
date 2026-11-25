@@ -9,6 +9,8 @@ from conftest import ROOT
 torch = pytest.importorskip("torch")
 transformers = pytest.importorskip("transformers")
 sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "analysis"))
+sys.path.insert(0, str(ROOT / "archive" / "tests"))
 import heart_tune  # noqa: E402
 import pretrain  # noqa: E402
 from fusion import MODALITIES, all_windows  # noqa: E402
