@@ -36,7 +36,7 @@ of seeds (circles, squares). The video identity is a reference, never an input o
 
 ## The hypotheses, tested once
 
-Written and frozen on 11 November 2026, then tested once on 253 people never looked at before.
+Written and frozen before any result, then tested once on 253 people never looked at before.
 β is the change of the EEG 1/f exponent per rating point, within each person.
 
 | | Hypothesis | Result | Decision |
@@ -96,7 +96,7 @@ r = 0.96.
   independent sets of seeds; 44 were tested, most did not.
 - **Corrected for the number of tests**: of 371 exploratory tests with a p-value, the 26 that survive Holm's correction
   over all of them are the ones to trust.
-- **The video is never an input**, nor, since the organisers asked on 25 November 2026, the eye data
+- **The video is never an input**, nor, at the organisers' request, the eye data
   (gaze and pupil are not aligned with the other signals); no value of a single participant leaves the
   data.
 

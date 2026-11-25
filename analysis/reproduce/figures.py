@@ -180,8 +180,8 @@ def two_parts_figure(res: dict, path: Path) -> None:
     axes[1].plot([], [], "o", color=MUTED, label="follows this part (its rule)")
     axes[1].plot([], [], "o", color=MUTED, markerfacecolor=SURFACE, label="does not")
     axes[1].legend(loc="upper right", frameon=False, fontsize=7, labelcolor=INK)
-    fig.text(0.01, 0.01, "* Kept as registered in Q3; the organisers reported the eye data misaligned "
-             "(25 November 2026), so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
+    fig.text(0.01, 0.01, "* Kept as registered in Q3; the organisers reported the eye data misaligned, "
+             "so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)
