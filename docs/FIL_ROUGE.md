@@ -29,6 +29,13 @@ Un test d'équivalence le borne : s'il existe, cet effet est sous r = 0,03, moit
 **Précaution sur H3** : il n'est pas contrôlé pour le muscle. Dans un test exploratoire du couplage,
 retirer l'EMG en enlève l'essentiel (`RESULTATS.md`, section 6). Ne pas le présenter sans cette nuance.
 
+**Perspective (hypothèse, pas résultat)** : la part de la personne vient sans doute de son histoire. Le
+vécu entraîne le cerveau à prédire, comme un modèle appris (codage prédictif, Seth ; émotion construite,
+Barrett). Cette histoire agit par une évaluation dans des réseaux précis, que nos mesures globales sur 10 s
+captent mal. Les données n'ont que l'âge et le genre : de futurs jeux devraient mesurer ce vécu
+(questionnaires, intéroception, familiarité avec les thèmes). Rappel : la moitié de cette part est du bruit
+de notation.
+
 ## Les figures, dans l'ordre du récit
 
 Toutes sont dans `analysis/reproduce/figures/` et se redessinent avec `python analysis/reproduce/figures.py`.
@@ -51,6 +58,7 @@ numérotent pas de la même façon.
 | Le stimulus | Ce que la vidéo montre fixe sa part | r = 0,66 ; CLIP sans entraînement r = 0,78 |
 | Les deux parts | Le corps et le modèle lisent la part de la vidéo | modèle +0,19 contre +0,04 ; définitions d'accord à 0,96 |
 | Limites | Bruit de l'exposant, yeux retirés, cohortes, H3 non contrôlé pour le muscle | fidélité de l'exposant ≈ 0,24 |
+| Perspectives | La part de la personne, trace de son histoire ; mesurer ce vécu | âge et genre seulement dans les données |
 
 ## Minutage de la vidéo (10 minutes)
 

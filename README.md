@@ -168,6 +168,14 @@ The model's findings and the files they need: [`analysis/reproduce/README.md`](a
 - The body's link with the clip may partly come from its light and sound, to which the heart and skin
   can respond without emotion; the stimulus module checks this.
 
+## Outlook
+
+A hypothesis, not a result: the person's part likely comes from their own history. Experience trains the
+brain to predict, much like a learned model (predictive processing, Seth; constructed emotion, Barrett),
+and acts through appraisal in specific networks that our global 10-second measures barely see. The data
+hold only age and gender; future datasets should measure that history (questionnaires, interoception,
+familiarity with the clips' themes). About half of the person's part is also rating noise.
+
 ## Data and ethics
 
 Pseudonymised human neurophysiological data, used under the HABS data use agreement: no
