@@ -17,7 +17,7 @@ We answer it in two steps:
 
 ## In short
 
-- **Brain and heart move together.** When a person's heart speeds up during a clip, the steepness of
+- **Brain and heart move together.** What it means is that when a person's heart speeds up during a clip, the steepness of
   their EEG spectrum rises with it, beyond what the clip itself imposes. This is our most solid result.
 - **The brain's direct link with arousal is tiny and does not replicate.** It holds in HABS and survives
   the control of cardiac artefacts, but is absent from an independent dataset (FACED).
