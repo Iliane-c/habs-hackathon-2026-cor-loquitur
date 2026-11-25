@@ -13,14 +13,16 @@ Le corps et notre modèle lisent cette part, très peu celle de la personne. Le 
 directement (H1, petit et non répliqué), mais il bouge avec le cœur à l'intérieur de chaque personne, au-delà
 de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouvons.
 
-## Les quatre figures, dans l'ordre du récit
-
-1. **Figure 3** (`hypotheses.png`) : H1 et ses contrôles cardiaques, FACED, H3 contre son nul.
-2. **Figure 1** (`score.png`) : le modèle, 0,567 / 0,565, entre le hasard, la vidéo (0,697) et le plafond (0,75).
-3. **Figure 4** (`two_parts.png`) : chaque signal et le modèle sur les deux parts. C'est la figure du fil.
-4. **Figure 2** (`shared_personal.png`) : la même conclusion pour le modèle, sur les deux séries de graines.
+## Les figures, dans l'ordre du récit
 
 Toutes sont dans `analysis/reproduce/figures/` et se redessinent avec `python analysis/reproduce/figures.py`.
+Elles sont nommées par leur fichier, car le README principal et `analysis/reproduce/README.md` ne les
+numérotent pas de la même façon.
+
+1. `hypotheses.png` : H1 et ses contrôles cardiaques, FACED, H3 contre son nul.
+2. `score.png` : le modèle, 0,567 / 0,565, entre le hasard, la vidéo (0,697) et le plafond (0,75).
+3. `two_parts.png` : chaque signal et le modèle sur les deux parts. C'est la figure du fil.
+4. `shared_personal.png` (en réserve) : la même conclusion pour le modèle, sur les deux séries de graines.
 
 ## Plan de l'article
 
@@ -39,10 +41,10 @@ Toutes sont dans `analysis/reproduce/figures/` et se redessinent avec `python an
 | Temps | Contenu | Support |
 |---|---|---|
 | 0:00 – 1:00 | La question et les deux parts, sur un exemple de vidéo | une note coupée en deux |
-| 1:00 – 3:00 | H1 à H3 : le cerveau, le cœur, la réplication | figure 3 |
-| 3:00 – 5:00 | Le modèle livré et sa règle des deux séries de graines | figure 1 |
+| 1:00 – 3:00 | H1 à H3 : le cerveau, le cœur, la réplication | `hypotheses.png` |
+| 3:00 – 5:00 | Le modèle livré et sa règle des deux séries de graines | `score.png` |
 | 5:00 – 7:00 | Le stimulus : ce que montre la vidéo | chiffres du module stimulus |
-| 7:00 – 9:00 | Les deux parts : qui lit quoi | figure 4 |
+| 7:00 – 9:00 | Les deux parts : qui lit quoi | `two_parts.png` |
 | 9:00 – 10:00 | Ce que cela veut dire, et les limites | une phrase par résultat |
 
 ## Les mots à garder partout

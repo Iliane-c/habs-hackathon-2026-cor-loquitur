@@ -25,19 +25,14 @@ We answer it in two steps:
 - **Arousal can be predicted for new people, modestly.** Our model reaches a balanced accuracy of
   **0.57** (chance 0.5), in line with the literature. Knowing which clip was shown gives 0.70; a
   perfect predictor of the reliable part of a rating would reach about 0.75.
-- **Why it stops there: the body reads what the clip makes everyone feel**, much less what is personal
-  to each viewer. And what the clip shows and plays predicts how intense it feels, even for themes
-  never seen (r = 0.66, stimulus module).
+- **Why it stops there: the body reads the clip's part of arousal**, what the clip makes everyone feel,
+  much less the person's own part (figure 3). And what the clip shows and plays predicts how intense it
+  feels, even for themes never seen (r = 0.66, [`stimulus/`](stimulus/README.md)).
 
 ![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
 
 *Figure 1. Our model and its five members on people never seen in training, with two independent sets
 of seeds (circles, squares). The video identity is a reference, never an input of the model.*
-
-![The model's prediction correlates 0.26 with the arousal everyone shares and 0.06 with the personal deviation](analysis/reproduce/figures/shared_personal.png)
-
-*Figure 2. Each rating split into the arousal the clip gives everyone (the mean rating of the other
-viewers) and the person's own deviation from it. The model follows the first, barely the second.*
 
 ## The hypotheses, tested once
 
@@ -53,7 +48,7 @@ Written and frozen on 11 November 2026, then tested once on 253 people never loo
 
 ![H1 and its cardiac controls, the replication on FACED, and H3 against its null](analysis/reproduce/figures/hypotheses.png)
 
-*Figure 3. Left: H1 holds before and after the heart's electrical field is cleaned out of the EEG.
+*Figure 2. Left: H1 holds before and after the heart's electrical field is cleaned out of the EEG.
 Middle: in standardised units, it is absent from FACED. Right: within a person, the EEG exponent
 follows heart-rate change (blue) far more than when one person's brain is paired with the heart of
 another who watched the same clip (grey, 200 pairings).*
@@ -66,14 +61,10 @@ project answers the same question, *what reads which part?*
 
 ![Each signal and the delivered model on the clip's part and on the person's part of arousal](analysis/reproduce/figures/two_parts.png)
 
-*Figure 4. Six signals and our model passed through the same regression, within each person. Skin
+*Figure 3. Six signals and our model passed through the same regression, within each person. Skin
 conductance and breathing follow the clip's part; no signal follows the person's part; the model reads
-the clip's part five times more than the person's. Brain-heart coupling (H3), by contrast, is personal.*
-
-- **What a clip shows sets its part**: its content predicts how arousing it is for themes never seen
-  (r = 0.66, [`stimulus/`](stimulus/README.md)).
-- **The body and the model read that part**, much less the person's.
-- **The brain and the heart move together within a person**, beyond what the clip imposes (H3).
+the clip's part five times more than the person's. Brain-heart coupling (H3), by contrast, is personal:
+it vanishes when one person's brain is paired with another viewer's heart (figure 2).*
 
 The same function splits the ratings everywhere (`clip_part`, `stimulus/targets.py`); its two definitions,
 the clip's mean among the exploration viewers or among the other confirmation viewers, agree at

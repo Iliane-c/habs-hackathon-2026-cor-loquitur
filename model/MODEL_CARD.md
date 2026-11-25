@@ -103,10 +103,11 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 - **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
   sibling videos of the same theme correlate at 0.53 across days). The video identity explains 34 % of
   the variance; the model 4 %.
-- **Shared or personal?** Split into the part shared by everyone (the mean rating of the video among the
-  other participants) and the participant's own deviation from it, the model's prediction correlates
-  0.26 with the shared part and 0.06 with the personal part (seeds 1–5; 0.25 and 0.07 on seeds 6–10). **The body reads mostly
-  what the content makes everyone feel.**
+- **The clip's part or the person's part?** Split into the clip's part (the mean rating of the video among
+  the other participants) and the person's part (their own deviation from it), the model's prediction
+  correlates 0.26 with the clip's part and 0.06 with the person's part (seeds 1–5; 0.25 and 0.07 on seeds
+  6–10). **The body reads mostly what the content makes everyone feel**, as do the skin and breathing
+  signals alone (figure 4 of `analysis/reproduce/README.md`).
 - **Is readability a trait?** How closely a person's ratings follow the model was not stable from one
   day to the next (−0.18 [−0.42 ; +0.07], 57 participants; replication on 17 exploration participants
   +0.44 [−0.07 ; +0.80]). With a few dozen trials per session, a modest stability cannot be shown or
@@ -124,7 +125,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 - **Small gains.** The decisions above were not shown to help; the real performance on new people may
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowers the cross-validated score, by an
   amount whose interval excludes zero on seeds 6 to 10; it was kept by decision of the author.
-- **The shared part may include physical properties of the videos** (brightness, sound) to which the
+- **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
 - **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.

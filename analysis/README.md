@@ -6,7 +6,8 @@ docstring; `python analysis/<file>.py --help` lists its options. The results are
 here needs any more are in [`archive/`](../archive/README.md).
 
 **Start with** [`analysis/reproduce/`](reproduce/README.md): one command reruns the four main findings on the
-arousal model from the files below.
+arousal model from the files below, and `two_parts.py` puts every signal and the model on the
+clip's part and the person's part of arousal, the thread of the project.
 
 ## The four findings on the arousal model
 

@@ -15,9 +15,9 @@
 2. **Ceiling.** About half of a centred rating is reliable (two sibling videos of a theme correlate at
    0.53 across days); a perfect predictor of that part would reach about **0.75**. The video identity
    explains 34 % of the variance of a rating; the model 4 %.
-3. **What the body reads.** The model's prediction correlates **0.26** with the arousal a video gives
-   everyone and **0.06** with the person's own deviation from it (0.25 and 0.07 on seeds 6–10): the
-   body reads mostly the shared part.
+3. **What the body reads.** The model's prediction correlates **0.26** with the clip's part of arousal,
+   what a video gives everyone, and **0.06** with the person's part, their own deviation from it (0.25 and
+   0.07 on seeds 6–10): the body reads mostly the clip's part (figure 4 below adds every signal).
 4. **No stable "readability".** How closely a person's ratings follow the model is not stable from one
    day to the next (−0.18 [−0.42 ; +0.07], 57 participants; +0.44 [−0.07 ; +0.80] on 17 exploration
    participants); with a few dozen trials per session a modest stability can be neither shown nor
@@ -30,10 +30,10 @@ independent sets of training seeds. Dashed lines: chance, the video identity (a 
 input) and the ceiling of a perfect predictor of the reliable part of a rating (grey band: its 95 %
 interval).*
 
-![Correlation of the model's prediction with the shared and the personal part of arousal](figures/shared_personal.png)
+![Correlation of the model's prediction with the clip's part and the person's part of arousal](figures/shared_personal.png)
 
-*Figure 2. The centred rating of each trial split into the arousal shared by everyone (mean rating of
-the video among the other participants) and the personal deviation from it. The video only splits the
+*Figure 2. The centred rating of each trial split into the clip's part (mean rating of the video among
+the other participants) and the person's part, their deviation from it. The video only splits the
 rating after the fact; it is never a model input.*
 
 ## The hypotheses H1 to H3

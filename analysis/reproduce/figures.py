@@ -75,7 +75,7 @@ def score_figure(score: dict, score_new: dict, ceiling: dict, video: dict, path:
 
 def shared_personal_figure(comp: dict, path: Path) -> None:
     sets = [("seeds_1_5", "seeds 1–5"), ("seeds_6_10", "seeds 6–10")]
-    parts = [("r_shared", "arousal shared by everyone", BLUE), ("r_personal", "personal deviation from it", ORANGE)]
+    parts = [("r_shared", "the clip's part (what everyone feels)", BLUE), ("r_personal", "the person's part", ORANGE)]
     fig, ax = plt.subplots(figsize=(6.4, 2.6), facecolor=SURFACE)
     _style(ax)
     h = 0.34
