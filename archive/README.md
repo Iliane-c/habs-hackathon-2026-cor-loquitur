@@ -10,7 +10,9 @@ python -m pytest archive/tests                # their tests (not in the default 
 ```
 
 `journal/` holds the work notes written along the project (in French): the decisions as they were taken,
-before `docs/RESULTATS.md` recorded them.
+before `docs/RESULTATS.md` recorded them, and the full text of two parts that `docs/` now sums up:
+the 44 tests of the model (`RESULTATS_MODELE_DETAIL.md`) and the literature behind them
+(`ETAT_DE_L_ART_MODELE_DETAIL.md`).
 
 | Files | What they answered |
 |---|---|

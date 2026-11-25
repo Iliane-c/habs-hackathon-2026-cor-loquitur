@@ -94,8 +94,9 @@ stimulus/       the stimulus module: what in a clip carries its arousal
 config/         frozen split, settings and cleaning subset (do not edit)
 tests/          tests of everything above (python -m pytest)
 archive/        closed questions and the work notes, kept so every result stays traceable
-docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), the guidelines, the dataset paper
-  starter_kit/  the organisers' sample recording (P001, day 1) and starting notebooks
+docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), both in French
+  starter_kit/  from the organisers: guidelines, dataset paper and description, platform guide,
+                a sample recording (P001, day 1) and starting notebooks
 ```
 
 ## Reproduce

@@ -9,7 +9,7 @@
 Run after the one-shot confirmatory analysis: every number here is exploratory.
 analysis/heart_encoder.py kept HuBERT-ECG frozen (Coppola et al. 2024, medRxiv,
 doi:10.1101/2024.11.14.24317328; weights `Edoardo-BS/hubert-ecg-base`, CC BY-NC 4.0: non-commercial,
-never committed, cited at every use). Part 13 of docs/ETAT_DE_L_ART.md: a frozen encoder is rarely
+never committed, cited at every use). Part 13 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md: a frozen encoder is rarely
 enough, and training all of it at once harms it. Here its last LAYERS layers are trained with the
 alignment, after the head.
 

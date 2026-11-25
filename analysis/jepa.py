@@ -1,7 +1,7 @@
 """A joint-embedding predictive objective for the alignment encoders (forty-second test). EXPLORATORY.
 
 The rule, the choices and their sources are in the docstring of analysis/stack.py ("A joint-embedding
-predictive member") and in part 17 of docs/ETAT_DE_L_ART.md. Everything of fusion.train_encoders is kept
+predictive member") and in part 17 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md. Everything of fusion.train_encoders is kept
 (encoders, batches, AdamW 1e-3, weight decay 1e-4, epochs) except the objective: each modality m has a
 target encoder, an exponential moving average of its encoder, and a predictor that reads the mean of the
 other modalities' embeddings of the same window and predicts the target embedding of m; the loss is the

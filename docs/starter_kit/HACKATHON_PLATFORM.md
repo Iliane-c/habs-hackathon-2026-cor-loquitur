@@ -27,7 +27,7 @@ All free, all quick. Make them before anything else.
 | **Copy this repo** | **Use this template** → *Create a new repository*. Call it anything, public or private. |
 | **Join Slack** | Accept the invitation we email you. Mentors, announcements and everyone else are there. Nothing to find: if it has not arrived, ask us. |
 | **DM `@HABS Bot` your repo** | Send your repo link, or `your-name/your-repo`. One message per team. Your **team key** and **results link** come back in that DM. Tell us even if you never plan to use a GPU: it is also how we know where your results belong. |
-| **Paste the key** | In [`.github/workflows/submit.yml`](../.github/workflows/submit.yml), replace `PASTE-YOUR-TEAM-KEY-HERE`, keeping the quotes. Only needed for GPU runs. |
+| **Paste the key** | In [`.github/workflows/submit.yml`](../../.github/workflows/submit.yml), replace `PASTE-YOUR-TEAM-KEY-HERE`, keeping the quotes. Only needed for GPU runs. |
 
 > **Do not rename or move the repository afterwards.** Your key is bound to its exact
 > address, so renaming it silently breaks GPU runs. If you must, tell `@HABS Bot` and
@@ -35,13 +35,13 @@ All free, all quick. Make them before anything else.
 
 ## 2 · The data
 
-📖 **[DATASET.md](../DATASET.md)** — 355 participants, three tasks, EEG with ECG, skin
+📖 **[DATASET.md](DATASET.md)** — 355 participants, three tasks, EEG with ECG, skin
 conductance, respiration, gaze and pupil size, plus trial labels.
 **Read it before you write anything.**
 
 |   |   |
 | - | - |
-| [`docs/starter_kit/sample/`](starter_kit/sample) | P001, day 1 — already here. Enough to write code against. |
+| [`docs/starter_kit/sample/`](sample) | P001, day 1 — already here. Enough to write code against. |
 | [🤗 the full dataset](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion) | Pull what you want onto your own machine: one file, one folder, or all 351 GB. |
 | `/data` | The whole dataset, mounted read-only on the GPU. Nothing to download. |
 
@@ -63,7 +63,7 @@ This download is for working on your own machine. A GPU run needs none of it —
 
 ## 3 · Your code
 
-[`process.py`](../process.py) is the only file you have to change.
+[`process.py`](../../process.py) is the only file you have to change.
 
 ```python
 def process(data_dir: Path, out_dir: Path) -> None:
@@ -72,9 +72,9 @@ def process(data_dir: Path, out_dir: Path) -> None:
 We call it once. `data_dir` is the dataset root, read-only and identical for every
 team. Everything you write into `out_dir` is kept and is yours.
 
-Put dependencies in [`requirements.txt`](../requirements.txt) — CUDA and PyTorch are
+Put dependencies in [`requirements.txt`](../../requirements.txt) — CUDA and PyTorch are
 already in the image. For examples and setup instructions, see the
-[starting notebooks](starter_kit/starting_notebooks/README.md).
+[starting notebooks](starting_notebooks/README.md).
 
 ## 4 · Run it on your machine
 

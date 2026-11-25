@@ -714,7 +714,7 @@ tests/stimulus/   synthetic clips and tables with known answers
 - Detenber, B. H., Simons, R. F., & Bennett, G. G. (1998). Roll 'em!: The effects of picture motion
   on emotional responses. *Journal of Broadcasting & Electronic Media*, 42(1), 113–127.
 - Gerster et al. (2026), on stimulus recognition inflating emotion decoding in FACED; cited by the
-  dataset paper (`docs/Dataset_Paper.pdf`, Introduction).
+  dataset paper (`docs/starter_kit/Dataset_Paper.pdf`, Introduction).
 - Hasler, D., & Süsstrunk, S. (2003). Measuring colourfulness in natural images. *Proc. SPIE* 5007.
 - Pansara, Z., et al. (2025). Quantifying emotional arousal through pupillary response: isolating
   the luminosity effect. arXiv:2504.13886.

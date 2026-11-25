@@ -79,8 +79,8 @@ groups, and each group is predicted by models trained on the others.
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Forty variants were tested this way; the list, with every result, is in
-`docs/RESULTATS.md`.
++0.010 over the previous model). Forty-four changes were tested this way: a summary in section 8 of `docs/RESULTATS.md`, every result
+with its rule in `archive/journal/RESULTATS_MODELE_DETAIL.md`.
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
 includes zero; the expected performance stays that of the combined model):

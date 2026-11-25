@@ -81,7 +81,7 @@ Three tables describe the dataset: `markers.csv` (marker codes), `labels_train.c
 (trial annotations) and `participants_train.csv` (participant information). Only `markers.csv`
 is already in this repository, as it's needed for [`docs/starter_kit/starting_notebooks/real-time_decoding.ipynb`](real-time_decoding.ipynb) — the three are part of the dataset, so take them
 with `--include "*.csv"`, or read them from `/data` inside a job. See
-[DATASET.md](../../../DATASET.md) for details.
+[DATASET.md](../DATASET.md) for details.
 
 ## Using the loader in a job
 

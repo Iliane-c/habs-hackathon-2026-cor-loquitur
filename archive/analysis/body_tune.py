@@ -36,7 +36,7 @@ of training their weights, low-rank adapters are added to their attention projec
 al. 2022, arXiv:2106.09685): HuBERT-ECG q_proj, k_proj, v_proj, out_proj; Mantis to_qkv and
 to_out.0. Rank LORA_RANK, scale LORA_ALPHA / LORA_RANK, step LORA_LR; the second matrix starts at
 zero, so the model again starts as the frozen one. Only the adapters are trained, after the head as
-before. Part 13.3 of docs/ETAT_DE_L_ART.md: fewer trained values, so less overfitting, with no
+before. Part 13.3 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md: fewer trained values, so less overfitting, with no
 proven gain. Same rule. It is the ninth change tested on the same trials.
 The output holds no value of a single participant or session.
 """

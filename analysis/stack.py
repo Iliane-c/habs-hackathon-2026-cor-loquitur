@@ -40,7 +40,8 @@ Every other change tested against these models (from the fifteenth to the forty-
 weights, ranked ratings, more seeds, smoothing, shrunk shift, auxiliary tasks, self-training, signed
 measures, the JEPA tests, ...), each with its rule written before its run, is kept with its code in
 archive/analysis/stack_variants.py, which is this file as it stood on 25 November 2026 and gives the same
-numbers for the options kept here. Their results are in docs/RESULTATS.md.
+numbers for the options kept here. Their results are summed up in docs/RESULTATS.md (section 8)
+and given in full in archive/journal/RESULTATS_MODELE_DETAIL.md.
 The output holds no value of a single participant or session.
 """
 import argparse

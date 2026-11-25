@@ -2,7 +2,7 @@
 
 analysis/stack.py as it stood on 25 November 2026, unchanged except this paragraph and the path of
 ROOT. analysis/stack.py now keeps only the delivered model and its members; this file keeps every
-test run there, from the fifteenth to the forty-fourth (results in docs/RESULTATS.md). Run it from the root of the
+test run there, from the fifteenth to the forty-fourth (results in archive/journal/RESULTATS_MODELE_DETAIL.md). Run it from the root of the
 repository, e.g. `python archive/analysis/stack_variants.py ... --shrink`.
 
 First title: Does a mean of models of other kinds beat the delivered blend? EXPLORATORY.
@@ -52,12 +52,12 @@ learned weights are delivered only if `weighted` minus `combined` is positive an
 zero on seeds 1 to 5 AND on seeds 6 to 10. The seventeenth test on these trials, run although the line
 above said nothing else would be tried: asked for by the author on 20 November; read with that in mind.
 Logit mean (`--session-shift --logit-mean`), written on 20 November after the learned weights failed
-and before its own run (docs/ETAT_DE_L_ART.md, part 15): the four members averaged as logits
+and before its own run (archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md, part 15): the four members averaged as logits
 (probabilities clipped to 0.001 .. 0.999), back to a probability, then the session shift. No parameter
 is estimated. Reference: the combined model. Rule: delivered only if `logit` minus `combined` is
 positive and its interval excludes zero on seeds 1 to 5 AND on seeds 6 to 10. The eighteenth test.
 Order of the ratings (`--session-shift --ranked BODY_EMB`), written on 20 November before its run
-(docs/ETAT_DE_L_ART.md, part 15.3). The regressions of the combined model learn two classes. Here the
+(archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md, part 15.3). The regressions of the combined model learn two classes. Here the
 three regressions (fusion, body, logistic) learn the order of the ratings within each training
 participant instead (rank_scores of analysis/ranking.py, as tested alone on 14 November: +0.004, rule
 not met); the boosting is unchanged, then the mean and the session shift. No encoder changes: the
@@ -75,7 +75,7 @@ Reference: the combined model with the five seeds of --fusion/--body. Rule: deli
 minus `combined` is positive and its interval excludes zero on seeds 1 to 5 completed by 11 to 15 AND
 on seeds 6 to 10 completed by 16 to 20. The twentieth test.
 Trials weighted by the distance of their rating to the median (`--session-shift --trial-weights`,
-with --body BODY_EMB as for --ranked), written on 20 November before its run (docs/ETAT_DE_L_ART.md,
+with --body BODY_EMB as for --ranked), written on 20 November before its run (archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md,
 part 16.5). A trial rated at the participant's median is the least certain: one point decides its
 class. Here each training trial weighs |rating - median of the participant's ratings| (scaled to a
 mean of 1 over the training trials; a trial at the median weighs 0) in the four members: the two-class
@@ -85,7 +85,7 @@ without weights on the same inputs and groups (`unweighted`), so that only the w
 delivered only if `trial_weighted` minus `unweighted` is positive and its interval excludes zero on
 seeds 1 to 5 AND on seeds 6 to 10. The twenty-first test.
 Phasic skin response (`--session-shift --trial-weights --scr`, with --body BODY_EMB), written on 20
-November before its run (docs/ETAT_DE_L_ART.md, part 16.2). The skin measures compare mean levels; the
+November before its run (archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md, part 16.2). The skin measures compare mean levels; the
 event-related response (phasic) is what follows the onset (Benedek and Kaernbach 2010; Bach et al.,
 PsPM). Here one measure is added per trial: the peak of the skin window 1 to 6 s after the onset minus
 its mean in the last second before it (window of analysis/inputs.py, 4 Hz, z-scored in the session),
@@ -295,12 +295,12 @@ Everything of `fusion_pre` is kept (pretrain.train_mixed: our encoders, DIM, the
 exploration recordings, EPOCHS, SESSIONS_PER_BATCH x WINDOWS_PER_SESSION, AdamW 1e-3, weight decay 1e-4,
 the seeds, hence the groups) except the objective. Each modality m has a target encoder, an exponential
 moving average of its encoder (momentum from 0.99 to 1 by a cosine over the steps, as BYOL; 0.99 rather
-than 0.996 because a fold has only about 2 200 steps, see docs/ETAT_DE_L_ART.md part 17.3), never
+than 0.996 because a fold has only about 2 200 steps, see archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md part 17.3), never
 trained by the gradient, and a predictor (Linear DIM -> 4 DIM, BatchNorm, ReLU, Linear 4 DIM -> DIM, as
 the two-layer predictor of BYOL and SimSiam). The predictor of m reads the mean of the other modalities'
 embeddings of the same window and predicts the target embedding of m; the loss is the mean over m of
 2 - 2 cos(prediction, target) (Grill et al. 2020). The regression reads the encoders, not the targets
-nor the predictors. These choices come from the cited papers and part 17 of docs/ETAT_DE_L_ART.md
+nor the predictors. These choices come from the cited papers and part 17 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md
 (revised there on 24 November, still before any code or run) and are fixed here; none is tried against
 another.
 Collapse, checked before any score and with no rating: the standard deviation, per dimension, of each
@@ -320,7 +320,7 @@ the JEPA encoders depend on the seed). Reported as well, descriptive: `jepa` alo
 alone. The forty-second test.
 A longer-trained joint-embedding predictive member (the same command, the JEPA seed files from
 `pretrain_seeds.py --embeddings --jepa --epochs 160`), written on 24 November after the forty-second test
-(negative: +0.001 and -0.002) and before any run of it. Part 17.3 of docs/ETAT_DE_L_ART.md named, before
+(negative: +0.001 and -0.002) and before any run of it. Part 17.3 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md named, before
 that test, its main limit: about 2 200 steps per fold, while a JEPA takes 5 000 to 10 000 steps to reach
 80 % of its gain (LeNEPA); the JEPA member alone was below the contrastive one (-0.009 and -0.004).
 Only the number of epochs changes, 40 -> 160 (about 8 800 steps per fold, inside that range); everything
