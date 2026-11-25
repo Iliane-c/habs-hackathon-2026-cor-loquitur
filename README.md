@@ -203,7 +203,7 @@ not kept. Full citations in [`model/MODEL_CARD.md`](model/MODEL_CARD.md).
 
 ## Team
 
-Cor Loquitur: Wassim Bahmani, Iliane Chikhaoui, Thomas Taalbi, Aymen Awainia.
+Cor Loquitur: Wassim Bahmani, Iliane Chikhaoui, Thomas Taalbi.
 
 ## Acknowledgements
 
