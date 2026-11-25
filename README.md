@@ -9,15 +9,15 @@ eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9).
 
 We answer it in two steps:
 
-1. **Test.** Does the brain's background 1/f activity follow arousal, together with the heart? This
+1. **Test side :** does the brain's background 1/f activity follow arousal, together with the heart? This
    tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen before
    any result.
-2. **Measure.** The link turns out weak, so how much of a person's arousal can brain and body read,
+2. **Measure side :** the link turns out weak, so how much of a person's arousal can brain and body read,
    for people never seen, and what sets the limit?
 
 ## In short
 
-- **Brain and heart move together.** When a person's heart speeds up during a clip, the steepness of
+- **Brain and heart move together.** What it means is that when a person's heart speeds up during a clip, the steepness of
   their EEG spectrum rises with it, beyond what the clip itself imposes. This is our most solid result.
 - **The brain's direct link with arousal is tiny and does not replicate.** It holds in HABS and survives
   the control of cardiac artefacts, but is absent from an independent dataset (FACED).
