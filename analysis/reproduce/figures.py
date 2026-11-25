@@ -1,7 +1,10 @@
-"""The figures of analysis/reproduce/README.md, from the outputs of analysis/reproduce/model_findings.py and
-analysis/reproduce/hypotheses.py (each figure is drawn when its files exist).
+"""The figures of analysis/reproduce/README.md, from the outputs of analysis/reproduce/model_findings.py,
+hypotheses.py and two_parts.py (each figure is drawn when its files exist).
 
-    python analysis/reproduce/figures.py        # writes score.png, shared_personal.png and hypotheses.png in analysis/reproduce/figures/
+    python analysis/reproduce/figures.py   # score, shared_personal, hypotheses and two_parts .png in figures/
+
+Figure 4 passes each reader of arousal, the six signals of Q3 and the delivered model, through the same
+regression on the clip's part and the person's part (analysis/reproduce/two_parts.py, stimulus/personal.py).
 
 Figure 3 shows H1 and its two cardiac controls, the replication of H1 on FACED in standardised units,
 and the H3 slope against its 200 "same video, other person" permutations (analysis/confirm.py,
@@ -148,6 +151,42 @@ def hypotheses_figure(hyp: dict, faced: dict | None, path: Path) -> None:
     plt.close(fig)
 
 
+READERS = [("eda", "Skin conductance"), ("d_resp_rate", "Breathing rate"), ("d_resp_amp", "Breathing amplitude"),
+           ("dhr", "Heart-rate change"), ("exponent", "EEG 1/f exponent"), ("pupil", "Pupil*")]
+
+
+def two_parts_figure(res: dict, path: Path) -> None:
+    """Each reader of arousal on the clip's part and on the person's part, through Q3's regression."""
+    rows = [(label, res["q3"][key], BLUE) for key, label in READERS]
+    rows.append(("Delivered model\n(descriptive)", res["model"]["signals"]["model"], ORANGE))
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.9), facecolor=SURFACE, sharey=True)
+    ys = [len(rows) - i + (0.0 if i < len(READERS) else -0.4) for i in range(len(rows))]
+    for ax, part, flag, title in ((axes[0], "clip", "follows_clip", "The clip's part (what everyone feels)"),
+                                  (axes[1], "personal", "follows_person", "The person's part (their own deviation)")):
+        _style(ax)
+        ax.axvline(0, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+        for y, (label, r, color) in zip(ys, rows):
+            ax.plot(r[part]["ci"], [y, y], color=color, linewidth=1.5, solid_capstyle="round")
+            ax.plot(r[part]["slope"], y, "o", markersize=7, color=color,
+                    markerfacecolor=color if r[flag] else SURFACE, markeredgewidth=1.5)
+        ax.set_title(title, color=INK, fontsize=9, loc="left")
+        ax.tick_params(axis="x", labelsize=7)
+    axes[0].set_yticks(ys, [r[0] for r in rows], color=INK, fontsize=8)
+    lim = max(abs(v) for _, r, _ in rows for part in ("clip", "personal") for v in r[part]["ci"]) * 1.1
+    for ax in axes:
+        ax.set_xlim(-lim, lim)
+    fig.supxlabel("Change of the reader per rating point (SD within the person, 95 % interval)",
+                  color=INK, fontsize=8, y=0.085)
+    axes[1].plot([], [], "o", color=MUTED, label="follows this part (its rule)")
+    axes[1].plot([], [], "o", color=MUTED, markerfacecolor=SURFACE, label="does not")
+    axes[1].legend(loc="upper right", frameon=False, fontsize=7, labelcolor=INK)
+    fig.text(0.01, 0.01, "* Kept as registered in Q3; the organisers reported the eye data misaligned "
+             "(25 November 2026), so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--results", default=str(ROOT / "out" / "reproduce"))
@@ -170,6 +209,9 @@ def main() -> None:
         hypotheses_figure(load("hypotheses.json"), load("faced.json") if (res / "faced.json").exists() else None,
                           out / "hypotheses.png")
         written.append("hypotheses.png")
+    if (res / "two_parts.json").exists():
+        two_parts_figure(load("two_parts.json"), out / "two_parts.png")
+        written.append("two_parts.png")
     print("wrote", *written, "in", out)
 
 

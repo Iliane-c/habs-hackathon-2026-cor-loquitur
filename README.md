@@ -58,6 +58,27 @@ Middle: in standardised units, it is absent from FACED. Right: within a person, 
 follows heart-rate change (blue) far more than when one person's brain is paired with the heart of
 another who watched the same clip (grey, 200 pairings).*
 
+## One thread: the clip's part and the person's part
+
+Each rating can be split in two: the **clip's part**, what the clip makes everyone feel (its mean
+rating among other viewers), and the **person's part**, their own deviation from it. Every part of the
+project answers the same question, *what reads which part?*
+
+![Each signal and the delivered model on the clip's part and on the person's part of arousal](analysis/reproduce/figures/two_parts.png)
+
+*Figure 4. Six signals and our model passed through the same regression, within each person. Skin
+conductance and breathing follow the clip's part; no signal follows the person's part; the model reads
+the clip's part five times more than the person's. Brain-heart coupling (H3), by contrast, is personal.*
+
+- **What a clip shows sets its part**: its content predicts how arousing it is for themes never seen
+  (r = 0.66, [`stimulus/`](stimulus/README.md)).
+- **The body and the model read that part**, much less the person's.
+- **The brain and the heart move together within a person**, beyond what the clip imposes (H3).
+
+The same function splits the ratings everywhere (`clip_part`, `stimulus/targets.py`); its two definitions,
+the clip's mean among the exploration viewers or among the other confirmation viewers, agree at
+r = 0.96.
+
 ## How we worked
 
 - **Two groups, never mixed**: 63 participants to explore and tune, 253 to confirm, split once
@@ -82,6 +103,7 @@ another who watched the same clip (grey, 200 pairings).*
 | The model delivered for the held-out participants | [`model/MODEL_CARD.md`](model/MODEL_CARD.md) |
 | How much of arousal the clip itself sets | [`stimulus/README.md`](stimulus/README.md) |
 | Every result with its rule (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
+| The project told as one story, for the article and the video (in French) | [`docs/FIL_ROUGE.md`](docs/FIL_ROUGE.md) |
 
 ## Repository layout
 
@@ -95,7 +117,7 @@ stimulus/       the stimulus module: what in a clip carries its arousal
 config/         frozen split, settings and cleaning subset (do not edit)
 tests/          tests of everything above (python -m pytest)
 archive/        closed questions and the work notes, kept so every result stays traceable
-docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), both in French
+docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), FIL_ROUGE.md (the story), in French
   starter_kit/  from the organisers: guidelines, dataset paper and description, platform guide,
                 a sample recording (P001, day 1) and starting notebooks
 ```

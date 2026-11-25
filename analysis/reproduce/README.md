@@ -51,12 +51,28 @@ slope of the EEG exponent on heart-rate change within each person (blue) against
 person's brain with the heart of another who watched the same clip (grey): the coupling is personal,
 not set by the clip.*
 
+## The clip's part and the person's part
+
+Each rating split into what the clip makes everyone feel and the person's own deviation from it, with one
+shared function (`clip_part`, `stimulus/targets.py`). `two_parts.py` reruns Q3 of the stimulus module as
+registered, passes the delivered model through the same regression, and measures the agreement of the
+project's two definitions of the clip's part (r = 0.96 on 10 247 trials).
+
+![Each signal and the delivered model on the clip's part and on the person's part of arousal](figures/two_parts.png)
+
+*Figure 4. Slope of each reader on the two parts, within each person, with 95 % intervals resampling people
+and videos together; filled when the reader follows that part by its rule. The model (descriptive, on the
+10 247 trials it shares with Q3) reads the clip's part at +0.19 [+0.15 ; +0.23] and the person's part at
++0.04 [+0.02 ; +0.05]. The pupil stays as registered in Q3; the organisers reported the eye data
+misaligned, so it is read with that reserve.*
+
 ## Run
 
 ```bash
 python analysis/reproduce/model_findings.py     # the model, about one hour on a laptop CPU
 python analysis/reproduce/hypotheses.py         # H1 to H3 and FACED, about half an hour
-python analysis/reproduce/figures.py            # the three figures, from out/reproduce/*.json
+python analysis/reproduce/two_parts.py          # the clip's part and the person's part, after model_findings.py
+python analysis/reproduce/figures.py            # the four figures, from out/reproduce/*.json
 ```
 
 `hypotheses.py` reruns the confirmatory models with the frozen settings and 200 permutations (seed 0);

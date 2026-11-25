@@ -263,6 +263,15 @@ notre score est dans cette norme. Aucune étude trouvée ne teste la stabilité 
 l'autre. Le plafond est une forme du plafond de bruit des neurosciences (Lage-Castellanos et al. 2019) ;
 les vidéos sœurs n'étant pas la même vidéo, 0,75 est sans doute une borne basse.
 
+**La part de la vidéo et la part de la personne, une seule méthode** (25/11, descriptif, écrit avant le
+calcul dans `analysis/reproduce/two_parts.py`). Une même fonction découpe les notes partout
+(`clip_part`, `stimulus/targets.py`) ; ses deux définitions, la moyenne de la vidéo chez les participants
+d'exploration (Q3 du module stimulus) ou chez les autres participants de confirmation (`components.py`),
+corrèlent à 0,96 sur 10 247 essais. Q3, relancée telle qu'enregistrée, redonne les pentes du module
+stimulus à la troisième décimale. Passée par la même régression, la probabilité du modèle suit la part de
+la vidéo (+0,19 [+0,15 ; +0,23] écart-type par point de note) cinq fois plus que la part de la personne
+(+0,04 [+0,02 ; +0,05]) ; aucun signal ne suit la part de la personne.
+
 Sources des encodeurs externes : HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328 ; poids
 `Edoardo-BS/hubert-ecg-base`, CC BY-NC 4.0) ; Mantis (Feofanov et al. 2025, arXiv:2502.15637 ; poids
 `paris-noah/Mantis-8M`, Apache-2.0).

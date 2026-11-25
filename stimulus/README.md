@@ -4,15 +4,26 @@
 never a recording, and writes tables keyed like the rest of the repository so they can be joined
 later with the team's per-trial measures.*
 
+> **Where this module sits in the project.** The project splits each arousal rating into two parts: the
+> **clip's part**, what the clip makes everyone feel, and the **person's part**, their own deviation from
+> it. This module asks what in a clip sets the first (Q1) and which signals follow which part (Q3). The
+> same split, computed by the same function (`clip_part` in `targets.py`), shows that the team's model
+> reads the clip's part too (`analysis/components.py`), while brain-heart coupling (H3) is personal.
+> Figure 4 of [`analysis/reproduce/`](../analysis/reproduce/README.md) puts every signal and the model on
+> the two parts; the two definitions of the clip's part the project uses (the exploration raters here,
+> the other confirmation participants in `components.py`) agree at r = 0.96.
+
 ## Why
 
 The team's results point at the stimulus:
 
-- the video explains **31.6 %** of the variance of arousal ratings, the person **8.7 %**
-  (`docs/RESULTATS.md`, section 1);
+- the video explains **31.6 %** of the variance of the raw arousal ratings, the person **8.7 %**
+  (`docs/RESULTATS.md`, section 1); once each person's ratings are centred, the clip's mean among the
+  other viewers explains 34 % (`analysis/ceiling.py`): two measures of the same weight of the clip;
 - knowing **which** video was shown predicts a person's arousal far better than every brain and body
-  signal together (balanced accuracy 0.70 against 0.53–0.56, `analysis/decode.py`), but only for
-  videos already seen in training;
+  signal together (balanced accuracy 0.70 against 0.535 for all signals in a plain regression and 0.567
+  for the team's delivered model, `analysis/decode.py`, `model/MODEL_CARD.md`), but only for videos
+  already seen in training;
 - at the level of videos, skin conductance and breathing rate follow arousal while the EEG exponent
   does not; within people it is the reverse (`analysis/levels.py`, `analysis/multimodal.py`).
 
@@ -401,7 +412,8 @@ GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `mar
 **Step 5 · Q3: do brain and body follow the clip's part of arousal, or the person's own part?**
 
 Each confirmation rating is split into a **clip part** (the clip's mean among the exploration
-raters, person-centred) and a **personal part** (the rating minus its clip part); both are centred
+raters, person-centred: the `EXPLORATION` definition of `targets.clip_part`, shared with the rest of
+the project) and a **personal part** (the rating minus its clip part); both are centred
 within each person. Each signal, z-scored within person, is regressed on the two parts; intervals
 resample people and videos together (pigeonhole bootstrap), so neither is counted as 20 000
 independent trials. The rule was written on 18 November 2026, before any run: the first signal
@@ -583,6 +595,14 @@ Holm over the six signals. A signal "follows" a part when its interval excludes 
 
 Verdicts by the rule: skin conductance, breathing rate and breathing amplitude **follow the clip**;
 **no signal follows the person**; the exponent, primary, follows neither.
+
+**Why the pupil stays in Q3.** The rule of Q3, written on 18 November 2026, covers six signals, the pupil
+among them, and corrects the slopes over these six; removing it now would change a rule after its run.
+On 25 November the organisers announced that the eye recordings are aligned neither with the other
+signals nor with the video timestamps, and asked teams not to use them. The pupil's line is therefore read
+with that reserve: a shifted window can blur or move its response. No model of the team reads the pupil
+(`model/MODEL_CARD.md`), and no conclusion of the project rests on it; its result here, that it follows
+neither part, is reported as it ran. The same reserve applies to the pupil in Q3c.
 
 Variants, each run once:
 - *With the trial's order in the session* (session drift): every number is unchanged to the third
