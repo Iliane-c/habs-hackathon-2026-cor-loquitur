@@ -62,11 +62,12 @@ def test_extract_from_clean_npz_matches_columns(tmp_path, pilot_dir, labels):
         assert rows[col].equals(ref[col]), col
 
 
-def test_source_is_validated(pilot_dir, labels):
+def test_source_is_validated(tmp_path):
+    # checked before any file is read, so no data is needed
     with pytest.raises(ValueError, match="source"):
-        extract_session(pilot_dir, "P319", 1, labels, SETTINGS, source="cleaned")
+        extract_session(tmp_path, "P319", 1, pd.DataFrame(), SETTINGS, source="cleaned")
     with pytest.raises(ValueError, match="out_dir"):
-        extract_session(pilot_dir, "P319", 1, labels, SETTINGS, source="clean")
+        extract_session(tmp_path, "P319", 1, pd.DataFrame(), SETTINGS, source="clean")
 
 
 @needs_pilot
