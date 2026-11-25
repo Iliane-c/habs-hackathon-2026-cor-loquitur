@@ -253,6 +253,37 @@ conductance reste entre 56 et 62 % (revue de fin 2023, arXiv 2312.16036) : quelq
 déjà un bon résultat. Et chaque test de plus sur les mêmes essais affaiblit la lecture des précédents :
 un écart de moins d'un point ne se lit pas seul.
 
+## 11. Nos deux analyses du 25 novembre face à la littérature
+
+Recherche ciblée le 25/11, lue sur résumés et notices (niveau « résumé »), pas sur textes complets.
+
+**La physiologie d'une foule note la vidéo** (`crowd.py`). L'idée a des précédents, sous le nom de
+*neuroforecasting* :
+
+| Étude | Ce qu'elle montre | Ce que nous ajoutons |
+|---|---|---|
+| [Dmochowski et al. 2014, *Nat. Commun.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC4124862) | La fiabilité de l'EEG de 16 spectateurs prédit l'audience d'émissions (r = 0,60) et l'activité Twitter | Une note d'intensité ressentie, pas une audience |
+| [Pérez et al. 2021, *Cell Reports*](https://pubmed.ncbi.nlm.nih.gov/34525363/) | La fréquence cardiaque se synchronise entre auditeurs d'un récit, selon l'attention | Le cœur avec l'EEG, la peau et la respiration |
+| [So, Li et Lau 2021, *PLoS ONE*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7904173/) | La synchronie de la variabilité cardiaque de 21 spectateurs repère les passages engageants | La courbe : combien de corps pour une note |
+| [Hammond et al. 2023, *Cogn. Res.*](https://link.springer.com/10.1186/s41235-023-00475-0) | La synchronie cardiaque suit l'engagement déclaré ; la conductance de la peau, non | — |
+
+Ce qui semble nouveau chez nous : la courbe N → r face à des notes humaines tenues à part, et le chiffre
+« 20 à 30 corps pour une note ». Ces études mesurent une synchronie entre spectateurs ; nous moyennons la
+sortie d'un modèle entraîné sur d'autres personnes.
+
+**Le co-mouvement cerveau-cœur et la part de la personne** (`coupling_personal.py`). Aucune étude trouvée
+ne teste si le couplage cerveau-cœur, essai par essai, porte l'écart d'une personne au consensus.
+
+- [Candia-Rivera et al. 2022, *PNAS*](https://pmc.ncbi.nlm.nih.gov/articles/PMC9173754) : le flux cœur →
+  cerveau suit l'arousal, mais sur la note brute, sans séparer la part du clip de celle de la personne.
+- [Braun et al. 2025, *J. Neurosci.*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11996350/) : au repos,
+  l'arousal ressenti varie au sein des personnes et n'est lié ni au rythme cardiaque ni à sa variabilité.
+  Seul le potentiel évoqué cardiaque frontal le suit. Notre nul va dans le même sens côté cœur ; notre HEP
+  ne suit pas l'arousal (section 6 de `RESULTATS.md`).
+
+Notre nul se lit donc comme une première réponse à une question non posée, avec la limite de la fidélité
+de l'exposant par essai.
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
