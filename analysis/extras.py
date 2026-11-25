@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import COVARIATES, fit_h1, fit_h3, load_trials  # noqa: E402
-from multimodal import SIGNALS, add_signals, joint  # noqa: E402
+from multimodal import add_signals, joint  # noqa: E402
 from respiration import load_peripheral  # noqa: E402
 
 SUFFIX = ".extra.csv.gz"

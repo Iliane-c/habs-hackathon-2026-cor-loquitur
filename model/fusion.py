@@ -1,4 +1,4 @@
-"""The delivered multimodal model: four encoders (EEG, heart, respiration, skin) and a logistic regression.
+"""The first fallback, the earlier multimodal model: four encoders (EEG, heart, respiration, skin), a regression.
 
 It is the model `fusion` of analysis/fusion.py, fitted once on all the training participants by
 model/train_fusion.py. Prediction needs numpy and scipy only (no torch): the convolutions of the

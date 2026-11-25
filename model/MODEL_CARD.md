@@ -125,7 +125,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowers the cross-validated score, by an
   amount whose interval excludes zero on seeds 6 to 10; it was kept by decision of the author.
 - **The shared part may include physical properties of the videos** (brightness, sound) to which the
-  pupil and the heart respond without emotion. The stimulus module of the project suggests that body
+  heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
 - **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.
 

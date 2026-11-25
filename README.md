@@ -9,16 +9,17 @@ eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9).
 
 We answer it in two steps:
 
-1. **Test side :** does the brain's background 1/f activity follow arousal, together with the heart? This
+1. **Test side:** does the brain's background 1/f activity follow arousal, together with the heart? This
    tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen before
    any result.
-2. **Measure side :** the link turns out weak, so how much of a person's arousal can brain and body read,
+2. **Measure side:** the link turns out weak, so how much of a person's arousal can brain and body read,
    for people never seen, and what sets the limit?
 
 ## In short
 
-- **Brain and heart move together.** What it means is that when a person's heart speeds up during a clip, the steepness of
-  their EEG spectrum rises with it, beyond what the clip itself imposes. This is our most solid result.
+- **Brain and heart move together.** What it means is that when a person's heart speeds up during a
+  clip, the steepness of their EEG spectrum rises with it, beyond what the clip itself imposes. This is
+  our most solid result.
 - **The brain's direct link with arousal is tiny and does not replicate.** It holds in HABS and survives
   the control of cardiac artefacts, but is absent from an independent dataset (FACED).
 - **Arousal can be predicted for new people, modestly.** Our model reaches a balanced accuracy of
@@ -133,8 +134,8 @@ The model's findings and the files they need: [`analysis/reproduce/README.md`](a
   per-trial link; the H1 effect is small enough that a failed replication is not surprising.
 - Cardiac cleaning also removes brain activity locked to the heartbeat; it was applied to a subset of
   30 participants.
-- The body's link with the clip may partly come from its light and sound, to which the pupil and heart
-  respond without emotion; the stimulus module checks this.
+- The body's link with the clip may partly come from its light and sound, to which the heart and skin
+  can respond without emotion; the stimulus module checks this.
 
 ## Data and ethics
 

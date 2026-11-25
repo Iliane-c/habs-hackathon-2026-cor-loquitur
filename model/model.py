@@ -1,4 +1,4 @@
-"""The delivered model: each signal centred within its participant, then a fixed logistic regression.
+"""The last fallback (heart and skin): each signal centred within its participant, then a logistic regression.
 
 It is the model evaluated by analysis/decode.py under the protocol `personal`, fitted once on all
 the training trials: same target (is the video rated above the participant's own median

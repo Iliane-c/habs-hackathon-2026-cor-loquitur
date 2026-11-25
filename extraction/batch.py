@@ -1,3 +1,10 @@
+"""Extract many sessions in batches: download each batch from the gated dataset, extract it
+(extraction/extract.py, then the optional passes) and delete its raw files.
+
+    python -m extraction.batch --split config/split_v1.json --subset confirmation
+        --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json
+        --batch 6 --out out/confirmation --data data --workers 3
+"""
 import argparse
 import json
 import shutil

@@ -137,7 +137,7 @@ def trial_quality(t: pd.DataFrame) -> np.ndarray:
 
 def quality_of(trials, sessions, folder: Path) -> np.ndarray:
     """trial_quality of every scored trial, in the order of blend.scored_measures."""
-    from blend import SCORED, SETS
+    from blend import SCORED
     from fusion import DELIVERED, all_windows
     from respiration import load_peripheral
     t, _, usable = all_windows(trials, sessions)
