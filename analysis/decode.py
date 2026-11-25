@@ -83,6 +83,13 @@ SETS = {"heart_eda": ("dhr", "eda"), "body": BODY, "eyes": EYES, "aperiodic": AP
         "all_with_eyes": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED),
         "all": tuple(c for c in (*BODY, *APERIODIC, *BAND_CORRECTED) if c not in ("pupil", *EYES))}
 SCHEMES = ("mixed", "participants", "participants_videos")
+
+
+def scored_columns(table, first=()) -> list[str]:
+    """The columns a trial needs to be scored: `first`, then those of `all_with_eyes` that `table` holds.
+    The trials of the seed files were chosen with the eye measures, before 25 November 2026; the real tables
+    hold them all, so the scored trials stay the same, while no model reads them any more."""
+    return [*dict.fromkeys([*first, *(c for c in SETS["all_with_eyes"] if c in table.columns)])]
 MODELS = ("logistic", "boosting")
 VIDEO = "video_ref"
 MIN_TRIALS_AUC = 10             # a participant needs this many test trials, and both classes, for an AUC

@@ -103,7 +103,7 @@ def scored_measures(trials: pd.DataFrame, sessions: list[dict]) -> tuple[np.ndar
     """Target, participant and centred measures of the scored trials of analysis/pretrain.py, in its order."""
     trials, _, usable = all_windows(trials, sessions)
     who = trials.participant_id.to_numpy()
-    scored = usable & trials[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & trials[[*decode.scored_columns(trials, decode.SETS["all"]), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     hand = {n: centre_rows(np.where(scored[:, None], trials[list(c)].to_numpy(float), np.nan), who)[scored]
             for n, c in SETS.items()}
     return trials.y.to_numpy(float)[scored], who[scored], hand
