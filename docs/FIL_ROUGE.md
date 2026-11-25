@@ -13,6 +13,18 @@ Le corps et notre modèle lisent cette part, très peu celle de la personne. Le 
 directement (H1, petit et non répliqué), mais il bouge avec le cœur à l'intérieur de chaque personne, au-delà
 de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouvons.
 
+## Ce que le projet apporte (à dire partout)
+
+- **La rigueur** : hypothèses gelées, testées une fois, échec de réplication (FACED) montré.
+- **Une référence à exiger** : l'identité de la vidéo donne 0,70, la physiologie 0,57. Sans elle,
+  reconnaître le clip peut passer pour lire l'émotion.
+- **Un budget mesuré** : hasard 0,5, modèle 0,57, vidéo 0,70, plafond 0,75. On sait où est l'information.
+- **Un usage concret** : prédire l'intensité d'un clip par son contenu (r = 0,66) aide à choisir des stimuli.
+- **Du code réutilisable** (MIT, testé) : fits 1/f, nettoyage cardiaque, extraction par essai.
+
+**Précaution sur H3** : il n'est pas contrôlé pour le muscle. Dans un test exploratoire du couplage,
+retirer l'EMG en enlève l'essentiel (`RESULTATS.md`, section 6). Ne pas le présenter sans cette nuance.
+
 ## Les figures, dans l'ordre du récit
 
 Toutes sont dans `analysis/reproduce/figures/` et se redessinent avec `python analysis/reproduce/figures.py`.
@@ -34,7 +46,7 @@ numérotent pas de la même façon.
 | Le modèle | Prédire des personnes jamais vues, modestement | 0,567 / 0,565 ; vidéo 0,697 ; plafond 0,75 |
 | Le stimulus | Ce que la vidéo montre fixe sa part | r = 0,66 ; CLIP sans entraînement r = 0,78 |
 | Les deux parts | Le corps et le modèle lisent la part de la vidéo | modèle +0,19 contre +0,04 ; définitions d'accord à 0,96 |
-| Limites | Bruit de l'exposant, yeux retirés, cohortes | fidélité de l'exposant ≈ 0,24 |
+| Limites | Bruit de l'exposant, yeux retirés, cohortes, H3 non contrôlé pour le muscle | fidélité de l'exposant ≈ 0,24 |
 
 ## Minutage de la vidéo (10 minutes)
 
@@ -45,7 +57,7 @@ numérotent pas de la même façon.
 | 3:00 – 5:00 | Le modèle livré et sa règle des deux séries de graines | `score.png` |
 | 5:00 – 7:00 | Le stimulus : ce que montre la vidéo | chiffres du module stimulus |
 | 7:00 – 9:00 | Les deux parts : qui lit quoi | `two_parts.png` |
-| 9:00 – 10:00 | Ce que cela veut dire, et les limites | une phrase par résultat |
+| 9:00 – 10:00 | Ce que le projet apporte, et les limites | le budget 0,5 → 0,57 → 0,70 → 0,75 |
 
 ## Les mots à garder partout
 

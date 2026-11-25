@@ -70,6 +70,16 @@ The same function splits the ratings everywhere (`clip_part`, `stimulus/targets.
 the clip's mean among the exploration viewers or among the other confirmation viewers, agree at
 r = 0.96.
 
+## What the project brings
+
+- **Hypotheses frozen, tested once, failures reported**: the FACED non-replication is shown, not hidden.
+- **A reference every arousal decoder should report**: the video identity alone gives 0.70, against 0.57
+  for physiology. Without it, recognising the clip can pass for reading the emotion.
+- **A measured budget**: chance 0.5, model 0.57, video 0.70, ceiling 0.75. It says where the information is.
+- **A practical use**: rating a clip's intensity from its content (r = 0.66) helps choose stimuli before
+  an experiment.
+- **Reusable code** (MIT, tested): 1/f fits, cardiac cleaning, per-trial extraction for any EEG + ECG data.
+
 ## How we worked
 
 - **Two groups, never mixed**: 63 participants to explore and tune, 253 to confirm, split once
@@ -147,6 +157,8 @@ The model's findings and the files they need: [`analysis/reproduce/README.md`](a
 - One person may hold several IDs across the five cohorts, which the split cannot detect.
 - The per-trial EEG exponent is noisy (split-half reliability about 0.24), which weakens any
   per-trial link; the H1 effect is small enough that a failed replication is not surprising.
+- H3 is not controlled for muscle tension. In an exploratory test of brain-heart coupling, removing
+  the EMG removed most of the coupling (`docs/RESULTATS.md`, section 6).
 - Cardiac cleaning also removes brain activity locked to the heartbeat; it was applied to a subset of
   30 participants.
 - The body's link with the clip may partly come from its light and sound, to which the heart and skin
