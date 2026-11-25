@@ -29,12 +29,17 @@ Un test d'équivalence le borne : s'il existe, cet effet est sous r = 0,03, moit
 **Précaution sur H3** : il n'est pas contrôlé pour le muscle. Dans un test exploratoire du couplage,
 retirer l'EMG en enlève l'essentiel (`RESULTATS.md`, section 6). Ne pas le présenter sans cette nuance.
 
-**Perspective (hypothèse, pas résultat)** : la part de la personne vient sans doute de son histoire. Le
-vécu entraîne le cerveau à prédire, comme un modèle appris (codage prédictif, Seth ; émotion construite,
-Barrett). Cette histoire agit par une évaluation dans des réseaux précis, que nos mesures globales sur 10 s
-captent mal. Les données n'ont que l'âge et le genre : de futurs jeux devraient mesurer ce vécu
-(questionnaires, intéroception, familiarité avec les thèmes). Rappel : la moitié de cette part est du bruit
-de notation.
+**Perspective (hypothèse, pas résultat)** : la part de la personne vient sans doute de son histoire.
+- **Théorie** : le vécu entraîne le cerveau à prédire, comme un modèle appris (Seth 2013 ; Barrett 2017).
+- **Preuves** : les souvenirs personnels renforcent l'émotion d'une vidéo et aident à la prédire (Dudzik
+  2020) ; un trait change la réponse cérébrale au même récit, dans des réseaux précis (Finn 2018).
+- **Pourquoi notre modèle la rate** : chaque corps réagit à sa façon (Lacey ; Hoemann 2020), et même la
+  façon de noter l'arousal dépend de la perception du cœur (Barrett 2004). Un modèle entraîné sur d'autres
+  apprend ce qui est commun : la part du clip.
+- **À mesurer** : traits, détection du battement cardiaque, familiarité et souvenirs liés à chaque clip.
+  HABS n'a que l'âge et le genre. La moitié de cette part est aussi du bruit de notation.
+
+Sources : `ETAT_DE_L_ART.md`, section 12.
 
 ## Les figures, dans l'ordre du récit
 

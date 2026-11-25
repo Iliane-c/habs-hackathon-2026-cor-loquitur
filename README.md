@@ -170,11 +170,17 @@ The model's findings and the files they need: [`analysis/reproduce/README.md`](a
 
 ## Outlook
 
-A hypothesis, not a result: the person's part likely comes from their own history. Experience trains the
-brain to predict, much like a learned model (predictive processing, Seth; constructed emotion, Barrett),
-and acts through appraisal in specific networks that our global 10-second measures barely see. The data
-hold only age and gender; future datasets should measure that history (questionnaires, interoception,
-familiarity with the clips' themes). About half of the person's part is also rating noise.
+A hypothesis, not a result: the person's part likely comes from their own history.
+- **Theory**: experience trains the brain to predict, much like a learned model (Seth 2013; Barrett 2017).
+- **Evidence**: personal memories strengthen a video's emotion and help predict it (Dudzik et al. 2020);
+  a trait changes the brain's response to the same story, in specific networks (Finn et al. 2018).
+- **Why our model misses it**: each body reacts in its own way (Lacey; Hoemann et al. 2020), and even how
+  one rates arousal depends on how well one feels one's heart (Barrett et al. 2004). A model trained on
+  other people learns what all share: the clip's part.
+- **Next**: measure that history (traits, heartbeat detection, each clip's familiarity and memories); the
+  data hold only age and gender. About half of the person's part is also rating noise.
+
+Sources and links: [`docs/ETAT_DE_L_ART.md`](docs/ETAT_DE_L_ART.md), section 12.
 
 ## Data and ethics
 

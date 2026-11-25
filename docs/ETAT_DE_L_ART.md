@@ -284,6 +284,43 @@ ne teste si le couplage cerveau-cœur, essai par essai, porte l'écart d'une per
 Notre nul se lit donc comme une première réponse à une question non posée, avec la limite de la fidélité
 de l'exposant par essai.
 
+## 12. D'où vient la part de la personne ? Ce que dit la littérature
+
+Recherche ciblée le 25/11, lue sur résumés et notices. Elle appuie la perspective du README et du fil
+rouge : la part de la personne serait la trace de son histoire. **C'est une hypothèse : nos données ne la
+testent pas.**
+
+**1. La théorie : l'émotion est une prédiction apprise.**
+- [Seth 2013, *Trends Cogn. Sci.*](https://pubmed.ncbi.nlm.nih.gov/23663284/) : l'émotion naît d'une
+  inférence sur les causes des signaux du corps, à partir d'un modèle interne (inférence intéroceptive).
+- [Barrett 2017, *SCAN*](https://pmc.ncbi.nlm.nih.gov/articles/PMC5390700) : le cerveau construit chaque
+  émotion en prédisant à partir de l'expérience passée (émotion construite, inférence active).
+- Conséquence : deux personnes devant le même clip prédisent différemment, selon leur vécu. C'est la
+  définition même de notre part personnelle.
+
+**2. Le même stimulus, des réponses différentes selon la personne.**
+
+| Étude | Ce qu'elle montre | Lien avec nous |
+|---|---|---|
+| [Vessel et al. 2018, *Cognition*](https://pure.mpg.de/pubman/item/item_2604469_2) | Le goût est partagé pour les visages et les paysages, individuel pour l'architecture et l'art | La part du clip et la part de la personne varient selon le contenu |
+| [Finn et al. 2018, *Nat. Commun.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC5966466) | Un trait (la paranoïa) change la réponse cérébrale au même récit, dans les régions de la théorie de l'esprit | L'écart personnel passe par des réseaux précis, pas par une mesure globale |
+| [Dudzik et al. 2020, ICMI](https://research.tudelft.nl/files/116908207/3382507.3418814.pdf) et [Dudzik 2020, UMAP](https://research.tudelft.nl/en/publications/investigating-the-influence-of-personal-memories-on-video-induced) | Les souvenirs personnels renforcent l'émotion d'une vidéo ; les connaître améliore sa prédiction | L'appui le plus direct : l'histoire de la personne prédit sa réponse au clip |
+
+**3. Côté corps : chacun a sa propre manière de réagir.**
+- [Barrett et al. 2004, *JPSP*](https://pmc.ncbi.nlm.nih.gov/articles/1224728) : les personnes qui
+  perçoivent mieux leur cœur mettent plus l'accent sur l'arousal dans leurs notes. La façon même de noter
+  l'arousal dépend donc de la personne.
+- Lacey (stéréotypie de réponse individuelle, [mémoire NAS](https://nap.nationalacademies.org/read/11807/chapter/13))
+  et [Hoemann et al. 2020, *Sci. Rep.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC7385108) : le profil
+  physiologique d'une émotion varie d'une personne et d'une situation à l'autre.
+- Conséquence pour un modèle entraîné sur d'autres personnes : il apprend ce qui est commun à tous, donc la
+  part du clip. Le lien propre à chacun entre corps et ressenti se moyenne et disparaît.
+
+**Ce qu'il faudrait mesurer** pour tester l'hypothèse : des traits (questionnaires), l'intéroception (tâche
+de détection du battement cardiaque), et, pour chaque clip, sa familiarité et les souvenirs qu'il évoque.
+HABS n'a que l'âge et le genre. Limite rappelée : la moitié de la part personnelle est du bruit de
+notation (`analysis/ceiling.py`).
+
 ## Références principales
 
 Les autres sources sont liées dans le texte, avec leur niveau de lecture.
