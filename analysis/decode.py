@@ -42,7 +42,7 @@ scored 0.52 on videos it had never seen). The pooled value is kept as `auc_poole
 Expected from the literature (docs/ETAT_DE_L_ART.md, part 5): 0.50 to 0.58 for physiology. A
 higher score is to be treated as a suspected leak first.
 
-    python analysis/decode.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/decode.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/decode.json
 """
 import argparse

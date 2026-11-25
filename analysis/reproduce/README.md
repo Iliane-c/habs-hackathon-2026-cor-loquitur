@@ -83,7 +83,7 @@ the replication needs the FACED tables of `python analysis/faced.py extract --da
 `stack.py` (score, under `jepa_models`), `readability.py`, `ceiling.py` and `components.py`. It prints the two headline
 numbers at the end. All outputs are aggregate values; no value of a single participant is written.
 The changes tested against the delivered model, each with its rule, are in
-[`archive/analysis/stack_variants.py`](../../archive/analysis/stack_variants.py).
+[`analysis/archive/analysis/stack_variants.py`](../archive/analysis/stack_variants.py).
 
 ## Before: tables and seed files
 
@@ -93,20 +93,20 @@ then build, once and in this order (several hours, a GPU helps for the last two 
 
 ```bash
 # 1. per-trial tables of the confirmation and exploration participants (extraction/)
-python -m extraction.batch --split config/split_v1.json --subset confirmation --settings config/settings_v1.json \
-    --clean-subset config/clean_subset_v1.json --batch 6 --out out/confirmation --data data --workers 3
-python -m extraction.batch --split config/split_v1.json --subset exploration --batch 6 --out out/exploration_v2 \
+python -m extraction.batch --split analysis/config/split_v1.json --subset confirmation --settings analysis/config/settings_v1.json \
+    --clean-subset analysis/config/clean_subset_v1.json --batch 6 --out out/confirmation --data data --workers 3
+python -m extraction.batch --split analysis/config/split_v1.json --subset exploration --batch 6 --out out/exploration_v2 \
     --data data --workers 3
 
 # 2. the frozen pre-trained encoders: HuBERT-ECG (CC BY-NC 4.0) and Mantis (Apache-2.0)
 hf download Edoardo-BS/hubert-ecg-base --local-dir out/hubert_ecg
 hf download paris-noah/Mantis-8M --local-dir out/mantis
-python analysis/heart_raw.py --split config/split_v1.json --out out/ecg
+python analysis/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
 python analysis/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
 
 # 3. the seed files: the model trained five times on groups of participants, keeping its out-of-fold
 #    probabilities and embeddings (seeds 1-5, then 6-10 for the replication)
-C="--sessions out/confirmation --extra out/exploration_v2 --split config/split_v1.json"
+C="--sessions out/confirmation --extra out/exploration_v2 --split analysis/config/split_v1.json"
 B="--heart-encoder out/ecg_emb --body-encoder out/mantis --cross-session"
 python analysis/pretrain_seeds.py $C --embeddings --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_gpu.json
 python analysis/pretrain_seeds.py $C --embeddings --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_gpu_new.json
@@ -121,7 +121,7 @@ python analysis/pretrain_seeds.py $C $B --embeddings --labelled-extra --seeds 1 
 ```
 
 The figure's video reference is read from `out/confirmation/decode.json` (`python analysis/decode.py
---sessions out/confirmation --split config/split_v1.json --out out/confirmation/decode.json`); without
+--sessions out/confirmation --split analysis/config/split_v1.json --out out/confirmation/decode.json`); without
 that file, the documented value 0.697 is drawn.
 
 ## Environment

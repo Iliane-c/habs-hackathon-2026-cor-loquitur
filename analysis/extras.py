@@ -23,7 +23,7 @@ Also:
             place of the frozen exponent, on the same trials, and the within-person correlation
             of the two exponents.
 
-    python analysis/extras.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/extras.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/extras.json
 """
 import argparse

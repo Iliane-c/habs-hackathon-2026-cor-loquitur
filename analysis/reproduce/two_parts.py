@@ -12,7 +12,7 @@ This script, written on 25 November 2026 before its run, puts three things side 
              participants (analysis/components.py). Pearson correlation of the two, each centred within
              the participant, on the scored confirmation trials. Descriptive.
   q3         Q3 itself, rerun as registered: the steps of `python -m stimulus personal --sessions ...`
-             (stimulus/cli.run_personal, default settings of config/stimulus_v1.json), called directly
+             (stimulus/cli.run_personal, default settings of analysis/config/stimulus_v1.json), called directly
              because stimulus/cli.py loads cv2 for the clip features, which Q3 never uses. The slope of each
              of six signals on the two parts, Holm over the six; its verdicts are those of its rule.
   model      the delivered model's out-of-fold probability (`position`, seeds 1 to 5, the file
@@ -86,7 +86,7 @@ def _scored_trials(sessions: str, split: str, participants: str) -> pd.DataFrame
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", default=str(ROOT / "out" / "confirmation"))
-    p.add_argument("--split", default=str(ROOT / "config" / "split_v1.json"))
+    p.add_argument("--split", default=str(ROOT / "analysis" / "config" / "split_v1.json"))
     p.add_argument("--data", default=str(ROOT / "data"))
     p.add_argument("--proba", default=str(ROOT / "out" / "reproduce" / "readability.proba.npy"),
                    help="out-of-fold probability of `position`, seeds 1 to 5 (model_findings.py)")
@@ -94,7 +94,7 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     from stimulus.config import Config
     from stimulus.tables import load_labels, load_split, rated
-    config = ROOT / "config" / "stimulus_v1.json"               # stimulus/cli.py's DEFAULT_CONFIG
+    config = ROOT / "analysis" / "config" / "stimulus_v1.json"               # stimulus/cli.py's DEFAULT_CONFIG
     cfg = Config.load(config) if config.exists() else Config()
     split = load_split(Path(a.split))
     labels = rated(load_labels(Path(a.data)), cfg.rating)

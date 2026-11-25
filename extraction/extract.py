@@ -26,7 +26,7 @@ from extraction.signals import FS, accepted_rr, heart_rate, load_session, rr_cou
 from extraction.trials import trial_table
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "config"
+CONFIG = ROOT / "analysis" / "config"
 WINDOWS = {"video": (0, 10), "pre": (-5, 0), "first_half": (0, 5), "second_half": (5, 10)}
 HR_WINDOWS = {"hr_pre": (-5, 0), "hr_video": (0, 10), "hr_late": (10, 20)}
 LABEL_COLUMNS = ["participant_id", "day", "cohort", "start_marker", "rating_arousal", "rating_valence"]
@@ -248,8 +248,8 @@ def run(data_dir: Path, out_dir: Path, pids: list[str] | None = None,
 def process(data_dir: Path, out_dir: Path) -> None:
     """Platform entry: run the extraction.
 
-    Settings: config/settings_v1.json (key `settings`, the frozen list) when it exists,
-    else CANDIDATES. Participants: the optional config/run.json may hold `pids` (a list)
+    Settings: analysis/config/settings_v1.json (key `settings`, the frozen list) when it exists,
+    else CANDIDATES. Participants: the optional analysis/config/run.json may hold `pids` (a list)
     and/or `slice` ("i/n": every n-th participant from the i-th, in sorted order); the
     environment variables COR_PIDS ("P001,P002") and COR_SLICE override them.
     Without labels_train.csv (docs/starter_kit/sample/) only the P001 artefact recording is run:

@@ -1,6 +1,6 @@
 """Brain <-> heart: can a contrastive model match the EEG of a moment to its heartbeat? EXPLORATORY.
 
-    python analysis/align.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/align.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/align.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. The settings are

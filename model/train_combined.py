@@ -1,6 +1,6 @@
 """Train the combined model (model/combined.py) on the training participants. Needs torch and a GPU.
 
-    python -m model.train_combined --sessions out/confirmation --split config/split_v1.json
+    python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json
         --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg
         --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
 

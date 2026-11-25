@@ -17,7 +17,7 @@ B. `variance_parts`: share of the rating variance due to the participant, the vi
 C. `regions`: H1 and the gain of the exponent over the body signals, with the frontal, central
    and posterior exponents.
 
-    python analysis/levels.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/levels.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/levels.json
 """
 import argparse

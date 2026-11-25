@@ -36,7 +36,7 @@ def load_videos(data_dir: Path) -> pd.DataFrame:
 
 
 def load_split(path: Path) -> dict:
-    """The frozen exploration / confirmation split of the team (config/split_v1.json)."""
+    """The frozen exploration / confirmation split of the team (analysis/config/split_v1.json)."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 

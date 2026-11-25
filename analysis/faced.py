@@ -12,7 +12,7 @@ the same 28 film clips (34 to 129 s) and rated arousal and valence from 0 to 7 a
 This replication is exploratory. The rules below were written before any FACED recording was
 opened; only the description of the dataset and one events file (no EEG) had been read.
 
-Measurement, unchanged from the frozen HABS settings (config/settings_v1.json): exponent of the
+Measurement, unchanged from the frozen HABS settings (analysis/config/settings_v1.json): exponent of the
 censored log-log fit between 3 and 30 Hz without 7-14 Hz, Welch windows of 2 s at 250 Hz, mean
 over electrodes; muscle covariate = mean log power between 30 and 45 Hz.
 What FACED forces, decided here:
@@ -45,7 +45,7 @@ Decision on the primary test, in standardised units:
 A result that is not significant says nothing against H1 by itself.
 
     python analysis/faced.py extract --data D:/FACED --out out/faced
-    python analysis/faced.py fit --out out/faced --habs out/confirmation --split config/split_v1.json
+    python analysis/faced.py fit --out out/faced --habs out/confirmation --split analysis/config/split_v1.json
 """
 import argparse
 import json
@@ -245,7 +245,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     e = sub.add_parser("extract", help="one table per participant in <out>/sessions")
     e.add_argument("--data", required=True, help="folder of the BIDS copy of FACED")
     e.add_argument("--out", required=True)
-    e.add_argument("--settings", default=str(ROOT / "config" / "settings_v1.json"))
+    e.add_argument("--settings", default=str(ROOT / "analysis" / "config" / "settings_v1.json"))
     e.add_argument("--only", nargs="*", help="participants to extract (default: all, skipping those done)")
     f = sub.add_parser("fit", help="the models, once every participant is extracted")
     f.add_argument("--out", required=True)

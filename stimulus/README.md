@@ -80,7 +80,7 @@ Every analysis on the confirmation participants comes after the team's single co
 |---|---|---|---|
 | **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
 | **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
-| **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`config/stimulus_v2.json`): see below |
+| **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`analysis/config/stimulus_v2.json`): see below |
 | **Q1c** | Does a vision-language model already know what arouses people, **with no training and no rating**? | `stimulus_q1b.json` | Written 19 Nov 2026, before any text code: see below |
 | **Q3c** | Does the body still follow the clip once its light, motion, cuts and loudness are accounted for? Does the pupil follow arousal once luminance is accounted for? | `q3_personal_raters_lowlevel.json` | Written 20 Nov 2026, before any code: see below |
 | **Q3** | Do brain and body follow the part of arousal the clip sets, or the person's own part? Needs a per-trial table of the team. | `q3_personal_<clip part>.json` | Written 18 Nov 2026, before any run: exponent primary; a signal follows a part when the interval of its slope excludes 0 and its Holm-corrected bootstrap *p* < 0.05 |
@@ -92,7 +92,7 @@ The dataset paper describes the stimuli as audiovisual, and every clip file carr
 but Q1 only looked at the image. Q1b adds the sound; Q1c asks a vision-language model directly.
 Both are **secondary** to Q1 and **exploratory**; they use exactly the clips, the clip targets
 (exploration raters fit, confirmation raters score), the folds by theme, the repeats and the seeds
-of Q1, with the settings of `config/stimulus_v2.json`, and are run **once**.
+of Q1, with the settings of `analysis/config/stimulus_v2.json`, and are run **once**.
 
 **Q1b · Sound.** Over the 10 seconds shown, the soundtrack (mono, 16 kHz) is cut into 50-ms frames
 of loudness (RMS, dBFS). Seven features per clip: mean loudness, its standard deviation, its 95th
@@ -241,7 +241,7 @@ Compare the emotion each clip was chosen to evoke with the emotion reported (Q4a
 python -m stimulus expect
 ```
 
-Q1: predict each clip's arousal from its content, for themes never seen in training. Reads `config/split_v1.json`.
+Q1: predict each clip's arousal from its content, for themes never seen in training. Reads `analysis/config/split_v1.json`.
 
 ```bash
 python -m stimulus predict
@@ -256,19 +256,19 @@ python -m stimulus plot
 Q1b input: measure the soundtrack of the 10 seconds shown (loudness, its peaks and changes, silences, sudden sounds, brightness). Needs `ffmpeg`.
 
 ```bash
-python -m stimulus audio --config config/stimulus_v2.json
+python -m stimulus audio --config analysis/config/stimulus_v2.json
 ```
 
-Q1c input: ask CLIP, with no training and no rating, whether each clip looks more like the "high arousal" or the "low arousal" descriptions of `config/stimulus_v2.json`. Needs torch, like `embed` (on an Intel Mac, in the same separate environment).
+Q1c input: ask CLIP, with no training and no rating, whether each clip looks more like the "high arousal" or the "low arousal" descriptions of `analysis/config/stimulus_v2.json`. Needs torch, like `embed` (on an Intel Mac, in the same separate environment).
 
 ```bash
-python -m stimulus probe --config config/stimulus_v2.json
+python -m stimulus probe --config analysis/config/stimulus_v2.json
 ```
 
 Q1b and Q1c: test the sound and the zero-shot score on the clips, targets and folds of Q1, once, with the rules written on 19 Nov 2026.
 
 ```bash
-python -m stimulus q1bc --config config/stimulus_v2.json
+python -m stimulus q1bc --config analysis/config/stimulus_v2.json
 ```
 
 Q3: does each signal follow the clip's part of arousal or the person's own part? Needs the team's confirmation tables.
@@ -290,7 +290,7 @@ python -m pytest tests/stimulus -q
 ```
 
 Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
-`--config` (default `config/stimulus_v1.json`), `--split` (default `config/split_v1.json`),
+`--config` (default `analysis/config/stimulus_v1.json`), `--split` (default `analysis/config/split_v1.json`),
 `--model` (CLIP model, for `embed`).
 
 Each step is detailed below, with what it writes and how to read it.
@@ -349,7 +349,7 @@ About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees on
 Trains a ridge regression on the exploration raters to predict each clip's arousal from its content,
 with whole themes held out, and scores it on the confirmation raters. Decision rule above.
 
-Before running it on the evaluation raters, set `"frozen_on"` in `config/stimulus_v1.json` to
+Before running it on the evaluation raters, set `"frozen_on"` in `analysis/config/stimulus_v1.json` to
 the date and commit: the rule is written before the result is seen.
 
 ```bash

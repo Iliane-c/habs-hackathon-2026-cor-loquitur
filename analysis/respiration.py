@@ -14,7 +14,7 @@ Respiration measures per trial (RESP), from the <session>.periph.csv.gz tables:
 A trial is not used when any of them is missing, or when its breathing rate before or during the
 video is outside RATE_RANGE.
 
-    python analysis/respiration.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/respiration.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/respiration.json [--n-perm 200]
 """
 import argparse

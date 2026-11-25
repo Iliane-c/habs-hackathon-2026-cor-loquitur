@@ -8,8 +8,8 @@
   peripheral.py  breathing, skin conductance and pupil per trial
   extract.py     one session: its trial rows, a session summary and the beat times
   batch.py       many sessions: downloads, extracts and deletes them in batches
-  split.py       the frozen exploration / confirmation split (config/split_v1.json)
-  subset.py      the reproducible subset for cardiac cleaning (config/clean_subset_v1.json)
+  split.py       the frozen exploration / confirmation split (analysis/config/split_v1.json)
+  subset.py      the reproducible subset for cardiac cleaning (analysis/config/clean_subset_v1.json)
   extra.py, hep.py, sdg.py, series.py
                  measures added after the confirmatory run (exploratory)
 """

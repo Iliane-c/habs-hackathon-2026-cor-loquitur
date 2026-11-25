@@ -182,8 +182,8 @@ entières, nul par permutation.
 
 Exactitude équilibrée sur les mêmes 10 247 essais (215 personnes), plis de personnes entières ; deux
 valeurs séparées par « / » : graines 1 à 5, puis graines 6 à 10. Le détail des 44 changements testés,
-chacun avec sa règle écrite avant le calcul, est dans `archive/journal/RESULTATS_MODELE_DETAIL.md` ; leur
-code dans `archive/analysis/stack_variants.py`.
+chacun avec sa règle écrite avant le calcul, est dans `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` ; leur
+code dans `analysis/archive/analysis/stack_variants.py`.
 
 ### 8.1 Comment le modèle livré s'est construit
 

@@ -40,7 +40,7 @@ O = ROOT / "out" / "confirmation"
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", default=str(O))
-    p.add_argument("--split", default=str(ROOT / "config" / "split_v1.json"))
+    p.add_argument("--split", default=str(ROOT / "analysis" / "config" / "split_v1.json"))
     p.add_argument("--fusion", default=str(O / "pretrain_seeds_gpu"), help="fusion seed files, seeds 1-5")
     p.add_argument("--body", default=str(O / "pretrain_seeds_combined_emb"), help="body seed files, seeds 1-5")
     p.add_argument("--fusion-new", default=str(O / "pretrain_seeds_gpu_new"), help="seeds 6-10")

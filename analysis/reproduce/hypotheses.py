@@ -36,7 +36,7 @@ O = ROOT / "out"
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", default=str(O / "confirmation"), help="folder holding sessions/ and sessions_clean/")
-    p.add_argument("--split", default=str(ROOT / "config" / "split_v1.json"))
+    p.add_argument("--split", default=str(ROOT / "analysis" / "config" / "split_v1.json"))
     p.add_argument("--faced", default=str(O / "faced"), help="output folder of analysis/faced.py extract")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--out", default=str(O / "reproduce"))

@@ -1,13 +1,13 @@
 """A pre-trained encoder of the electrocardiogram in place of our heart encoder. EXPLORATORY.
 
-    python analysis/heart_raw.py --split config/split_v1.json --out out/ecg
+    python analysis/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
     python analysis/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
     python analysis/pretrain_seeds.py ... --heart-encoder out/ecg_emb --out out/confirmation/pretrain_seeds_hubert.json
     python analysis/heart_encoder.py compare --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_hubert --out out/confirmation/variant_hubert.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. This is the last
-change of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md that had not been tried: an encoder trained on many
+change of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md that had not been tried: an encoder trained on many
 electrocardiograms, kept frozen, instead of an encoder of the heart rate trained on our data alone.
 
 The encoder is HuBERT-ECG base (Coppola et al. 2024, medRxiv, doi:10.1101/2024.11.14.24317328;

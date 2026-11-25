@@ -1,6 +1,6 @@
 """A multimodal model of rated arousal, compared trial by trial with the delivered one. EXPLORATORY.
 
-    python analysis/fusion.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/fusion.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/fusion.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. Nothing is tuned:
@@ -78,7 +78,7 @@ def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor
     overlap (less than PRE + POST s apart) are not compared either (analysis/negatives.py). `video` (an
     integer per window, -1 for none): windows of different groups are compared when both have a video and
     the videos differ, so the negatives come from several sessions; two people who saw the same video are
-    never compared, since their responses are alike (part 12.1 of archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md). `bias`: the loss is
+    never compared, since their responses are alike (part 12.1 of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md). `bias`: the loss is
     the sigmoid loss of SigLIP (Zhai et al. 2023) instead of the softmax one: each allowed pair is judged
     alone, +1 for the pair of the same window, -1 for the others, logit = similarity x temperature + bias,
     summed over the allowed pairs and divided by the number of windows.

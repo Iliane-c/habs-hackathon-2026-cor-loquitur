@@ -1,6 +1,6 @@
 """The heart trace of every session, kept at ECG_FS Hz for a pre-trained heart encoder. EXPLORATORY.
 
-    python analysis/heart_raw.py --split config/split_v1.json --out out/ecg
+    python analysis/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
 
 The alignment models read the heart as a rate at 4 Hz, computed from the beats. A pre-trained
 encoder of the electrocardiogram (analysis/heart_encoder.py) reads the trace itself, which the

@@ -1,11 +1,11 @@
 """Does the delivered ensemble gain from the model of the per-trial measures? EXPLORATORY.
 
-    python analysis/blend.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/blend.py --sessions out/confirmation --split analysis/config/split_v1.json
         --seeds out/confirmation/pretrain_seeds --out out/confirmation/blend.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. Two things
 improved the multimodal model: more recordings, and the mean of several models
-(archive/analysis/ensemble.py). The five members of the delivered ensemble are the same model with
+(analysis/archive/analysis/ensemble.py). The five members of the delivered ensemble are the same model with
 other seeds. A model of another kind makes other errors: the logistic regression on the
 per-trial measures made by hand (`all` of analysis/decode.py: body, eyes, aperiodic exponent,
 band power). Here its probability is averaged with the one of the delivered ensemble, with equal

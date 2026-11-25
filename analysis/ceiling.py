@@ -1,7 +1,7 @@
 """How much of the rated arousal can any model predict? EXPLORATORY and descriptive, choices written
 before the run (23 November); no delivery rule.
 
-    python analysis/ceiling.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/ceiling.py --sessions out/confirmation --split analysis/config/split_v1.json
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb
         --out out/confirmation/ceiling.json
 

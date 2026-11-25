@@ -1,6 +1,6 @@
 """Train the delivered model of rated arousal (model/model.py) and rehearse its use.
 
-    python -m model.train --sessions out/confirmation --split config/split_v1.json
+    python -m model.train --sessions out/confirmation --split analysis/config/split_v1.json
         --decode out/confirmation/decode.json --out model/arousal_model.json
 
 1. The signals are chosen by the rule of model/model.py from the results of analysis/decode.py

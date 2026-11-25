@@ -1,6 +1,6 @@
 """Cor Loquitur entry point, called once by the HABS runner as process(data_dir, out_dir).
 
-Two modes, chosen by the environment variable COR_MODE (else the key `mode` of config/run.json,
+Two modes, chosen by the environment variable COR_MODE (else the key `mode` of analysis/config/run.json,
 else "predict"):
 
 - "predict" (default): the delivered model of rated arousal (model/predict.py). For every
@@ -18,8 +18,8 @@ else "predict"):
   and offset of the settings and the EMG proxy in the video, pre-video and half-video windows,
   and heart rate before, during and after the video. Results go to out_dir/sessions/: per
   session a csv.gz (written last, it marks the session as done), a json summary and the beat
-  times (.beats.npy); failures go to failed.tsv. Configuration: config/settings_v1.json (key
-  `settings`), config/run.json (keys `pids`, `slice` "i/n"), or COR_PIDS and COR_SLICE.
+  times (.beats.npy); failures go to failed.tsv. Configuration: analysis/config/settings_v1.json (key
+  `settings`), analysis/config/run.json (keys `pids`, `slice` "i/n"), or COR_PIDS and COR_SLICE.
 """
 import json
 import os
@@ -43,7 +43,7 @@ MODES = ("predict", "extract")
 def _mode() -> str:
     if env := os.environ.get("COR_MODE"):
         return env
-    run = ROOT / "config" / "run.json"
+    run = ROOT / "analysis" / "config" / "run.json"
     return json.loads(run.read_text(encoding="utf-8")).get("mode", "predict") if run.exists() else "predict"
 
 

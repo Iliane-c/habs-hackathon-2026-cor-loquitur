@@ -1,7 +1,7 @@
 """Does the gain of the alignment trained with the exploration participants hold on new draws? EXPLORATORY.
 
     python analysis/pretrain_seeds.py --sessions out/confirmation --extra out/exploration_v2
-        --split config/split_v1.json --out out/confirmation/pretrain_seeds.json --seeds 1 2 3 4 5
+        --split analysis/config/split_v1.json --out out/confirmation/pretrain_seeds.json --seeds 1 2 3 4 5
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. In
 analysis/pretrain.py (one draw, seed 0), `fusion_pre` (alignment on the whole recordings of the
@@ -21,7 +21,7 @@ the output, so that an interrupted run resumes; these files are never committed.
 no value of a single participant or session.
 
 --isc trains `fusion_pre` alone, with the inter-subject term of analysis/pretrain.py; the seed files
-go next to the output named, no summary is written, and archive/analysis/intersubject.py compares the sets.
+go next to the output named, no summary is written, and analysis/archive/analysis/intersubject.py compares the sets.
 
 --embeddings trains `fusion_pre` alone and keeps, in the seed files, the input of its regression in
 every fold, so that analysis/ranking.py can try another regression on the same encoders; no summary.
@@ -32,10 +32,10 @@ seed files go next to the output named, no summary is written, and analysis/vari
 --heart-encoder trains `fusion_pre` alone with the heart of a frozen pre-trained encoder: the folder of
 the embeddings of analysis/heart_encoder.py; analysis/heart_encoder.py compares. With --heart-tuned (the
 folder of `heart_tune.py cache`) and --weights, the last layers of that encoder are trained too
-(archive/analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
+(analysis/archive/analysis/heart_tune.py, which compares). With --body-encoder (the folder of the weights of the general
 encoder), the respiration and the skin are pre-trained too (analysis/body_encoders.py, which compares);
 --body-encoder alone keeps our heart encoder. With --heart-tuned and --body-encoder, the last layers of the
-three body encoders are trained (archive/analysis/body_tune.py, which compares); with --lora, adapters of that rank
+three body encoders are trained (analysis/archive/analysis/body_tune.py, which compares); with --lora, adapters of that rank
 are trained in those layers instead.
 
 --exclude-overlap trains `fusion_pre` alone with overlapping windows of a session left out of the
@@ -112,12 +112,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--embeddings", action="store_true", help="fusion_pre only, the inputs of its regression kept")
     p.add_argument("--variant", choices=variants.NAMES, help="fusion_pre only, with a change of analysis/variants.py")
     p.add_argument("--heart-encoder", help="fusion_pre only, folder of the embeddings of analysis/heart_encoder.py")
-    p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of archive/analysis/heart_tune.py cache")
+    p.add_argument("--heart-tuned", help="with --heart-encoder and --weights: folder of analysis/archive/analysis/heart_tune.py cache")
     p.add_argument("--weights", help="folder of the weights of the pre-trained heart encoder")
     p.add_argument("--body-encoder", help="folder of the weights of analysis/body_encoders.py; alone, the heart stays ours")
     p.add_argument("--lora", type=int, default=0, help="with --heart-tuned and --body-encoder: adapters of this rank")
     p.add_argument("--pre-external", help="fusion_pre only, sessions of an external dataset added to its alignment "
-                                          "(the folder of archive/analysis/pavlov.py or archive/analysis/bbbd.py)")
+                                          "(the folder of analysis/archive/analysis/pavlov.py or analysis/archive/analysis/bbbd.py)")
     p.add_argument("--sigmoid", action="store_true",
                    help="fusion_pre only, the sigmoid loss of SigLIP (analysis/negatives.py)")
     p.add_argument("--cross-session", action="store_true",
@@ -179,7 +179,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if a.pre_external:
             print(f"{len(pre_external)} external sessions", flush=True)
         if a.heart_tuned:
-            sys.path.insert(0, str(ROOT / "archive" / "analysis"))   # fine-tuned encoders, tested, not kept
+            sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))   # fine-tuned encoders, tested, not kept
             import heart_tune
             from heart_encoder import load_model
             n = [heart_tune.attach(group, a.heart_encoder, a.heart_tuned) for group in (sessions, extra)]

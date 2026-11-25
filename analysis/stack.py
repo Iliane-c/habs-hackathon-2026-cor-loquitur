@@ -1,6 +1,6 @@
 """The score of the delivered model on participants never seen, and of each of its members. EXPLORATORY.
 
-    python analysis/stack.py --sessions out/confirmation --split config/split_v1.json \
+    python analysis/stack.py --sessions out/confirmation --split analysis/config/split_v1.json \
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb \
         --session-shift --trial-weights --position --jepa out/confirmation/pretrain_seeds_jepa160 \
         --out out/reproduce/score.json
@@ -39,9 +39,9 @@ with an interval excluding zero on these seeds; a change was delivered by rule o
 Every other change tested against these models (from the fifteenth to the forty-fourth test: learned
 weights, ranked ratings, more seeds, smoothing, shrunk shift, auxiliary tasks, self-training, signed
 measures, the JEPA tests, ...), each with its rule written before its run, is kept with its code in
-archive/analysis/stack_variants.py, which is this file as it stood on 25 November 2026 and gives the same
+analysis/archive/analysis/stack_variants.py, which is this file as it stood on 25 November 2026 and gives the same
 numbers for the options kept here. Their results are summed up in docs/RESULTATS.md (section 8)
-and given in full in archive/journal/RESULTATS_MODELE_DETAIL.md.
+and given in full in analysis/archive/journal/RESULTATS_MODELE_DETAIL.md.
 The output holds no value of a single participant or session.
 """
 import argparse

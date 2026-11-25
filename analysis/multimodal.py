@@ -18,7 +18,7 @@ Models (random intercept per participant, video fixed effect, the H1 covariates)
    signal is usable. The gain of the exponent is its slope, a likelihood-ratio test and BF01.
 Both are run for arousal and for valence.
 
-    python analysis/multimodal.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/multimodal.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/multimodal.json
 """
 import argparse

@@ -1,6 +1,6 @@
 """Train the delivered multimodal model (model/fusion.py) and rehearse its use. Needs torch.
 
-    python -m model.train_fusion --sessions out/confirmation --split config/split_v1.json
+    python -m model.train_fusion --sessions out/confirmation --split analysis/config/split_v1.json
         --fusion out/confirmation/fusion.json --extra out/exploration_v2
         --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json
         --out model/fusion_model.npz
@@ -19,7 +19,7 @@ performance stored in the file is then the mean over these seeds (--pretrain). W
 the alignment sees the trial windows only and the expected performance is that of --fusion.
 
 Since 14 November 2026 the file holds five such models, trained with the seeds 1 to 5, and the
-probability delivered is the mean of theirs (--ensemble). The rule of archive/analysis/ensemble.py asked
+probability delivered is the mean of theirs (--ensemble). The rule of analysis/archive/analysis/ensemble.py asked
 for it: on the same trials the ensemble scores above its members, and the interval of the
 difference excludes zero. The expected performance stored is then that of the ensemble.
 
@@ -30,7 +30,7 @@ ask for them (--ranking and --blend):
     (analysis/blend.py), for the trials that have them all.
 On the confirmation participants each one moved the balanced accuracy up by about half a point,
 with an interval that holds zero, so neither rule was met. On the exploration participants
-(archive/analysis/holdout.py, run once) each one alone had the same sign and size, again with an interval
+(analysis/archive/analysis/holdout.py, run once) each one alone had the same sign and size, again with an interval
 that holds zero; that test was written for these two changes together with a third one, a
 threshold per participant, and its rule was not met either. The third change is not delivered.
 The two changes together, without the third, were never scored on participants set aside before
@@ -175,10 +175,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--fusion", required=True, help="result file of analysis/fusion.py")
     p.add_argument("--extra", help="output folder of the exploration set: align on the whole recordings and on it")
     p.add_argument("--pretrain", help="result file of analysis/pretrain_seeds.py (required with --extra)")
-    p.add_argument("--ensemble", help="result file of archive/analysis/ensemble.py: deliver one model per seed of that file")
+    p.add_argument("--ensemble", help="result file of analysis/archive/analysis/ensemble.py: deliver one model per seed of that file")
     p.add_argument("--ranking", help="result file of analysis/ranking.py: the regressions learn the order of the ratings")
     p.add_argument("--blend", help="result file of analysis/blend.py: average with the regression on the measures")
-    p.add_argument("--holdout", help="result file of archive/analysis/holdout.py, copied into the description")
+    p.add_argument("--holdout", help="result file of analysis/archive/analysis/holdout.py, copied into the description")
     p.add_argument("--out", default=str(delivered.MODEL_FILE))
     p.add_argument("--rehearse", type=int, default=N_REHEARSAL, help="participants set aside for the rehearsal")
     p.add_argument("--epochs", type=int, default=EPOCHS)

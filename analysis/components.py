@@ -1,7 +1,7 @@
 """Does the body read the arousal of the content, or the participant's own deviation from it?
 EXPLORATORY, rule written before the run (24 November).
 
-    python analysis/components.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/components.py --sessions out/confirmation --split analysis/config/split_v1.json
         --seeds out/confirmation/pretrain_seeds_gpu,out/confirmation/pretrain_seeds_combined_emb
         --seeds-new out/confirmation/pretrain_seeds_gpu_new,out/confirmation/pretrain_seeds_combined_emb_new
         --out out/confirmation/components.json

@@ -1,7 +1,7 @@
 """Refit the regressions of the combined model with trials weighted by the distance of their rating to the
 participant's median. Needs torch (Mantis) and the files of model/train_combined.py.
 
-    python -m model.reweight_combined --sessions out/confirmation --split config/split_v1.json
+    python -m model.reweight_combined --sessions out/confirmation --split analysis/config/split_v1.json
         --heart-encoder out/ecg_emb --body-encoder out/mantis
 
 Decision of 20 November 2026, by the author, WITHOUT a rule asking for it: analysis/stack.py

@@ -83,7 +83,7 @@ r = 0.96.
 ## How we worked
 
 - **Two groups, never mixed**: 63 participants to explore and tune, 253 to confirm, split once
-  (`config/split_v1.json`) before any result.
+  (`analysis/config/split_v1.json`) before any result.
 - **Measures.** The EEG 1/f exponent is fitted over 3–30 Hz with the alpha band left out, a setting
   chosen on the exploration group blind to the ratings; heart-rate change runs from 5 s before the clip
   to its end. Mixed models centre the ratings within each person and take the clip as a fixed effect.
@@ -113,11 +113,11 @@ process.py      entry point for the HABS platform (calls model/predict.py)
 model/          the delivered arousal model, its training scripts and its model card
 extraction/     reads the recordings: BDF files, trials, 1/f fits, heart, cardiac cleaning, batches
 analysis/       one file per question, indexed in analysis/README.md
-  reproduce/    three scripts and three figures for the main findings (H1 to H3, the model)
+  reproduce/    four scripts and four figures for the main findings (H1 to H3, the model, the two parts)
+  config/       frozen split, settings and cleaning subset (do not edit)
+  archive/      closed questions and the work notes, kept so every result stays traceable
 stimulus/       the stimulus module: what in a clip carries its arousal
-config/         frozen split, settings and cleaning subset (do not edit)
 tests/          tests of everything above (python -m pytest)
-archive/        closed questions and the work notes, kept so every result stays traceable
 docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), FIL_ROUGE.md (the story), in French
   starter_kit/  from the organisers: guidelines, dataset paper and description, platform guide,
                 a sample recording (P001, day 1) and starting notebooks
@@ -141,8 +141,8 @@ then `hf auth login`. They are never committed (`data/` and `out/` are git-ignor
 
 ```bash
 # per-trial tables of the confirmation participants (downloads, extracts and deletes in batches)
-python -m extraction.batch --split config/split_v1.json --subset confirmation \
-    --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json \
+python -m extraction.batch --split analysis/config/split_v1.json --subset confirmation \
+    --settings analysis/config/settings_v1.json --clean-subset analysis/config/clean_subset_v1.json \
     --batch 6 --out out/confirmation --data data --workers 3
 # the hypotheses H1 to H3 and the replication on FACED, then the figures
 python analysis/reproduce/hypotheses.py

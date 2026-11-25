@@ -12,7 +12,7 @@ the mean of four models, then a shift by the median of the session:
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      p - median of the session + 0.5 (analysis/threshold.shift), no rating used.
 The tests of the changes below that are not in analysis/stack.py any more are in
-archive/analysis/stack_variants.py (named `variants` below).
+analysis/archive/analysis/stack_variants.py (named `variants` below).
 Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --position), the
 measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
 divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.

@@ -3,7 +3,8 @@
 Every script states its question, its rule (written before its first run) and its command in its own
 docstring; `python analysis/<file>.py --help` lists its options. The results are in
 [`docs/RESULTATS.md`](../docs/RESULTATS.md). Scripts of questions that were closed and that nothing
-here needs any more are in [`archive/`](../archive/README.md).
+here needs any more are in [`analysis/archive/`](archive/README.md). The frozen split, settings and
+cleaning subset, fixed before any result, are in `analysis/config/` (do not edit).
 
 **Start with** [`analysis/reproduce/`](reproduce/README.md): one command reruns the four main findings on the
 arousal model from the files below, and `two_parts.py` puts every signal and the model on the
@@ -13,7 +14,7 @@ clip's part and the person's part of arousal, the thread of the project.
 
 | File | Question |
 |---|---|
-| `stack.py` | The score of the delivered model, a mean of five models of different kinds, and of each member (the changes tested against it: `archive/analysis/stack_variants.py`) |
+| `stack.py` | The score of the delivered model, a mean of five models of different kinds, and of each member (the changes tested against it: `analysis/archive/analysis/stack_variants.py`) |
 | `ceiling.py` | How much of a rating can any model predict? |
 | `components.py` | Does the body read the arousal everyone shares, or the person's own deviation? |
 | `readability.py` | Is how well a person can be read a stable trait across days? |

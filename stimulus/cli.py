@@ -28,7 +28,7 @@ from stimulus.tables import (REPO, load_labels, load_split, load_videos, rated, 
                              write_manifest)
 
 log = logging.getLogger("stimulus")
-DEFAULT_CONFIG = REPO / "config" / "stimulus_v1.json"
+DEFAULT_CONFIG = REPO / "analysis" / "config" / "stimulus_v1.json"
 
 
 def run_audit(a, cfg: Config) -> None:
@@ -370,7 +370,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--data", type=Path, default=REPO / "data")
     ap.add_argument("--out", type=Path, default=REPO / "out" / "stimulus")
     ap.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
-    ap.add_argument("--split", type=Path, default=REPO / "config" / "split_v1.json")
+    ap.add_argument("--split", type=Path, default=REPO / "analysis" / "config" / "split_v1.json")
     ap.add_argument("--model", help="CLIP model name (default: the config's clip_model)")
     ap.add_argument("--sessions", type=Path, help="personal: the team's folder holding sessions/ (e.g. out/confirmation)")
     ap.add_argument("--trials", type=Path, help="personal: a per-trial table (csv), instead of --sessions")

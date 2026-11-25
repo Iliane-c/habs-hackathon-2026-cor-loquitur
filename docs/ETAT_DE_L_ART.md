@@ -234,7 +234,7 @@ fichiers de `out/confirmation/`, pas dans ce document.
 
 Du 12 au 24 novembre, chaque piste du modèle multimodal a été cherchée dans la littérature avant d'être
 testée. Le texte complet de ces recherches (les anciennes parties 10 à 17, avec leurs sources et leur
-niveau de lecture) est dans `archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` ; les résultats des tests sont
+niveau de lecture) est dans `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` ; les résultats des tests sont
 dans `docs/RESULTATS.md`, section 8.
 
 | Piste | Ce que dit la littérature | Résultat chez nous |

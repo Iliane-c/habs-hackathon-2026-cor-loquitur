@@ -11,7 +11,7 @@ EPOCH = (-25, 76)   # samples around a beat at FS Hz: -100 to +300 ms, 101 sampl
 
 
 def filter_reference(eeg: np.ndarray) -> np.ndarray:
-    """Band-pass 0.5-48 Hz and average-reference EEG at FS Hz (float64); shared with archive/analysis/clean_check.py."""
+    """Band-pass 0.5-48 Hz and average-reference EEG at FS Hz (float64); shared with analysis/archive/analysis/clean_check.py."""
     eeg = mne.filter.filter_data(np.asarray(eeg, dtype=np.float64), FS, 0.5, 48.0, verbose="ERROR")
     return eeg - eeg.mean(axis=0)
 

@@ -195,7 +195,7 @@ def test_a_pairwise_member_is_stored_like_a_two_class_one_and_gives_the_scores_o
 
 
 def test_the_measures_are_blended_only_where_a_trial_has_them_all():
-    sys.path.insert(0, str(ROOT / "archive" / "analysis"))    # holdout.py, archived on 24 November 2026
+    sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))    # holdout.py, archived on 24 November 2026
     from holdout import measures_model
     trials, _, _ = rated(12, 5)
     new = trials.participant_id.isin(["P010", "P011"]).to_numpy()

@@ -6,7 +6,7 @@ the out-of-fold probability of the model and the rating. If a participant's read
 predicts their readability on day 2, part of the error of the model is a difference between people
 (how well they feel and report their body: interoception), not noise.
 
-    python analysis/readability.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/readability.py --sessions out/confirmation --split analysis/config/split_v1.json
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb
         --out out/confirmation/readability.json [--replication out/exploration_v2/delivered/predictions.csv]
 

@@ -1,7 +1,7 @@
 """Does the multimodal model gain from an alignment trained on more recordings? EXPLORATORY.
 
     python analysis/pretrain.py --sessions out/confirmation --extra out/exploration_v2
-        --external out/bbbd --split config/split_v1.json --out out/confirmation/pretrain.json
+        --external out/bbbd --split analysis/config/split_v1.json --out out/confirmation/pretrain.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. The alignment of
 the delivered fusion (analysis/fusion.py) needs no rating, but it only sees the windows of the
@@ -21,7 +21,7 @@ not in the confirmation set; their ratings are not read. FACED cannot be used he
 EEG only, and the alignment needs the body of the same person.
 
 BBBD: Madsen J, Kuppa N, Parra LC (2025), bioRxiv, doi:10.1101/2025.04.29.651259; data on Zenodo,
-doi:10.5281/zenodo.19241964 (CC-BY-4.0); files written by archive/analysis/bbbd.py. It must be cited
+doi:10.5281/zenodo.19241964 (CC-BY-4.0); files written by analysis/archive/analysis/bbbd.py. It must be cited
 wherever these results appear. It has the EEG and the heart, the respiration for a part of its
 participants and never the skin; its videos are educational. Its windows are cut inside each
 recording (one video); the recordings of one participant and session form one session. A batch
@@ -35,7 +35,7 @@ say what each addition is worth: the windows outside the trials, the exploration
 the external dataset.
 The output holds no value of a single participant or session.
 
-`run(..., isc=True)` (archive/analysis/intersubject.py) adds a second term to the alignment of
+`run(..., isc=True)` (analysis/archive/analysis/intersubject.py) adds a second term to the alignment of
 `fusion_pre`: for each modality, the windows of two training participants who watch the same
 video are brought together, and those of different videos apart (`train_isc`).
 
@@ -118,7 +118,7 @@ def load_extra(folder: Path) -> list[dict]:
 def load_external(folder: Path) -> list[dict]:
     """Per participant and session of an external dataset: `pid` and the windows of the recorded modalities.
 
-    The files are those of archive/analysis/bbbd.py; an empty column of the body table is a missing modality.
+    The files are those of analysis/archive/analysis/bbbd.py; an empty column of the body table is a missing modality.
     """
     folder, groups = Path(folder), {}
     for f in sorted(folder.glob("*.series.csv.gz")):
@@ -268,9 +268,9 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     `pretrained_heart`: the heart windows are those of analysis/heart_encoder.py (each session carries its
     embeddings under `hub`); a trial without a trace keeps a window of zeros, so the scored trials are those
     of the plain run. `keep` then receives `n_without_trace`. `pretrained_heart="tuned"`: the windows are
-    those of archive/analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
+    those of analysis/archive/analysis/heart_tune.py, with its `trainer`. `pretrained_heart="body"`: the heart, the
     respiration and the skin are those of analysis/body_encoders.py; `"general"`: the respiration and the skin
-    only, the heart stays ours; `"body_tuned"`: the windows of archive/analysis/body_tune.py, with its `trainer`.
+    only, the heart stays ours; `"body_tuned"`: the windows of analysis/archive/analysis/body_tune.py, with its `trainer`.
     `exclude_overlap`: overlapping windows of a session are not negatives of each other in the alignment
     (analysis/negatives.py). `schedule`: the step of the alignment rises then follows a cosine, with a stronger
     weight decay (fusion.train_encoders). `cross_session`: the negatives of a window come from every session of
@@ -448,7 +448,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
     p.add_argument("--extra", required=True, help="output folder of the exploration set (extraction.batch --series-only)")
-    p.add_argument("--external", required=True, help="output folder of archive/analysis/bbbd.py")
+    p.add_argument("--external", required=True, help="output folder of analysis/archive/analysis/bbbd.py")
     p.add_argument("--split", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))

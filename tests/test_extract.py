@@ -45,7 +45,7 @@ def test_extract_session_columns_and_rows(pilot_dir, labels):
     assert 0 <= summary["rr_rejected_fraction"] < 0.2 and beats.dtype == np.float32 and beats.size > 100
 
 
-SETTINGS = json.loads((ROOT / "config" / "settings_v1.json").read_text())["settings"]
+SETTINGS = json.loads((ROOT / "analysis" / "config" / "settings_v1.json").read_text())["settings"]
 
 
 def pilot_bdf(pid, day):
@@ -278,7 +278,7 @@ def test_process_defaults_without_config(tmp_path, monkeypatch):
 def test_peripheral_file_is_written_and_main_csv_is_unchanged(tmp_path, monkeypatch, pilot_dir, labels):
     import extraction.extract as ex
     monkeypatch.setattr(ex.peripheral, "peripheral_session", real_peripheral_session)
-    frozen = json.loads((ROOT / "config" / "settings_v1.json").read_text())["settings"]
+    frozen = json.loads((ROOT / "analysis" / "config" / "settings_v1.json").read_text())["settings"]
     run(pilot_dir, tmp_path, pids=["P319"], settings=frozen, workers=1)
     folder = tmp_path / "sessions"
     periph = pd.read_csv(folder / "P319_day-1.periph.csv.gz")

@@ -11,7 +11,7 @@ recording, implausible heartbeat, missing channel) is left to the two-signal mod
 model/model.py, and to the trivial answer 0.5 when that one has no signal either.
 
 The delivered file holds several such models (members), trained with different seeds on the same
-participants: the probability delivered is the mean of theirs (archive/analysis/ensemble.py).
+participants: the probability delivered is the mean of theirs (analysis/archive/analysis/ensemble.py).
 
 Since 14 November 2026 (decision of the team, see model/train_fusion.py) two more things:
   - the regression of every member learns the order of the ratings instead of two classes
@@ -111,7 +111,7 @@ def measures_proba(blend: dict, table: pd.DataFrame) -> np.ndarray:
     """Probability of the regression on the per-trial measures; NaN for a trial without every measure.
 
     The measures are z-scored within the participant over its trials that have them all, as the
-    regression was fitted (model.model.fit) and tested (archive/analysis/holdout.py). No rating used.
+    regression was fitted (model.model.fit) and tested (analysis/archive/analysis/holdout.py). No rating used.
     """
     f = list(blend["features"])
     p = np.full(len(table), np.nan)

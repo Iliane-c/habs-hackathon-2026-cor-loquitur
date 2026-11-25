@@ -1,7 +1,7 @@
 """Predict rated arousal for the participants without any label (the organisers' held-out participants).
 
 For every session of these participants (or of the participants given in COR_PREDICT_PIDS, or
-`predict_pids` in config/run.json), the signals of the model are measured with the code that
+`predict_pids` in analysis/config/run.json), the signals of the model are measured with the code that
 produced the training tables (extraction.extract and extraction.peripheral, with the rules of
 analysis/multimodal.py), then model/model.py gives each trial the probability of being rated
 above the participant's own median arousal. When model/fusion_model.npz exists, the multimodal
@@ -183,7 +183,7 @@ def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windo
 def _pids() -> list[str] | None:
     if env := os.environ.get("COR_PREDICT_PIDS"):
         return [p.strip() for p in env.split(",") if p.strip()]
-    run = ROOT / "config" / "run.json"
+    run = ROOT / "analysis" / "config" / "run.json"
     return json.loads(run.read_text(encoding="utf-8")).get("predict_pids") if run.exists() else None
 
 
@@ -202,7 +202,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     body_windows, combined_failed = {}, []
     moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     body_moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
-    settings_file = ROOT / "config" / "settings_v1.json"
+    settings_file = ROOT / "analysis" / "config" / "settings_v1.json"
     settings = json.loads(settings_file.read_text(encoding="utf-8"))["settings"] if settings_file.exists() else []
     labels = read_labels(data_dir)
     sessions = targets(labels, pids if pids is not None else _pids())

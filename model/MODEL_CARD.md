@@ -59,7 +59,7 @@ encoder weights cannot be downloaded, a session it cannot read), the earlier mul
 - **Who**: the 240 confirmation participants with usable trials (14,849 trials). The alignment also
   saw 518 sessions of recordings, including those of the 63 exploration participants, **without their
   ratings**.
-- **Split**: `config/split_v1.json`, frozen on 11 November 2026, before any result. Exploration and
+- **Split**: `analysis/config/split_v1.json`, frozen on 11 November 2026, before any result. Exploration and
   confirmation participants never mix in a test.
 - **Source**: the `PREPROCESSED` recordings of the HABS dataset.
 
@@ -80,7 +80,7 @@ groups, and each group is predicted by models trained on the others.
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
 +0.010 over the previous model). Forty-four changes were tested this way: a summary in section 8 of `docs/RESULTATS.md`, every result
-with its rule in `archive/journal/RESULTATS_MODELE_DETAIL.md`.
+with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md`.
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
 includes zero; the expected performance stays that of the combined model):
@@ -153,16 +153,16 @@ Train the delivered model, in order (each script documents its inputs; the extra
 README's "Reproduce"):
 
 ```bash
-python -m model.train --sessions out/confirmation --split config/split_v1.json \
+python -m model.train --sessions out/confirmation --split analysis/config/split_v1.json \
     --decode out/confirmation/decode.json --out model/arousal_model.json
-python -m model.train_fusion --sessions out/confirmation --split config/split_v1.json \
+python -m model.train_fusion --sessions out/confirmation --split analysis/config/split_v1.json \
     --fusion out/confirmation/fusion.json --extra out/exploration_v2 \
     --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json \
     --out model/fusion_model.npz
-python -m model.train_combined --sessions out/confirmation --split config/split_v1.json \
+python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json \
     --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg \
     --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
-python -m model.reweight_combined --sessions out/confirmation --split config/split_v1.json \
+python -m model.reweight_combined --sessions out/confirmation --split analysis/config/split_v1.json \
     --heart-encoder out/ecg_emb --body-encoder out/mantis            # trial weights
 python -m model.reweight_combined ... --place                       # place in the session
 python -m model.reweight_combined ... --peak-end                    # peak-end summary
