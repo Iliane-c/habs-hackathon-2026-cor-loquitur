@@ -78,6 +78,8 @@ r = 0.96.
 - **A measured budget**: chance 0.5, model 0.57, video 0.70, ceiling 0.75. It says where the information is.
 - **A practical use**: rating a clip's intensity from its content (r = 0.66) helps choose stimuli before
   an experiment.
+- **A crowd's bodies rate the clip** (exploratory): averaged over 20 viewers, the model's output tracks the
+  others' rating at r = 0.56; 20 to 30 bodies are worth one rating. Holds for these clips, not new ones.
 - **Reusable code** (MIT, tested): 1/f fits, cardiac cleaning, per-trial extraction for any EEG + ECG data.
 
 ## How we worked

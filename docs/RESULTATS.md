@@ -257,6 +257,22 @@ une part partagée (la note moyenne de la vidéo chez les autres participants) e
 **Verdict : le corps suit surtout la part partagée**, ce que la vidéo fait ressentir à tous. Limite : cette
 part peut aussi refléter la luminosité et le son des vidéos, auxquels le cœur répond sans émotion.
 
+**Combien de corps pour noter une vidéo ?** (`analysis/crowd.py`, règle écrite avant le calcul le 25/11).
+On moyenne la probabilité du modèle sur N spectateurs d'une vidéo, et on la compare à la note moyenne des
+autres spectateurs. 109 vidéos ont au moins 40 spectateurs ; 500 tirages des foules et des vidéos.
+
+| N spectateurs | 1 | 5 | 10 | 20 | 30 |
+|---|---|---|---|---|---|
+| Corps, graines 1 à 5 | 0,24 [0,05 ; 0,43] | 0,44 | 0,51 | 0,56 [0,45 ; 0,66] | 0,57 |
+| Corps, graines 6 à 10 | 0,24 [0,04 ; 0,42] | 0,44 | 0,51 | 0,56 [0,44 ; 0,66] | 0,57 |
+| Notes humaines (référence) | 0,56 | 0,82 | 0,89 | 0,92 | 0,92 |
+
+**Verdict : les deux règles sont remplies.** Une foule de 20 corps note la vidéo (r = 0,56), bien mieux
+qu'un seul (gain +0,32 [+0,15 ; +0,52], les deux séries de graines). 90 % du plateau est atteint vers
+15 spectateurs ; il faut 20 à 30 corps pour valoir une seule note humaine. Limites, écrites avant : le
+modèle a été entraîné sur d'autres spectateurs des mêmes vidéos, donc le résultat vaut pour ces vidéos,
+pas pour des vidéos jamais vues ; une part peut venir de la lumière et du son.
+
 **Comparaison avec l'état de l'art** (recherche ciblée). En laissant chaque sujet de côté, l'arousal se
 prédit entre 0,52 et 0,57 sur DEAP et entre 0,56 et 0,60 sur AMIGOS (revue de 2025, arXiv 2505.18175) :
 notre score est dans cette norme. Aucune étude trouvée ne teste la stabilité de la lisibilité d'un jour à

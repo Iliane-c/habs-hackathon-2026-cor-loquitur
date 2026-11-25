@@ -20,6 +20,8 @@ de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouv
   reconnaître le clip peut passer pour lire l'émotion.
 - **Un budget mesuré** : hasard 0,5, modèle 0,57, vidéo 0,70, plafond 0,75. On sait où est l'information.
 - **Un usage concret** : prédire l'intensité d'un clip par son contenu (r = 0,66) aide à choisir des stimuli.
+- **La physiologie d'une foule note la vidéo** (exploratoire) : 20 corps moyennés, r = 0,56 avec la note
+  des autres ; 20 à 30 corps valent une note humaine. Vaut pour ces vidéos, pas pour des vidéos inédites.
 - **Du code réutilisable** (MIT, testé) : fits 1/f, nettoyage cardiaque, extraction par essai.
 
 **Précaution sur H3** : il n'est pas contrôlé pour le muscle. Dans un test exploratoire du couplage,

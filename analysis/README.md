@@ -18,6 +18,7 @@ clip's part and the person's part of arousal, the thread of the project.
 | `ceiling.py` | How much of a rating can any model predict? |
 | `components.py` | Does the body read the arousal everyone shares, or the person's own deviation? |
 | `readability.py` | Is how well a person can be read a stable trait across days? |
+| `crowd.py` | How many viewers' bodies does it take to rate a clip? (exploratory) |
 
 ## Hypotheses H1 to H3 (brain and heart aperiodic activity)
 
