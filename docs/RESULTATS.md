@@ -600,3 +600,19 @@ Les variantes du modèle multimodal (section 8) ne sont pas dans ce compte.
   passe surtout par le muscle.
 - **Prédiction** : l'arousal noté de personnes jamais vues se prédit à peine (0,53 à 0,56 d'exactitude
   équilibrée), loin de ce que donne l'identité de la vidéo (0,70).
+
+**Sans les données des yeux** (25/11). Les organisateurs ont annoncé que le regard et la pupille ne sont
+alignés ni avec les autres signaux ni avec les horodatages des vidéos, et demandent de ne pas les utiliser.
+Cinq mesures sont retirées de tous les modèles qui les lisaient (`pupil`, `blink_n_video`, `sacc_n_video`,
+`sacc_amp_video`, `gaze_disp_video`) : la régression et les arbres sur les mesures du modèle livré, et la
+régression sur les mesures du premier repli. Les essais évalués restent ceux choisis avant l'annonce, pour
+comparer. `position` sans les yeux : 0,570 [0,560 ; 0,579] sur les graines 1 à 5 et 0,572 [0,562 ; 0,582]
+sur les graines 6 à 10 (0,568 et 0,571 avec) ; les yeux n'apportaient rien de mesurable. Le cinquième
+membre JEPA, lui, fait maintenant baisser le score : −0,003 [−0,008 ; +0,002] et −0,007 [−0,012 ; −0,002],
+soit 0,567 et 0,565. Il est gardé par décision de l'auteur ; la fiche du modèle le dit. Les résultats écrits
+avant cette date qui utilisaient la pupille ou le regard sont à lire avec cette réserve.
+Les trois analyses de la lisibilité, du plafond et des parts partagée et personnelle, relancées sans les yeux
+(`reproduce/model_findings.py`, 25/11), gardent leur verdict : lisibilité d'un jour à l'autre −0,18
+[−0,42 ; +0,07] (57 paires ; réplication +0,44 [−0,07 ; +0,80], 17 paires), plafond inchangé (0,75), la
+prédiction suit la part partagée à 0,26 et la part personnelle à 0,06 (graines 1 à 5 ; 0,25 et 0,07 sur
+les graines 6 à 10).

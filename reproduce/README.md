@@ -1,24 +1,27 @@
 # Reproduce the main findings
 
 **Question.** Can rated arousal be predicted, for people never seen, from the brain and the body alone
-(EEG, heart, breathing, skin, eyes; never the video)? And if it stops at a modest score, why?
+(EEG, heart, breathing, skin; never the eyes, never the video)? And if it stops at a modest score, why?
 
 **Answer, in four findings** (every rule written before its first run; details in
 [`docs/RESULTATS.md`](../docs/RESULTATS.md), the model in [`deliver/MODEL_CARD.md`](../deliver/MODEL_CARD.md)):
 
-1. **Score.** The delivered model reaches a balanced accuracy of **0.570** (seeds 1–5) and **0.571**
+1. **Score.** The delivered model reaches a balanced accuracy of **0.567** (seeds 1–5) and **0.565**
    (seeds 6–10) on participants never seen in training; chance is 0.5. This is in line with
    cross-subject arousal in the literature. Findings 2 to 4 read the mean of its first four members
-   (0.568 and 0.571; the fifth, `jepa`, adds +0.001).
+   (0.570 and 0.572): since the eye data was withdrawn (25 November 2026), the fifth, `jepa`, lowers the
+   score (−0.003 [−0.008 ; +0.002] and −0.007 [−0.012 ; −0.002]); it is kept by decision (see the
+   model card).
 2. **Ceiling.** About half of a centred rating is reliable (two sibling videos of a theme correlate at
    0.53 across days); a perfect predictor of that part would reach about **0.75**. The video identity
    explains 34 % of the variance of a rating; the model 4 %.
-3. **What the body reads.** The model's prediction correlates **0.25** with the arousal a video gives
+3. **What the body reads.** The model's prediction correlates **0.26** with the arousal a video gives
    everyone and **0.06** with the person's own deviation from it (0.25 and 0.07 on seeds 6–10): the
    body reads mostly the shared part.
 4. **No stable "readability".** How closely a person's ratings follow the model is not stable from one
-   day to the next (−0.13 [−0.37 ; +0.13], 57 participants); with a few dozen trials per session a
-   modest stability can be neither shown nor excluded.
+   day to the next (−0.18 [−0.42 ; +0.07], 57 participants; +0.44 [−0.07 ; +0.80] on 17 exploration
+   participants); with a few dozen trials per session a modest stability can be neither shown nor
+   excluded.
 
 ![Balanced accuracy of the delivered model and of its five members, between chance and the two references](figures/score.png)
 
@@ -63,6 +66,8 @@ the replication needs the FACED tables of `python analysis/faced.py extract --da
 `model_findings.py` runs four analyses, each a documented file of `analysis/`:
 `stack.py` (score, under `jepa_models`), `readability.py`, `ceiling.py` and `components.py`. It prints the two headline
 numbers at the end. All outputs are aggregate values; no value of a single participant is written.
+The changes tested against the delivered model, each with its rule, are in
+[`archive/analysis/stack_variants.py`](../archive/analysis/stack_variants.py).
 
 ## Before: tables and seed files
 

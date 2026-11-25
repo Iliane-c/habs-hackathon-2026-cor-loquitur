@@ -97,18 +97,19 @@ includes zero; the expected performance stays that of the combined model):
 
 ## What the model reads, and why it stops at 0.57
 
-Three analyses, each with its rule written before the run (`docs/RESULTATS.md`, 23–24 November):
+Three analyses, each with its rule written before the run (`docs/RESULTATS.md`, 23–24 November), rerun
+without the eye data on 25 November (`reproduce/model_findings.py`; the verdicts do not change):
 
 - **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
   sibling videos of the same theme correlate at 0.53 across days). The video identity explains 34 % of
   the variance; the model 4 %.
 - **Shared or personal?** Split into the part shared by everyone (the mean rating of the video among the
   other participants) and the participant's own deviation from it, the model's prediction correlates
-  0.25 with the shared part and 0.06 with the personal part, on both seed sets. **The body reads mostly
+  0.26 with the shared part and 0.06 with the personal part (seeds 1–5; 0.25 and 0.07 on seeds 6–10). **The body reads mostly
   what the content makes everyone feel.**
 - **Is readability a trait?** How closely a person's ratings follow the model was not stable from one
-  day to the next (−0.13 [−0.37 ; +0.13], 57 participants; replication on 17 exploration participants
-  +0.50 [−0.06 ; +0.85]). With a few dozen trials per session, a modest stability cannot be shown or
+  day to the next (−0.18 [−0.42 ; +0.07], 57 participants; replication on 17 exploration participants
+  +0.44 [−0.07 ; +0.80]). With a few dozen trials per session, a modest stability cannot be shown or
   excluded.
 
 ## Limitations

@@ -33,7 +33,7 @@ We answer it in two steps:
 *Figure 1. Our model and its five members on people never seen in training, with two independent sets
 of seeds (circles, squares). The video identity is a reference, never an input of the model.*
 
-![The model's prediction correlates 0.25 with the arousal everyone shares and 0.06 with the personal deviation](reproduce/figures/shared_personal.png)
+![The model's prediction correlates 0.26 with the arousal everyone shares and 0.06 with the personal deviation](reproduce/figures/shared_personal.png)
 
 *Figure 2. Each rating split into the arousal the clip gives everyone (the mean rating of the other
 viewers) and the person's own deviation from it. The model follows the first, barely the second.*
@@ -69,7 +69,9 @@ another who watched the same clip (grey, 200 pairings).*
   independent sets of seeds; 44 were tested, most did not.
 - **Corrected for the number of tests**: of 371 exploratory tests, the 26 that survive Holm's correction
   over all of them are the ones to trust.
-- **The video is never an input**, and no value of a single participant leaves the data.
+- **The video is never an input**, nor, since the organisers asked on 25 November 2026, the eye data
+  (gaze and pupil are not aligned with the other signals); no value of a single participant leaves the
+  data.
 
 ## Start here
 
