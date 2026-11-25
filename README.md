@@ -118,10 +118,12 @@ docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), FIL_
 ```bash
 conda create -n cor python=3.12 -y && conda activate cor
 pip install -r requirements.txt huggingface_hub       # what the platform installs to run process.py
-pip install -r requirements-dev.txt                   # torch, the pre-trained encoders, the figures
+pip install -r requirements-dev.txt                   # torch, the encoders, the figures, opencv (stimulus/)
 pip install --no-deps -r requirements-mantis.txt      # the Mantis encoder, apart (see the file)
-python -m pytest
+python -m pytest                                      # tests/, the stimulus module's included
 ```
+
+The stimulus module's sound features also need the `ffmpeg` executable (`conda install ffmpeg`).
 
 The data are gated: request access to
 [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion),

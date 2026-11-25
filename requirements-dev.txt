@@ -7,8 +7,9 @@ torch==2.15.0
 # analysis/heart_encoder.py only: reads the weights of the pre-trained heart encoder
 transformers==5.23.0
 safetensors==0.8.0
-# analysis/body_encoders.py and analysis/body_tune.py also need requirements-mantis.txt, installed apart
-opencv-python
+# analysis/body_encoders.py (and archive/analysis/body_tune.py) also need requirements-mantis.txt, installed apart
+# the stimulus module (clip features, stimulus/features.py) and its tests (tests/stimulus); its
+# sound features (stimulus/audio.py) also need the ffmpeg executable, installed apart
 opencv-python
 # archive/analysis/pavlov.py only: reads the EEGLAB sets saved as MATLAB 7.3
 h5py==3.16.0
