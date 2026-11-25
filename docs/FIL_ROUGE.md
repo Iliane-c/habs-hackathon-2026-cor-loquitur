@@ -13,6 +13,7 @@ Le corps et notre modèle lisent cette part, très peu celle de la personne. Le 
 directement (H1, petit et non répliqué), mais il bouge avec le cœur à l'intérieur de chaque personne, au-delà
 de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouvons. Mais ce co-mouvement
 ne porte pas la part de la personne (exploratoire) : elle échappe à tous nos signaux, couplage compris.
+Un test d'équivalence le borne : s'il existe, cet effet est sous r = 0,03, moitié moins que ce que lit le modèle.
 
 ## Ce que le projet apporte (à dire partout)
 

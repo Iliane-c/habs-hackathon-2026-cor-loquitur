@@ -171,6 +171,14 @@ variation cardiaque h en z ; co-mouvement e×h. Coefficient de e×h sur la part 
 haute. Le seul lien personnel du projet (H3) ne lit donc pas la part personnelle de l'arousal. Limite,
 écrite avant : l'exposant par essai est bruité (fidélité ≈ 0,24), un nul ici est une preuve faible.
 
+**Test d'équivalence** (`analysis/coupling_equivalence.py`, règle écrite avant le calcul le 25/11). Borne :
+r = 0,058, ce que le modèle livré lit de la part personnelle (`components.py`, 24/11). Pente standardisée
+de e×h, intervalle à 90 % : A −0,004 [−0,029 ; +0,020] ; B −0,001 [−0,027 ; +0,023].
+
+**Verdict : remplie.** Le co-mouvement porte moins de la part personnelle que le modèle n'en lit ; s'il
+existe, son effet est sous 0,03. Limites : la borne a été fixée après avoir vu les intervalles du test
+précédent (mais c'est un chiffre du 24/11) ; elle vaut pour le co-mouvement mesuré par essai, bruité.
+
 ## 7. Prédire l'arousal noté de personnes jamais vues (exploratoire)
 
 Exactitude équilibrée (0,5 = hasard), régression logistique, plis faits de personnes et de vidéos

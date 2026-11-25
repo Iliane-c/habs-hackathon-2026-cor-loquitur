@@ -106,6 +106,25 @@ def verdict(results: dict) -> str:
     return "not shown"
 
 
+def load_design(sessions: str, split_path: str, data: str) -> pd.DataFrame:
+    """The H3 trials of the confirmation participants with their two parts and the design terms."""
+    sys.path.insert(0, str(ROOT / "analysis"))
+    sys.path.insert(0, str(ROOT))
+    import confirm
+    from stimulus import personal, targets
+    from stimulus.config import Config
+    from stimulus.tables import load_labels, load_split, rated
+    cfg = Config.load(ROOT / "analysis" / "config" / "stimulus_v1.json")
+    split = load_split(Path(split_path))
+    labels = rated(load_labels(Path(data)), cfg.rating)
+    trials = personal.team_trials(Path(sessions), split, Path(data) / "participants_train.csv")
+    trials = trials.rename(columns={"arousal": cfg.rating})
+    trials = trials[trials.participant_id.isin(set(split["confirmation"]))]
+    h3 = confirm._h3_data(trials, EXPONENT, ()).dropna(subset=[MUSCLE])
+    clip = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters).target
+    return design(personal.decompose(h3, clip, cfg.rating))
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("--sessions", default=str(ROOT / "out" / "confirmation"))
@@ -114,21 +133,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     a.add_argument("--boot", type=int, default=2000)
     a.add_argument("--out", default=str(ROOT / "out" / "reproduce" / "coupling_personal.json"))
     o = a.parse_args(argv)
-    sys.path.insert(0, str(ROOT / "analysis"))
-    sys.path.insert(0, str(ROOT))
+    d = load_design(o.sessions, o.split, o.data)
     import confirm
-    from stimulus import personal, targets
-    from stimulus.config import Config
-    from stimulus.tables import load_labels, load_split, rated
-    cfg = Config.load(ROOT / "analysis" / "config" / "stimulus_v1.json")
-    split = load_split(Path(o.split))
-    labels = rated(load_labels(Path(o.data)), cfg.rating)
-    trials = personal.team_trials(Path(o.sessions), split, Path(o.data) / "participants_train.csv")
-    trials = trials.rename(columns={"arousal": cfg.rating})
-    trials = trials[trials.participant_id.isin(set(split["confirmation"]))]
-    h3 = confirm._h3_data(trials, EXPONENT, ()).dropna(subset=[MUSCLE])
-    clip = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters).target
-    d = design(personal.decompose(h3, clip, cfg.rating))
 
     results: dict = {"exploratory": True, "written": "25 November 2026, before the run"}
     for name, terms in TERMS.items():

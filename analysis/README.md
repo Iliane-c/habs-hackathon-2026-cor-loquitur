@@ -20,6 +20,7 @@ clip's part and the person's part of arousal, the thread of the project.
 | `readability.py` | Is how well a person can be read a stable trait across days? |
 | `crowd.py` | How many viewers' bodies does it take to rate a clip? (exploratory) |
 | `coupling_personal.py` | Does the brain-heart co-movement carry the person's part of arousal? (exploratory) |
+| `coupling_equivalence.py` | Is that link, if any, smaller than what the model reads? (exploratory equivalence test) |
 
 ## Hypotheses H1 to H3 (brain and heart aperiodic activity)
 
