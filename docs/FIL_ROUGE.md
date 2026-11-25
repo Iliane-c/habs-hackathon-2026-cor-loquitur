@@ -48,9 +48,9 @@ Elles sont nommées par leur fichier, car le README principal et `analysis/repro
 numérotent pas de la même façon.
 
 1. `hypotheses.png` : H1 et ses contrôles cardiaques, FACED, H3 contre son nul.
-2. `score.png` : le modèle, 0,567 / 0,565, entre le hasard, la vidéo (0,697) et le plafond (0,75).
+2. `score.png` : le modèle, 0,567 (moyenne sur cinq graines), entre le hasard, la vidéo (0,697) et le plafond (0,75).
 3. `two_parts.png` : chaque signal et le modèle sur les deux parts. C'est la figure du fil.
-4. `shared_personal.png` (en réserve) : la même conclusion pour le modèle, sur les deux séries de graines.
+4. `shared_personal.png` (en réserve) : la même conclusion pour le modèle seul.
 
 ## Plan de l'article
 

@@ -25,8 +25,8 @@
 
 ![Balanced accuracy of the delivered model and of its five members, between chance and the two references](figures/score.png)
 
-*Figure 1. Each member and the delivered model (mean of five, then corrected per session), on two
-independent sets of training seeds. Dashed lines: chance, the video identity (a reference, never an
+*Figure 1. Each member and the delivered model (mean of five, then corrected per session), each averaged
+over five training seeds. Dashed lines: chance, the video identity (a reference, never an
 input) and the ceiling of a perfect predictor of the reliable part of a rating (grey band: its 95 %
 interval).*
 

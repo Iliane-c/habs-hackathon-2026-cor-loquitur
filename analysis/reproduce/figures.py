@@ -13,8 +13,10 @@ analysis/faced.py).
 Figure 1 places the delivered model and its five members between chance and the two references:
 the video identity (out/confirmation/decode.json, analysis/decode.py; never a model input) and the
 ceiling of a perfect predictor of the reliable part of a rating (analysis/ceiling.py). Figure 2 shows
-how the model's prediction correlates with the arousal shared by everyone and with the personal
-deviation from it (analysis/components.py), on both seed sets. Only aggregate values are drawn.
+how the model's prediction correlates with the clip's part and with the person's part of arousal
+(analysis/components.py). Both draw the first five training seeds only, without naming them, to keep the
+figures simple; seeds 6 to 10, used to check every change, stay in the result files. Only aggregate
+values are drawn.
 """
 import argparse
 import json
@@ -42,7 +44,7 @@ def _style(ax) -> None:
     ax.set_axisbelow(True)
 
 
-def score_figure(score: dict, score_new: dict, ceiling: dict, video: dict, path: Path) -> None:
+def score_figure(score: dict, ceiling: dict, video: dict, path: Path) -> None:
     rows = [("fusion", "Fusion (contrastive alignment)"), ("body", "Body (pre-trained encoders)"),
             ("jepa_member", "JEPA (predictive alignment)"),
             ("logistic", "Per-trial measures, regression"), ("boosting", "Per-trial measures, trees"),
@@ -50,10 +52,9 @@ def score_figure(score: dict, score_new: dict, ceiling: dict, video: dict, path:
     fig, ax = plt.subplots(figsize=(7.2, 3.9), facecolor=SURFACE)
     _style(ax)
     for i, (key, label) in enumerate(rows[::-1]):
-        for res, dy, mk in ((score, 0.12, "o"), (score_new, -0.12, "s")):
-            m = res["jepa_models"][key]
-            ax.plot(m["ci"], [i + dy] * 2, color=BLUE, linewidth=1.5, solid_capstyle="round")
-            ax.plot(m["balanced_accuracy"], i + dy, mk, color=BLUE, markersize=6)
+        m = score["jepa_models"][key]
+        ax.plot(m["ci"], [i, i], color=BLUE, linewidth=1.5, solid_capstyle="round")
+        ax.plot(m["balanced_accuracy"], i, "o", color=BLUE, markersize=6)
     ax.set_yticks(range(len(rows)), [r[1] for r in rows[::-1]], color=INK)
     refs = [(0.5, "chance"), (video["balanced_accuracy"], "video identity\n(reference, never an input)"),
             (ceiling["ceiling_balanced_accuracy"]["at_r"], "ceiling of a\nperfect predictor")]
@@ -64,34 +65,26 @@ def score_figure(score: dict, score_new: dict, ceiling: dict, video: dict, path:
         ax.text(x + dx, len(rows) - 0.3, label, color=MUTED, fontsize=8, ha=ha, va="bottom")
     ax.set_xlim(0.48, 0.80)
     ax.set_ylim(-0.6, len(rows) + 0.4)
-    ax.set_xlabel("Balanced accuracy on participants never seen (95 % interval)", color=INK)
-    ax.plot([], [], "o", color=BLUE, label="seeds 1–5")
-    ax.plot([], [], "s", color=BLUE, label="seeds 6–10")
-    ax.legend(loc="lower right", frameon=False, fontsize=8, labelcolor=INK)
+    ax.set_xlabel("Balanced accuracy on participants never seen (five training seeds, 95 % interval)",
+                  color=INK, fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)
 
 
 def shared_personal_figure(comp: dict, path: Path) -> None:
-    sets = [("seeds_1_5", "seeds 1–5"), ("seeds_6_10", "seeds 6–10")]
-    parts = [("r_shared", "the clip's part (what everyone feels)", BLUE), ("r_personal", "the person's part", ORANGE)]
-    fig, ax = plt.subplots(figsize=(6.4, 2.6), facecolor=SURFACE)
+    parts = [("r_shared", "The clip's part\n(what everyone feels)", BLUE), ("r_personal", "The person's part", ORANGE)]
+    fig, ax = plt.subplots(figsize=(6.4, 2.1), facecolor=SURFACE)
     _style(ax)
-    h = 0.34
-    for i, (key, label) in enumerate(sets[::-1]):
-        for j, (part, name, color) in enumerate(parts):
-            r = comp[key][part]
-            y = i + (h / 2 + 0.02) * (1 if j == 0 else -1)
-            ax.barh(y, r["r"], height=h, color=color, edgecolor=SURFACE, linewidth=2)
-            ax.plot(r["ci"], [y, y], color=INK, linewidth=1.2)
-            ax.text(r["ci"][1] + 0.006, y, f"{r['r']:.2f}", color=INK, fontsize=8, va="center")
-    ax.set_yticks(range(len(sets)), [s[1] for s in sets[::-1]], color=INK)
+    for y, (part, name, color) in zip((1, 0), parts):
+        r = comp["seeds_1_5"][part]
+        ax.barh(y, r["r"], height=0.6, color=color, edgecolor=SURFACE, linewidth=2)
+        ax.plot(r["ci"], [y, y], color=INK, linewidth=1.2)
+        ax.text(r["ci"][1] + 0.006, y, f"{r['r']:.2f}", color=INK, fontsize=8, va="center")
+    ax.set_yticks([1, 0], [p[1] for p in parts], color=INK)
     ax.set_xlim(0, 0.32)
-    ax.set_xlabel("Correlation with the model's prediction (95 % interval)", color=INK)
-    from matplotlib.patches import Patch
-    ax.legend(handles=[Patch(color=c, label=n) for _, n, c in parts],
-              loc="lower right", frameon=False, fontsize=8, labelcolor=INK)
+    ax.set_xlabel("Correlation with the model's prediction (five training seeds, 95 % interval)", color=INK,
+                  fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)
@@ -202,7 +195,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     written = []
     if (res / "score.json").exists():
-        score_figure(load("score.json"), load("score_new.json"), load("ceiling.json"), video, out / "score.png")
+        score_figure(load("score.json"), load("ceiling.json"), video, out / "score.png")
         shared_personal_figure(load("components.json"), out / "shared_personal.png")
         written += ["score.png", "shared_personal.png"]
     if (res / "hypotheses.json").exists():

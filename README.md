@@ -31,8 +31,8 @@ We answer it in two steps:
 
 ![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
 
-*Figure 1. Our model and its five members on people never seen in training, with two independent sets
-of seeds (circles, squares). The video identity is a reference, never an input of the model.*
+*Figure 1. Our model and its five members on people never seen in training, each averaged over five
+training seeds. The video identity is a reference, never an input of the model.*
 
 ## The hypotheses, tested once
 
