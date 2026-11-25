@@ -15,7 +15,8 @@ the ratings changes, as in the test: the two-class regression of each member, th
 the measures (`blend`) and the boosting. Each training trial weighs |rating - median of the
 participant's ratings|, scaled to a mean of 1 (a trial at the median weighs 0). No rating of a
 held-out participant is read; predictions are unchanged in form (deliver/combined.py).
-`--jepa` adds the fifth model of deliver/combined.py (see add_jepa).
+`--jepa` adds the fifth model of deliver/combined.py (see add_jepa). `--no-eyes` removes the eye data
+from every model that read it (see drop_eyes).
 """
 import argparse
 import datetime
@@ -220,6 +221,59 @@ def add_jepa(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with jepa")
 
 
+def drop_eyes(a) -> None:
+    """Refit `logistic` and `boosting` of the combined model, and the regression on the measures (`blend`) of
+    the fallback deliver/fusion_model.npz, without the eye data (decode.EYE_DATA: pupil, blinks, saccades,
+    gaze dispersion). Since 25 November 2026 the organisers ask not to use it: it is aligned neither with the
+    other signals nor with the video timestamps. The encoders and the regressions on the embeddings never
+    read it and are kept. The combined model keeps `place` and the trial weights; the fallback keeps its
+    unweighted regression (deliver/model.fit). `a.results`: the two result files of analysis/stack.py
+    --position --jepa run with the eye-free measures, recorded as the expected performance."""
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "no_eye_data" not in meta and "jepa" in meta, "not the delivered five-model file, or already without eyes"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    folder = Path(a.sessions) / "sessions"
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    trials, _, _ = all_windows(trials, [s for s in sessions if s is not None])
+    trials[combined.PLACE] = combined.place(trials.onset.to_numpy(float), trials.session.to_numpy())
+    features = [f for f in meta["blend"]["features"] if f not in decode.EYE_DATA]
+    assert set(meta["blend"]["features"]) - set(features) <= set(decode.EYE_DATA) and combined.PLACE in features
+    data, w = measures_data(trials, features)
+    blend = {**meta["blend"], "features": features,
+             **{k: (v.tolist() if hasattr(v, "tolist") else v)
+                for k, v in head(data[features].to_numpy(float), data.y.to_numpy(float), w).items()}}
+    boosting = decode._model("boosting").fit(data[features].to_numpy(float), data.y.to_numpy(float), sample_weight=w)
+    results = [json.loads(Path(f).read_text(encoding="utf-8")) for f in a.results]
+    scores = [{k: r["jepa_models"][k] for k in ("position", "jepa")} for r in results]
+    note = ("gaze and pupil are aligned neither with the other signals nor with the video timestamps "
+            "(announcement of the organisers, 25 November 2026)")
+    meta = {**meta, "blend": blend, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "no_eye_data": {"removed": [f for f in decode.EYE_DATA if f in meta["blend"]["features"]], "why": note,
+                            "cross_validated_without_eyes": {"seeds 1-5": scores[0], "seeds 6-10": scores[1],
+                                                             "sources": [Path(f).name for f in a.results]}}}
+    combined.save(split(model, "fusion"), split(model, "body"), boosting, meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
+    print(f"wrote {a.model} and {a.boosting} without eye data ({len(features)} measures)")
+    fallback = Path(a.model).with_name(delivered.MODEL_FILE.name)
+    with np.load(fallback, allow_pickle=False) as f:
+        arrays = {k: f[k] for k in f.files}
+    fmeta = json.loads(str(arrays.pop("meta")))
+    if fmeta.get("blend"):
+        old = fmeta["blend"]["features"]
+        fmeta["blend"] = two_signals_fit(trials, [f for f in old if f not in decode.EYE_DATA])
+        fmeta["no_eye_data"] = {"removed": [f for f in decode.EYE_DATA if f in old], "why": note,
+                                "date": datetime.date.today().isoformat()}
+        np.savez_compressed(fallback, meta=np.array(json.dumps(fmeta, ensure_ascii=False)), **arrays)
+        print(f"wrote {fallback} without eye data")
+
+
+def two_signals_fit(trials: pd.DataFrame, features: Sequence[str]) -> dict:
+    from deliver import model as two_signals
+    return two_signals.fit(trials, features)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
@@ -233,7 +287,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--peak-end", action="store_true", help="only refit the members on the peak-end summary")
     p.add_argument("--jepa", action="store_true", help="only add the fifth model jepa (see add_jepa)")
     p.add_argument("--extra", help="with --jepa: the exploration sessions, as deliver/train_combined.py")
+    p.add_argument("--no-eyes", nargs=2, dest="results", metavar="RESULT",
+                   help="remove the eye data (see drop_eyes): the two result files of stack.py without eyes")
     a = p.parse_args(argv)
+    if a.results:
+        return drop_eyes(a)
     if a.jepa:
         assert a.extra, "--jepa needs --extra"
         return add_jepa(a)

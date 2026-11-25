@@ -306,7 +306,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
     fold_of = folds_of(pids, seed)
     fold = np.array([fold_of[p] for p in who])
     y = trials.y.to_numpy(float)
-    scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
+    scored = usable & trials[[*dict.fromkeys([*summaries, *decode.SETS["all_with_eyes"]]), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()   # as fusion.py
     n_without_lag = 0
     if lag:
         from variants import lagged
@@ -363,7 +363,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
         tx, wx, ux = all_windows(*labelled)
         if pretrained_heart:
             wx = {**wx, **source.trial_body(tx, labelled[1], wx)[0]}
-        scored_x = ux & tx[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+        scored_x = ux & tx[[*dict.fromkeys([*summaries, *decode.SETS["all_with_eyes"]]), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
         who_x = tx.participant_id.to_numpy()
         inputs_x = {n: [] for n in names}
     views_kept = {n: [] for n in names}

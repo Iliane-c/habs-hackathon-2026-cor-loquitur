@@ -176,3 +176,22 @@ def test_a_peak_end_refit_keeps_the_encoder(tmp_path):
     _, plain = refit_member({**w, **lg}, trials, own, np.ones(n, bool))
     enc, pe = refit_member({**w, **lg}, trials, own, np.ones(n, bool), [win(), win()])
     assert all(np.array_equal(enc[k], w[k]) for k in w) and not np.allclose(plain["coef"], pe["coef"])
+
+
+def test_no_delivered_model_reads_the_eye_data():
+    """Since 25 November 2026 the organisers ask not to use gaze and pupil (misaligned)."""
+    import json
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+    import decode
+    assert not set(decode.SETS["all"]) & set(decode.EYE_DATA)
+    root = Path(__file__).resolve().parents[1] / "deliver"
+    if (root / "combined_model.npz").exists():
+        model = combined.load(root / "combined_model.npz", root / "combined_boosting.pkl")
+        assert not set(model["meta"]["blend"]["features"]) & set(decode.EYE_DATA)
+        assert model["boosting"].n_features_in_ == len(model["meta"]["blend"]["features"])
+    if (root / "fusion_model.npz").exists():
+        with np.load(root / "fusion_model.npz", allow_pickle=False) as f:
+            meta = json.loads(str(f["meta"]))
+        assert not set(meta.get("blend", {}).get("features", [])) & set(decode.EYE_DATA)

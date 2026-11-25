@@ -116,12 +116,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     sys.path.insert(0, str(ROOT / "analysis"))
     import confirm
     import stack
-    from blend import SETS
+    from blend import SCORED, SETS
     from fusion import DELIVERED, all_windows
     trials, sessions, _ = stack.load_sessions(a.sessions, a.extra, a.split, a.participants)
     y, who, hand = stack.scored_measures(trials, sessions)
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     tv = t.loc[scored, ["participant_id", "video"]].reset_index(drop=True)
     conf = set(json.loads(Path(a.split).read_text(encoding="utf-8"))["confirmation"])
     labels = pd.read_csv(a.labels)

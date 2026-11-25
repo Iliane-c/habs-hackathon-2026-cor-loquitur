@@ -74,9 +74,14 @@ BANDS = ("theta", "alpha", "beta")
 APERIODIC = tuple(f"{k}_0_{r}_video" for k in ("exp", "off") for r in REGIONS)
 BAND = tuple(f"pow_{b}_{r}_video" for b in BANDS for r in REGIONS)
 BAND_CORRECTED = tuple(f"osc_{b}_{r}_video" for b in BANDS for r in REGIONS)
+# Since 25 November 2026 the organisers ask not to use the eye data (gaze and pupil): it is aligned neither
+# with the other signals nor with the video timestamps. `all` leaves it out; `all_with_eyes` is kept only to
+# reproduce the results written before that date (docs/RESULTATS.md).
+EYE_DATA = ("pupil", *EYES)
 SETS = {"heart_eda": ("dhr", "eda"), "body": BODY, "eyes": EYES, "aperiodic": APERIODIC, "band": BAND,
         "band_corrected": BAND_CORRECTED, "eeg": (*APERIODIC, *BAND_CORRECTED),
-        "all": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED)}
+        "all_with_eyes": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED),
+        "all": tuple(c for c in (*BODY, *APERIODIC, *BAND_CORRECTED) if c not in ("pupil", *EYES))}
 SCHEMES = ("mixed", "participants", "participants_videos")
 MODELS = ("logistic", "boosting")
 VIDEO = "video_ref"

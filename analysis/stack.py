@@ -553,7 +553,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                 assert np.array_equal(jepa[k]["y"], first["y"]) and np.array_equal(jepa[k]["who"], who), "not the same trials"
         elif position is not None and signed:
             cases = (("position", True, np.column_stack([x, position])), ("signed", True, np.column_stack([x, position])))
-            up = [decode.SETS["all"].index(c) for c in SIGNED_UP]
+            up = [decode.SETS["all"].index(c) for c in SIGNED_UP if c in decode.SETS["all"]]   # no pupil since 25/11
         elif position is not None and pseudo:
             cases = (("position", True, np.column_stack([x, position])), ("pseudo", True, np.column_stack([x, position])))
         elif position is not None and similar:
@@ -776,19 +776,19 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
 
 def sessions_of(trials, sessions) -> np.ndarray:
     """The session of every scored trial, in the order of blend.scored_measures."""
-    from blend import SETS
+    from blend import SCORED, SETS
     from fusion import DELIVERED, all_windows
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     return t.session.to_numpy()[scored]
 
 
 def scr_of(trials, sessions) -> np.ndarray:
     """The phasic skin response of every scored trial, centred within the participant (order of blend)."""
-    from blend import SETS, centre_rows
+    from blend import SCORED, SETS, centre_rows
     from fusion import DELIVERED, all_windows
     t, win, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     who = t.participant_id.to_numpy()
     v = np.where(scored, phasic(win["eda"]), np.nan)[:, None]
     return centre_rows(v, who)[scored][:, 0]
@@ -826,20 +826,20 @@ def auxiliary(x: np.ndarray, targets: np.ndarray, who: np.ndarray, train: np.nda
 
 def rating_of(trials, sessions) -> np.ndarray:
     """The arousal rating of every scored trial (order of blend.scored_measures)."""
-    from blend import SETS
+    from blend import SCORED, SETS
     from fusion import DELIVERED, all_windows
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     return t.arousal.to_numpy(float)[scored]
 
 
 def aux_of(trials, sessions, labels: Path = ROOT / "data" / "labels_train.csv") -> np.ndarray:
     """Valence and dominance of every scored trial, centred within the participant (NaN when missing)."""
     import pandas as pd
-    from blend import SETS, centre_rows
+    from blend import SCORED, SETS, centre_rows
     from fusion import DELIVERED, all_windows
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     lab = pd.read_csv(labels, usecols=["participant_id", "day", "start_marker", "rating_dominance"])
     lab = lab.dropna(subset=["day", "start_marker"]).drop_duplicates(["participant_id", "day", "start_marker"])
     dom = t[["participant_id", "day", "marker"]].astype({"day": int, "marker": int}).merge(
@@ -877,10 +877,10 @@ def pd_median(p: np.ndarray, session: np.ndarray) -> np.ndarray:
 
 def onsets_of(trials, sessions) -> np.ndarray:
     """The onset of every scored trial (order of blend.scored_measures)."""
-    from blend import SETS
+    from blend import SCORED, SETS
     from fusion import DELIVERED, all_windows
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     return t.onset.to_numpy(float)[scored]
 
 
@@ -894,10 +894,10 @@ def place(onset: np.ndarray, session: np.ndarray) -> np.ndarray:
 
 def position_of(trials, sessions) -> np.ndarray:
     """The place of every scored trial in its session (all its trials counted), centred within the participant."""
-    from blend import SETS, centre_rows
+    from blend import SCORED, SETS, centre_rows
     from fusion import DELIVERED, all_windows
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     v = place(t.onset.to_numpy(float), t.session.to_numpy())[:, None]
     return centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored][:, 0]
 
@@ -930,11 +930,11 @@ def late_measures(t, periph):
 def late_of(trials, sessions, folder) -> np.ndarray:
     """The four changes after the video of every scored trial, centred within the participant, a missing
     value set to 0 (order of blend.scored_measures)."""
-    from blend import SETS, centre_rows
+    from blend import SCORED, SETS, centre_rows
     from fusion import DELIVERED, all_windows
     from respiration import load_peripheral
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     v = late_measures(t, load_peripheral(Path(folder)))
     return np.nan_to_num(centre_rows(np.where(scored[:, None], v, np.nan), t.participant_id.to_numpy())[scored])
 
@@ -970,12 +970,12 @@ def phase_of(trials, sessions, folder) -> np.ndarray:
     """The four onset phases of every scored trial, centred within the participant, a missing value set to
     0 (order of blend.scored_measures)."""
     import pandas as pd
-    from blend import SETS, centre_rows
+    from blend import SCORED, SETS, centre_rows
     from fusion import DELIVERED, all_windows
     from respiration import load_peripheral
     folder = Path(folder)
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     m = t[["session", "trial_ix"]].merge(load_peripheral(folder)[["session", "trial_ix", "onset"]],
                                          on=["session", "trial_ix"], how="left", validate="one_to_one")
     v = np.full((len(t), 4), np.nan)
