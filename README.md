@@ -9,10 +9,10 @@ eyes were recorded, and rated how intense each clip felt (**arousal**, 1–9).
 
 We answer it in two steps:
 
-1. **Test.** Does the brain's background 1/f activity follow arousal, together with the heart? This
+1. **Test side :** does the brain's background 1/f activity follow arousal, together with the heart? This
    tests Catrambone et al. (2026, IEEE TBME) on ten times more people, with hypotheses frozen before
    any result.
-2. **Measure.** The link turns out weak, so how much of a person's arousal can brain and body read,
+2. **Measure side :** the link turns out weak, so how much of a person's arousal can brain and body read,
    for people never seen, and what sets the limit?
 
 ## In short
