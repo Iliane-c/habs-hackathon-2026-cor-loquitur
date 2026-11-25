@@ -34,7 +34,7 @@ def test_main_writes_one_trace_per_session_and_deletes_what_it_downloaded(tmp_pa
     kept.parent.mkdir(parents=True)
     kept.write_text("x")                                   # already there: not downloaded, not deleted
     calls, read = [], []
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download(calls))
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download(calls))
 
     def fake_read(bdf):
         read.append(bdf.name)

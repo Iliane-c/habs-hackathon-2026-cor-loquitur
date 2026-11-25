@@ -5,7 +5,7 @@ docstring; `python analysis/<file>.py --help` lists its options. The results are
 [`docs/RESULTATS.md`](../docs/RESULTATS.md). Scripts of questions that were closed and that nothing
 here needs any more are in [`archive/`](../archive/README.md).
 
-**Start with** [`reproduce/`](../reproduce/README.md): one command reruns the four main findings on the
+**Start with** [`analysis/reproduce/`](reproduce/README.md): one command reruns the four main findings on the
 arousal model from the files below.
 
 ## The four findings on the arousal model
@@ -41,5 +41,5 @@ arousal model from the files below.
 | `decode.py` | Per-trial measures with every leak closed, and the video-identity reference (0.697) |
 
 The other files (`blend.py`, `longer.py`, `negatives.py`, `ranking.py`, `threshold.py`, `variants.py`)
-hold changes of the model that were tested and not kept, next to helpers the files above and `deliver/`
+hold changes of the model that were tested and not kept, next to helpers the files above and `model/`
 import (the seed-file loader, the session shift, the pairwise regression of the fallback model).

@@ -9,8 +9,8 @@ from conftest import ROOT
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "archive" / "analysis"))
 from bbbd import RAW_FS, members, recording  # noqa: E402
-from cor.sdg import BANDS, REGIONS  # noqa: E402
-from cor.series import BODY_FS  # noqa: E402
+from extraction.sdg import BANDS, REGIONS  # noqa: E402
+from extraction.series import BODY_FS  # noqa: E402
 
 NAMES = ["Fz", "Afz", "Cz", "C3", "Pz", "Oz"]
 

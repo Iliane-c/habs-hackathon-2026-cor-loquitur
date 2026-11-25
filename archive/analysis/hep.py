@@ -3,7 +3,7 @@
     python archive/analysis/hep.py --sessions out/confirmation --split config/split_v1.json
         --out out/confirmation/hep.json
 
-The HEP of each trial comes from cor/hep.py (<session>.hep.csv.gz): EEG averaged on the R peaks
+The HEP of each trial comes from extraction/hep.py (<session>.hep.csv.gz): EEG averaged on the R peaks
 of the video, mean over 250-600 ms minus -150..-50 ms. hep_fc is the mean of the frontal and
 central regions, where the HEP and its arousal effect are reported (Coll et al. 2021).
 Every model is the H1 model of analysis/confirm.py (fit_h1: within- and between-person arousal

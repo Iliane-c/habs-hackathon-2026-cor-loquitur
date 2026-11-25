@@ -1,0 +1,177 @@
+"""The figures of analysis/reproduce/README.md, from the outputs of analysis/reproduce/model_findings.py and
+analysis/reproduce/hypotheses.py (each figure is drawn when its files exist).
+
+    python analysis/reproduce/figures.py        # writes score.png, shared_personal.png and hypotheses.png in analysis/reproduce/figures/
+
+Figure 3 shows H1 and its two cardiac controls, the replication of H1 on FACED in standardised units,
+and the H3 slope against its 200 "same video, other person" permutations (analysis/confirm.py,
+analysis/faced.py).
+
+Figure 1 places the delivered model and its five members between chance and the two references:
+the video identity (out/confirmation/decode.json, analysis/decode.py; never a model input) and the
+ceiling of a perfect predictor of the reliable part of a rating (analysis/ceiling.py). Figure 2 shows
+how the model's prediction correlates with the arousal shared by everyone and with the personal
+deviation from it (analysis/components.py), on both seed sets. Only aggregate values are drawn.
+"""
+import argparse
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+VIDEO_DOCUMENTED = {"balanced_accuracy": 0.697, "ci": [0.683, 0.710]}   # docs/RESULTATS.md, section 7
+
+INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
+BLUE, ORANGE = "#2a78d6", "#eb6834"      # categorical slots 1 and 2 of the validated reference palette
+
+
+def _style(ax) -> None:
+    ax.set_facecolor(SURFACE)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(MUTED)
+    ax.tick_params(colors=MUTED, length=0)
+    ax.grid(axis="x", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+
+
+def score_figure(score: dict, score_new: dict, ceiling: dict, video: dict, path: Path) -> None:
+    rows = [("fusion", "Fusion (contrastive alignment)"), ("body", "Body (pre-trained encoders)"),
+            ("jepa_member", "JEPA (predictive alignment)"),
+            ("logistic", "Per-trial measures, regression"), ("boosting", "Per-trial measures, trees"),
+            ("jepa", "Delivered model (mean of five)")]
+    fig, ax = plt.subplots(figsize=(7.2, 3.9), facecolor=SURFACE)
+    _style(ax)
+    for i, (key, label) in enumerate(rows[::-1]):
+        for res, dy, mk in ((score, 0.12, "o"), (score_new, -0.12, "s")):
+            m = res["jepa_models"][key]
+            ax.plot(m["ci"], [i + dy] * 2, color=BLUE, linewidth=1.5, solid_capstyle="round")
+            ax.plot(m["balanced_accuracy"], i + dy, mk, color=BLUE, markersize=6)
+    ax.set_yticks(range(len(rows)), [r[1] for r in rows[::-1]], color=INK)
+    refs = [(0.5, "chance"), (video["balanced_accuracy"], "video identity\n(reference, never an input)"),
+            (ceiling["ceiling_balanced_accuracy"]["at_r"], "ceiling of a\nperfect predictor")]
+    lo, hi = ceiling["ceiling_balanced_accuracy"]["at_ci"]
+    ax.axvspan(lo, hi, color=GRID, alpha=0.6, linewidth=0)
+    for (x, label), ha, dx in zip(refs, ("left", "right", "left"), (0.004, -0.004, 0.004)):
+        ax.axvline(x, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+        ax.text(x + dx, len(rows) - 0.3, label, color=MUTED, fontsize=8, ha=ha, va="bottom")
+    ax.set_xlim(0.48, 0.80)
+    ax.set_ylim(-0.6, len(rows) + 0.4)
+    ax.set_xlabel("Balanced accuracy on participants never seen (95 % interval)", color=INK)
+    ax.plot([], [], "o", color=BLUE, label="seeds 1–5")
+    ax.plot([], [], "s", color=BLUE, label="seeds 6–10")
+    ax.legend(loc="lower right", frameon=False, fontsize=8, labelcolor=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def shared_personal_figure(comp: dict, path: Path) -> None:
+    sets = [("seeds_1_5", "seeds 1–5"), ("seeds_6_10", "seeds 6–10")]
+    parts = [("r_shared", "arousal shared by everyone", BLUE), ("r_personal", "personal deviation from it", ORANGE)]
+    fig, ax = plt.subplots(figsize=(6.4, 2.6), facecolor=SURFACE)
+    _style(ax)
+    h = 0.34
+    for i, (key, label) in enumerate(sets[::-1]):
+        for j, (part, name, color) in enumerate(parts):
+            r = comp[key][part]
+            y = i + (h / 2 + 0.02) * (1 if j == 0 else -1)
+            ax.barh(y, r["r"], height=h, color=color, edgecolor=SURFACE, linewidth=2)
+            ax.plot(r["ci"], [y, y], color=INK, linewidth=1.2)
+            ax.text(r["ci"][1] + 0.006, y, f"{r['r']:.2f}", color=INK, fontsize=8, va="center")
+    ax.set_yticks(range(len(sets)), [s[1] for s in sets[::-1]], color=INK)
+    ax.set_xlim(0, 0.32)
+    ax.set_xlabel("Correlation with the model's prediction (95 % interval)", color=INK)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=c, label=n) for _, n, c in parts],
+              loc="lower right", frameon=False, fontsize=8, labelcolor=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def _effects(ax, rows, title, xlabel) -> None:
+    """One dot and its 95 % interval per row, top to bottom, against a zero line."""
+    _style(ax)
+    ax.axvline(0, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+    for i, (label, beta, ci, color) in enumerate(rows[::-1]):
+        ax.plot(ci, [i, i], color=color, linewidth=1.5, solid_capstyle="round")
+        ax.plot(beta, i, "o", color=color, markersize=6)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows[::-1]], color=INK, fontsize=8)
+    ax.set_ylim(-0.6, len(rows) - 0.4)
+    ax.set_title(title, color=INK, fontsize=9, loc="left")
+    ax.set_xlabel(xlabel, color=INK, fontsize=8)
+    ax.tick_params(axis="x", labelsize=7)
+
+
+def hypotheses_figure(hyp: dict, faced: dict | None, path: Path) -> None:
+    """H1 and its cardiac controls, the replication on FACED, and H3 against its null."""
+    h1, h2, h3, null = hyp["h1"], hyp["h2"], hyp["h3"], hyp["cross_pair_null"]
+    panels = 3 if faced else 2
+    fig, axes = plt.subplots(1, panels, figsize=(11 if faced else 8, 3.2), facecolor=SURFACE,
+                             gridspec_kw={"width_ratios": [1.25, 1, 1.15] if faced else [1.25, 1.15]})
+
+    def row(label, m):
+        return label, m["beta"]["arousal_w"], m["ci"]["arousal_w"], BLUE
+    _effects(axes[0], [row(f"All ({h1['n_participants']} people)", h1),
+                       row(f"Before cardiac cleaning ({h2['a_before']['n_participants']})", h2["a_before"]),
+                       row(f"After cardiac cleaning ({h2['a_after']['n_participants']})", h2["a_after"]),
+                       row(f"With cardiac covariates ({h2['b']['n_participants']})", h2["b"])],
+             "H1 and H2: the exponent follows arousal", "Exponent change per rating point")
+    if faced:
+        hb, fp = faced["habs"], faced["primary"]
+        _effects(axes[1], [(f"HABS ({hb['n_participants']} people)", hb["standardised"]["beta"],
+                            hb["standardised"]["ci"], BLUE),
+                           (f"FACED ({fp['n_participants']} people)", fp["standardised"]["beta"],
+                            fp["standardised"]["ci"], ORANGE)],
+                 "Replication on another dataset", "Exponent change per SD of arousal")
+    ax = axes[-1]
+    _style(ax)
+    ax.hist(null["betas"], bins=24, color=MUTED, alpha=0.35, edgecolor=SURFACE, linewidth=1)
+    ax.axvline(null["beta"], color=BLUE, linewidth=2)
+    lo = min(null["betas"])
+    ax.set_xlim(lo - 0.1 * (null["beta"] - lo), null["beta"] + 0.45 * (null["beta"] - lo))
+    top = ax.get_ylim()[1]
+    ax.text(null["beta"], top * 0.97, f"  same person\n  p = {null['p']:.3f}", color=INK, fontsize=8, va="top")
+    ax.text(min(null["betas"]), top * 0.97, "brain of one person,\nheart of another\nwho saw the same clip",
+            color=MUTED, fontsize=7, va="top")
+    ax.set_yticks([])
+    ax.set_title("H3: brain and heart move together", color=INK, fontsize=9, loc="left")
+    ax.set_xlabel("Exponent change per bpm of heart rate", color=INK, fontsize=8)
+    ax.tick_params(axis="x", labelsize=7)
+    fig.tight_layout()
+    fig.savefig(path, dpi=200, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--results", default=str(ROOT / "out" / "reproduce"))
+    p.add_argument("--decode", default=str(ROOT / "out" / "confirmation" / "decode.json"))
+    p.add_argument("--out", default=str(ROOT / "analysis" / "reproduce" / "figures"))
+    a = p.parse_args()
+    res = Path(a.results)
+    load = lambda f: json.loads((res / f).read_text(encoding="utf-8"))  # noqa: E731
+    video = VIDEO_DOCUMENTED
+    if Path(a.decode).exists():
+        video = json.loads(Path(a.decode).read_text(encoding="utf-8"))["video"]["video"]["mixed"]["logistic"]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    written = []
+    if (res / "score.json").exists():
+        score_figure(load("score.json"), load("score_new.json"), load("ceiling.json"), video, out / "score.png")
+        shared_personal_figure(load("components.json"), out / "shared_personal.png")
+        written += ["score.png", "shared_personal.png"]
+    if (res / "hypotheses.json").exists():
+        hypotheses_figure(load("hypotheses.json"), load("faced.json") if (res / "faced.json").exists() else None,
+                          out / "hypotheses.png")
+        written.append("hypotheses.png")
+    print("wrote", *written, "in", out)
+
+
+if __name__ == "__main__":
+    main()

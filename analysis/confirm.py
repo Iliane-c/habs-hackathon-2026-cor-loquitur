@@ -24,7 +24,7 @@ from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cor.extract import code_version  # noqa: E402
+from extraction.extract import code_version  # noqa: E402
 
 Z = 1.959963984540054                      # two-sided 95 % normal quantile
 COVARIATES = ("emg_all_video", "order", "C(cohort)")

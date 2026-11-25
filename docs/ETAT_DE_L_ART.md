@@ -791,7 +791,7 @@ combinaisons (moyenne, poids, logits), nombre de graines.
   ([Benedek et Kaernbach 2010](https://pure.mpg.de/pubman/item/item_2615359_3/component/file_2621040/RD_Modelling_2010.pdf))
   ou par un modèle de convolution des réponses à un événement
   ([Bach et al., PsPM](https://discovery.ucl.ac.uk/id/eprint/10070115/1/Bach_PsPM_Review_007_online.pdf)).
-- Nos mesures de la peau (`cor/peripheral.py`) comparent des moyennes de fenêtres ; aucune
+- Nos mesures de la peau (`extraction/peripheral.py`) comparent des moyennes de fenêtres ; aucune
   déconvolution. Sur 10 s, la réponse phasique est justement ce qui suit la vidéo.
 - Coût faible (une mesure de plus par essai, pour la régression et les arbres) ; gain incertain.
 

@@ -4,9 +4,9 @@
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb \
         --session-shift --trial-weights --position --jepa out/confirmation/pretrain_seeds_jepa160 \
         --out out/reproduce/score.json
-    # the same with the seed files *_new for seeds 6 to 10 (reproduce/model_findings.py runs both)
+    # the same with the seed files *_new for seeds 6 to 10 (analysis/reproduce/model_findings.py runs both)
 
-The cross-validation behind every score of the delivered model (deliver/MODEL_CARD.md). Each member is
+The cross-validation behind every score of the delivered model (model/MODEL_CARD.md). Each member is
 fitted on groups of participants and predicts the others, with the groups of the seed files of
 analysis/pretrain_seeds.py, so that no participant is ever in both training and test:
   fusion     mean over the seeds of `fusion_pre`: the alignment of EEG, heart, breathing and skin
@@ -19,7 +19,7 @@ analysis/pretrain_seeds.py, so that no participant is ever in both training and 
 The inputs are centred within the participant; no rating of a test participant is read.
 
 The models of the output, in the order the delivered model was built (each step met its rule or was
-delivered by decision, see deliver/MODEL_CARD.md):
+delivered by decision, see model/MODEL_CARD.md):
   reference       (fusion + logistic) / 2: the blend delivered before 19 November
   stack           (fusion + logistic + boosting + body) / 4
   combined        `stack`, each probability shifted by the median of its session, p - median + 0.5

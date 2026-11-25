@@ -1,6 +1,6 @@
 # archive/: closed questions
 
-Scripts of questions that were answered and that neither the delivered model, `reproduce/`, the
+Scripts of questions that were answered and that neither the delivered model, `analysis/reproduce/`, the
 article nor `stimulus/` needs any more. They are kept as they ran, with their tests, so that every result of
 [`docs/RESULTATS.md`](../docs/RESULTATS.md) can still be traced to its code.
 

@@ -1,6 +1,6 @@
 import numpy as np
 
-from cor.trials import trial_table
+from extraction.trials import trial_table
 
 
 def test_trial_onsets_are_segment_relative(meta_three_videos, labels_three):

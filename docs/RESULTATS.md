@@ -5,7 +5,7 @@ Ce document rassemble les chiffres importants des fichiers de résultats de `out
 participant, d'une session ou d'un essai isolé.
 
 Chaque résultat est noté avec sa règle de décision, écrite avant le calcul ; le README principal et
-`reproduce/README.md` en donnent l'essentiel en anglais.
+`analysis/reproduce/README.md` en donnent l'essentiel en anglais.
 
 Lecture :
 - **Confirmatoire** : H1 à H3, testées une seule fois le 11/11, code figé au commit `faa3815`.
@@ -254,8 +254,8 @@ recentrage par séance. Contre la moyenne livrée : +0,008 [+0,001 ; +0,016] sur
 (0,561 contre 0,553) et +0,010 [+0,003 ; +0,018] sur les graines 6 à 10 (0,562 contre 0,552).
 **La règle est remplie sur les deux séries.** Le recentrage par séance n'y ajoute rien (moyenne seule :
 0,562 et 0,563) ; le gain vient du nouveau membre (0,559 et 0,564 seul).
-Le modèle combiné est donc livré (20/11 ; ses régressions sont pondérées depuis, voir plus bas) : `deliver/combined.py`, entraîné par
-`deliver/train_combined.py` sur tous les participants d'entraînement. Les poids de HuBERT-ECG et de
+Le modèle combiné est donc livré (20/11 ; ses régressions sont pondérées depuis, voir plus bas) : `model/combined.py`, entraîné par
+`model/train_combined.py` sur tous les participants d'entraînement. Les poids de HuBERT-ECG et de
 Mantis sont téléchargés au lancement ; sans eux, la chaîne livrée avant répond. Performance attendue :
 0,561 (validation croisée, graines 1 à 5) ; aucune répétition générale sur des participants mis de côté.
 
@@ -286,7 +286,7 @@ dans `analysis/stack.py`, référence : les mêmes quatre modèles sans pondéra
 d'entraînement pèse |note − médiane de la personne| : +0,002 [−0,005 ; +0,008] sur les graines 1 à 5 et
 +0,005 [−0,002 ; +0,012] sur 6 à 10. **La règle n'est pas remplie.**
 **Livré quand même le 20/11, par décision de l'auteur et sans qu'une règle le demande**, comme l'ordre
-des notes et la moyenne avec les mesures le 14/11 : `deliver/reweight_combined.py` garde les encodeurs du
+des notes et la moyenne avec les mesures le 14/11 : `model/reweight_combined.py` garde les encodeurs du
 modèle combiné et réajuste avec ces poids ses dix régressions, la régression sur les mesures et les arbres.
 Performance attendue : celle du modèle combiné (0,561) ; le gain des poids n'est pas démontré.
 
@@ -307,8 +307,8 @@ moins d'essais, et le recentrage des probabilités par séance suffit.
 séance (de 0 à 1), lu dans l'enregistrement, sans la vidéo ni l'ordre de présentation masqué : +0,002
 [−0,004 ; +0,007] sur les graines 1 à 5 et +0,005 [−0,001 ; +0,011] sur 6 à 10. **La règle n'est pas
 remplie.** **Livrée quand même le 21/11, par décision de l'auteur et sans qu'une règle le demande** :
-`place` entre dans la régression sur les mesures et les arbres du modèle combiné (`deliver/combined.py`,
-`deliver/reweight_combined.py --place`). Ce gain éventuel ne vient pas du corps mais du déroulé de
+`place` entre dans la régression sur les mesures et les arbres du modèle combiné (`model/combined.py`,
+`model/reweight_combined.py --place`). Ce gain éventuel ne vient pas du corps mais du déroulé de
 l'expérience (habituation) : à dire dans l'article. Performance attendue inchangée (0,561).
 
 **Contraste avec l'essai précédent** (21/11, vingt-cinquième test, règle écrite avant, référence : le
@@ -339,7 +339,7 @@ Johnson et al. 2007, réduit le décalage de chaque lot selon sa fiabilité). La
 recentrage vaut n ÷ (n + k), n le nombre d'essais de la séance, k ∈ {0 ; 4 ; 8 ; 16 ; 32} choisi dans une
 boucle interne (k = 0 : le modèle livré). Graines 1 à 5 : −0,001 [−0,002 ; −0,000] (k = 0 gardé dans 4
 groupes sur 5) ; graines 6 à 10 : +0,002 [−0,001 ; +0,005] (k = 32, 16, 32, 16, 32). **La règle n'est pas
-remplie.** Livré quand même le 21/11, par décision de l'auteur, avec k = 32 (`deliver/combined.py`) ; la
+remplie.** Livré quand même le 21/11, par décision de l'auteur, avec k = 32 (`model/combined.py`) ; la
 performance attendue reste celle du modèle combiné.
 
 **Lissage entre essais voisins** (21/11, vingt-neuvième et trentième tests, règles écrites avant dans
@@ -353,7 +353,7 @@ mêlée à celle de ses voisins, (1 − l) × p + l × moyenne des voisins, avan
   vérification) et +0,004 [−0,000 ; +0,007] (6 à 10).
 
 **La règle n'est pas remplie.** La seconde version est livrée quand même le 21/11, par décision de
-l'auteur (`deliver/combined.py`) ; la performance attendue reste celle du modèle combiné.
+l'auteur (`model/combined.py`) ; la performance attendue reste celle du modèle combiné.
 
 **Fenêtres décalées** (21/11, trente et unième test, règle écrite avant dans `analysis/stack.py`).
 Toutes les graines sont réentraînées (`analysis/pretrain_seeds.py --tta`) ; l'entrée de chaque
@@ -393,7 +393,7 @@ moyenne d'un pic (le maximum, dimension par dimension, des représentations des 
 +0,002 [−0,005 ; +0,008] (graines 1 à 5) et +0,002 [−0,005 ; +0,010] (6 à 10). **La règle n'est pas
 remplie** ; les deux séries montent un peu, sans intervalle qui exclut zéro. **Livré par décision de
 l'auteur** (22/11) : les encodeurs du modèle livré sont gardés, seules les régressions des dix membres
-sont réajustées sur ce résumé (`deliver/reweight_combined.py --peak-end`), et la prédiction lit les
+sont réajustées sur ce résumé (`model/reweight_combined.py --peak-end`), et la prédiction lit les
 fenêtres décalées de chaque essai. La performance attendue reste celle du modèle combiné.
 
 **Variantes du résumé pic-fin** (22/11, trente-sixième test, règle écrite avant dans `analysis/stack.py`).
@@ -462,7 +462,7 @@ sur les graines 1 à 5, +0,000 [−0,005 ; +0,006] sur les graines 6 à 10. Seul
 le membre contrastif : −0,004 [−0,013 ; +0,005] et −0,005 [−0,015 ; +0,004] (0,546 → 0,550 et
 0,549 → 0,548 par rapport à 40 époques). **La règle n'est pas remplie.** Décision de l'auteur, le
 même jour, sans règle qui la demande : ce cinquième membre est livré quand même (cinq membres, graines 1
-à 5, 160 époques, `deliver/reweight_combined.py --jepa`), comme les poids des essais ou la place dans la
+à 5, 160 époques, `model/reweight_combined.py --jepa`), comme les poids des essais ou la place dans la
 séance ; la performance attendue reste celle du modèle combiné.
 Entraîner plus longtemps ne suffit donc pas : à notre échelle, prédire une modalité à partir des autres
 n'apprend rien que l'alignement contrastif n'apprenne déjà.
@@ -613,7 +613,7 @@ membre JEPA, lui, fait maintenant baisser le score : −0,003 [−0,008 ; +0,002
 soit 0,567 et 0,565. Il est gardé par décision de l'auteur ; la fiche du modèle le dit. Les résultats écrits
 avant cette date qui utilisaient la pupille ou le regard sont à lire avec cette réserve.
 Les trois analyses de la lisibilité, du plafond et des parts partagée et personnelle, relancées sans les yeux
-(`reproduce/model_findings.py`, 25/11), gardent leur verdict : lisibilité d'un jour à l'autre −0,18
+(`analysis/reproduce/model_findings.py`, 25/11), gardent leur verdict : lisibilité d'un jour à l'autre −0,18
 [−0,42 ; +0,07] (57 paires ; réplication +0,44 [−0,07 ; +0,80], 17 paires), plafond inchangé (0,75), la
 prédiction suit la part partagée à 0,26 et la part personnelle à 0,06 (graines 1 à 5 ; 0,25 et 0,07 sur
 les graines 6 à 10).

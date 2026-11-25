@@ -22,10 +22,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "starting_notebooks"))
+sys.path.insert(0, str(ROOT / "docs" / "starter_kit" / "starting_notebooks"))
 from bdf_loader import load_bdf  # noqa: E402
-from cor.signals import r_peaks, accepted_rr  # noqa: E402
-from cor.trials import trial_table  # noqa: E402
+from extraction.signals import r_peaks, accepted_rr  # noqa: E402
+from extraction.trials import trial_table  # noqa: E402
 
 FS = 1000                      # load_bdf master timeline (Hz)
 WIN = (-5.0, 20.0)             # seconds around video onset

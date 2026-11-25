@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from cor import locate
+from extraction import locate
 
 
 def _session(folder: Path, pid: str, day: int) -> None:

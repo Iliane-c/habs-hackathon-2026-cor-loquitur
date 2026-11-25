@@ -15,8 +15,8 @@ about this model (the frozen settings were chosen on them without the ratings, a
 read their signals, never their ratings). The test is run once: the script refuses to run again.
 
 Both models are trained on the confirmation participants only and read the same encoders, those
-of the delivered file (deliver/fusion_model.npz, five members):
-  delivered   the delivered code as it is (deliver.fusion.predict_windows), threshold 0.5
+of the delivered file (model/fusion_model.npz, five members):
+  delivered   the delivered code as it is (model.fusion.predict_windows), threshold 0.5
   combined    per member, the pairwise regression fitted on the rated confirmation trials; the
               mean of the members; averaged, with equal weights, with the two-class regression
               on the per-trial measures (`all` of analysis/decode.py) fitted on the confirmation
@@ -50,7 +50,7 @@ sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 import decode  # noqa: E402
 from align import load_session  # noqa: E402
-from deliver import fusion as delivered  # noqa: E402
+from model import fusion as delivered  # noqa: E402
 from fusion import MODALITIES, _logistic, _stats, all_windows, centre_rows, paired_difference  # noqa: E402
 from pretrain_seeds import _balanced  # noqa: E402
 from ranking import rank_scores  # noqa: E402
@@ -145,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if Path(a.out).exists():
         raise SystemExit(f"{a.out} exists: this test is run once")
     model = delivered.load(Path(a.model))
-    train_plain, _ = decode.prepare(a.sessions, a.split, a.participants, no_extra=True)      # as deliver/train_fusion.py
+    train_plain, _ = decode.prepare(a.sessions, a.split, a.participants, no_extra=True)      # as model/train_fusion.py
     train_full, _ = decode.prepare(a.sessions, a.split, a.participants)
     held, _ = decode.prepare(a.held, a.split, a.participants, subset="exploration")
     assert not set(held.participant_id) & set(train_full.participant_id), "a participant is in both sets"

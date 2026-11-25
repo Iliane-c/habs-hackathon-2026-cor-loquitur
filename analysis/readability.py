@@ -246,7 +246,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--extra", default=str(ROOT / "out" / "exploration_v2"))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--labels", default=str(ROOT / "data" / "labels_train.csv"))
-    p.add_argument("--replication", help="predictions.csv of deliver/predict.py for the exploration participants")
+    p.add_argument("--replication", help="predictions.csv of model/predict.py for the exploration participants")
     p.add_argument("--replication-seeds", help="FUSION,BODY seed folders of the thirty-fourth test (see the docstring)")
     a = p.parse_args(argv)
     sys.path.insert(0, str(ROOT / "analysis"))

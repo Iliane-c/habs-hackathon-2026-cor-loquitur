@@ -13,11 +13,11 @@ session and video (about 3 min): the 64-electrode EEG preprocessed by the author
 respiration belt (128 Hz). No skin conductance was recorded. No rating, quiz or questionnaire is
 read: the alignment needs none.
 
-Each recording gives the three files of cor.series, computed by the same code as for HABS:
+Each recording gives the three files of extraction.series, computed by the same code as for HABS:
   <stem>.series.csv.gz   band power per region and second, raw and heartbeat-cleaned
   <stem>.body.csv.gz     respiration at 4 Hz; `eda`, and `resp` in experiments 2 and 3, are empty:
                          an empty column is a signal that was not recorded
-  <stem>.beats.npy       R-peak times (s), found by cor.signals.r_peaks as for HABS
+  <stem>.beats.npy       R-peak times (s), found by extraction.signals.r_peaks as for HABS
 with <stem> = B<experiment>S<participant>_ses-<session>_<video>. A participant of two experiments
 counts as two people.
 What BBBD forces, decided here before any alignment was trained:
@@ -42,9 +42,9 @@ from scipy.signal import resample_poly
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from cor.extract import _atomic, _save_npy, log_failure  # noqa: E402
-from cor.series import body_table, series_table  # noqa: E402
-from cor.signals import FS, r_peaks  # noqa: E402
+from extraction.extract import _atomic, _save_npy, log_failure  # noqa: E402
+from extraction.series import body_table, series_table  # noqa: E402
+from extraction.signals import FS, r_peaks  # noqa: E402
 
 EXPERIMENTS = (2, 3, 4, 5)
 RAW_FS = 128

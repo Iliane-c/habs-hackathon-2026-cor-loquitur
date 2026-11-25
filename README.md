@@ -28,12 +28,12 @@ We answer it in two steps:
   to each viewer. And what the clip shows and plays predicts how intense it feels, even for themes
   never seen (r = 0.66, stimulus module).
 
-![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](reproduce/figures/score.png)
+![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
 
 *Figure 1. Our model and its five members on people never seen in training, with two independent sets
 of seeds (circles, squares). The video identity is a reference, never an input of the model.*
 
-![The model's prediction correlates 0.26 with the arousal everyone shares and 0.06 with the personal deviation](reproduce/figures/shared_personal.png)
+![The model's prediction correlates 0.26 with the arousal everyone shares and 0.06 with the personal deviation](analysis/reproduce/figures/shared_personal.png)
 
 *Figure 2. Each rating split into the arousal the clip gives everyone (the mean rating of the other
 viewers) and the person's own deviation from it. The model follows the first, barely the second.*
@@ -50,7 +50,7 @@ Written and frozen on 11 November 2026, then tested once on 253 people never loo
 | H2 | H1 is not an artefact of the heart | after cardiac cleaning β = +0.0134 [+0.0065 ; +0.0202]; with cardiac covariates +0.0061 [+0.0025 ; +0.0098] | Confirmed |
 | H3 | Exponent and heart rate covary beyond the clip | β = +0.0050 per bpm [+0.0029 ; +0.0071], p = 3 × 10⁻⁶; stronger than pairing the brain of one person with the heart of another who saw the same clip (p = 0.005) | Confirmed |
 
-![H1 and its cardiac controls, the replication on FACED, and H3 against its null](reproduce/figures/hypotheses.png)
+![H1 and its cardiac controls, the replication on FACED, and H3 against its null](analysis/reproduce/figures/hypotheses.png)
 
 *Figure 3. Left: H1 holds before and after the heart's electrical field is cleaned out of the EEG.
 Middle: in standardised units, it is absent from FACED. Right: within a person, the EEG exponent
@@ -77,24 +77,25 @@ another who watched the same clip (grey, 200 pairings).*
 
 | To see | Read |
 |---|---|
-| The findings, their figures, and the commands that rerun them | [`reproduce/README.md`](reproduce/README.md) |
-| The model delivered for the held-out participants | [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md) |
+| The findings, their figures, and the commands that rerun them | [`analysis/reproduce/README.md`](analysis/reproduce/README.md) |
+| The model delivered for the held-out participants | [`model/MODEL_CARD.md`](model/MODEL_CARD.md) |
 | How much of arousal the clip itself sets | [`stimulus/README.md`](stimulus/README.md) |
 | Every result with its rule (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
 
 ## Repository layout
 
 ```
-process.py  entry point for the HABS platform (calls deliver/predict.py)
-deliver/    the delivered arousal model, its training scripts and its model card
-reproduce/  two scripts and three figures for the main findings (H1 to H3, the model)
-analysis/   one file per question, indexed in analysis/README.md
-stimulus/   the stimulus module: what in a clip carries its arousal
-cor/        extraction library (BDF reading, trials, 1/f fits, cardiac cleaning, batching)
-config/     frozen split, settings and cleaning subset (do not edit)
-tests/      tests of everything above (python -m pytest)
-archive/    scripts of closed questions and the work notes, kept so every result stays traceable
-docs/       RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), the guidelines and the dataset paper
+process.py      entry point for the HABS platform (calls model/predict.py)
+model/          the delivered arousal model, its training scripts and its model card
+extraction/     reads the recordings: BDF files, trials, 1/f fits, heart, cardiac cleaning, batches
+analysis/       one file per question, indexed in analysis/README.md
+  reproduce/    three scripts and three figures for the main findings (H1 to H3, the model)
+stimulus/       the stimulus module: what in a clip carries its arousal
+config/         frozen split, settings and cleaning subset (do not edit)
+tests/          tests of everything above (python -m pytest)
+archive/        closed questions and the work notes, kept so every result stays traceable
+docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), the guidelines, the dataset paper
+  starter_kit/  the organisers' sample recording (P001, day 1) and starting notebooks
 ```
 
 ## Reproduce
@@ -113,15 +114,15 @@ then `hf auth login`. They are never committed (`data/` and `out/` are git-ignor
 
 ```bash
 # per-trial tables of the confirmation participants (downloads, extracts and deletes in batches)
-python -m cor.batch --split config/split_v1.json --subset confirmation \
+python -m extraction.batch --split config/split_v1.json --subset confirmation \
     --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json \
     --batch 6 --out out/confirmation --data data --workers 3
 # the hypotheses H1 to H3 and the replication on FACED, then the figures
-python reproduce/hypotheses.py
-python reproduce/figures.py
+python analysis/reproduce/hypotheses.py
+python analysis/reproduce/figures.py
 ```
 
-The model's findings and the files they need: [`reproduce/README.md`](reproduce/README.md). Predict on the platform's data:
+The model's findings and the files they need: [`analysis/reproduce/README.md`](analysis/reproduce/README.md). Predict on the platform's data:
 `habs run --data <data root> --out <out dir>`.
 
 ## Limitations
@@ -144,14 +145,14 @@ configuration and aggregate results only; it contains no participant-level data.
 
 The code is under the [MIT licence](LICENSE) (Cor Loquitur, 2026). It does not cover:
 - the HABS data, used under the HABS data use agreement and never in this repository;
-- the delivered model files (`deliver/*.npz`, `*.pkl`, `*.json`), learnt from the HABS data and
+- the delivered model files (`model/*.npz`, `*.pkl`, `*.json`), learnt from the HABS data and
   provided for the hackathon's evaluation under that agreement;
-- `deliver/third_party/mantis/`, copied code under its own Apache-2.0 licence;
+- `model/third_party/mantis/`, copied code under its own Apache-2.0 licence;
 - the HuBERT-ECG weights (CC BY-NC 4.0, non-commercial), downloaded at run time and never committed.
 
 External data and models used: FACED (Chen et al. 2023, *Scientific Data*), HuBERT-ECG (Coppola et al.
 2024), Mantis (Feofanov et al. 2025); BBBD (Madsen et al. 2025) and Pavlov et al. 2022 were tested and
-not kept. Full citations in [`deliver/MODEL_CARD.md`](deliver/MODEL_CARD.md).
+not kept. Full citations in [`model/MODEL_CARD.md`](model/MODEL_CARD.md).
 
 ## Team
 

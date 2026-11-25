@@ -5,7 +5,7 @@
 The alignment models read the heart as a rate at 4 Hz, computed from the beats. A pre-trained
 encoder of the electrocardiogram (analysis/heart_encoder.py) reads the trace itself, which the
 session files do not keep. This script downloads the recordings again, batch by batch as
-cor/batch.py does, reads the ECG channel only, writes it at ECG_FS Hz to `<out>/<pid>_day-<d>.npz`
+extraction/batch.py does, reads the ECG channel only, writes it at ECG_FS Hz to `<out>/<pid>_day-<d>.npz`
 and deletes what the batch downloaded. Time zero is the first sample of the recording, as for the
 other series of the session.
 
@@ -24,9 +24,9 @@ from scipy.signal import decimate
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cor import batch  # noqa: E402
-from cor.signals import RAW_FS  # noqa: E402
-from cor.split import REPO  # noqa: E402
+from extraction import batch  # noqa: E402
+from extraction.signals import RAW_FS  # noqa: E402
+from extraction.split import REPO  # noqa: E402
 
 ECG_FS = 500                    # Hz: above the rates the pre-trained encoders read (100 to 500 Hz)
 

@@ -950,7 +950,7 @@ def onset_phases(onset: np.ndarray, t: np.ndarray, resp: np.ndarray, beats: np.n
     """Per onset (s): cos and sin of the breathing phase, then of the cardiac phase (thirty-eighth test).
     `t`, `resp`: the respiration at BODY_FS Hz; `beats`: the beat times (s)."""
     from scipy.signal import butter, hilbert, sosfiltfilt
-    from cor.peripheral import RESP_BAND
+    from extraction.peripheral import RESP_BAND
     onset = np.asarray(onset, float)
     out = np.full((len(onset), 4), np.nan)
     r = np.asarray(resp, float)

@@ -1,6 +1,6 @@
 """Shape of the heart-rate response to each video, from the stored beat times.
 
-From the beat times (<session>.beats.npy) and the accepted RR intervals of cor.signals:
+From the beat times (<session>.beats.npy) and the accepted RR intervals of extraction.signals:
 instantaneous heart rate (60 / RR, placed at the middle of its interval) interpolated at 4 Hz,
 averaged per second from -5 to +10 s, minus its mean over -5..0 s. hrs_early and hrs_late = mean
 change over 0-5 s and 5-10 s; hrs_min, hrs_max = smallest and largest change of a second in 0-10 s;
@@ -17,7 +17,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from cor.signals import accepted_rr  # noqa: E402
+from extraction.signals import accepted_rr  # noqa: E402
 
 SHAPE = ("hrs_early", "hrs_late", "hrs_min", "hrs_min_time", "hrs_max", "hrs_log_rmssd")
 PRE_S, POST_S, GRID_HZ, MIN_BEATS = 5, 10, 4, 8

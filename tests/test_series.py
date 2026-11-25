@@ -1,8 +1,8 @@
-"""Tests of cor/series.py: continuous brain and body series for the brain-body alignment model."""
+"""Tests of extraction/series.py: continuous brain and body series for the brain-body alignment model."""
 import numpy as np
 
-from cor.sdg import BANDS, REGIONS
-from cor.series import BODY_FS, body_table, channel_power, series_table
+from extraction.sdg import BANDS, REGIONS
+from extraction.series import BODY_FS, body_table, channel_power, series_table
 
 FS = 250
 NAMES = ["Fz", "F3", "Cz", "C3", "Pz", "Oz"]

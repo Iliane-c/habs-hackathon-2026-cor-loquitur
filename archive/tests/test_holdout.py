@@ -10,8 +10,8 @@ pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT / "archive" / "analysis"))
-from deliver import fusion as delivered  # noqa: E402
-from deliver.train_fusion import fit  # noqa: E402
+from model import fusion as delivered  # noqa: E402
+from model.train_fusion import fit  # noqa: E402
 from fusion import all_windows  # noqa: E402
 from holdout import evaluate, main, measures_model, member_inputs, rank_ensemble  # noqa: E402
 from test_fusion import table  # noqa: E402

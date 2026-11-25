@@ -1,7 +1,7 @@
-"""Tests of cor/sdg.py: continuous EEG band-power series for the brain-heart SDG model."""
+"""Tests of extraction/sdg.py: continuous EEG band-power series for the brain-heart SDG model."""
 import numpy as np
 
-from cor.sdg import BANDS, REGIONS, band_series, sdg_table
+from extraction.sdg import BANDS, REGIONS, band_series, sdg_table
 
 FS = 250
 

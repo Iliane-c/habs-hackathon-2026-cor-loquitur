@@ -2,7 +2,7 @@
 
 Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
 exploratory. The rules below were written, and this file committed, before the measures of
-cor.extra existed for the confirmation set.
+extraction.extra existed for the confirmation set.
 
 Covariate sets, all taken during the video, all electrodes:
   oscillations  power above the 1/f background in theta, alpha and beta (osc_*_all_video).

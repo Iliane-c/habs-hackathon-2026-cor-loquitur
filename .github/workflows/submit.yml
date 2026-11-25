@@ -4,8 +4,8 @@ name: HABS
 # from the Actions tab -- "HABS" in the sidebar, then "Run workflow".
 #
 # Your team has one job running at a time, so an accidental submission is a
-# submission somebody is waiting behind. Try your code against sample/ first:
-#   habs run --data ./sample --out ./out
+# submission somebody is waiting behind. Try your code against docs/starter_kit/sample/ first:
+#   habs run --data ./docs/starter_kit/sample --out ./out
 on:
   workflow_dispatch:
 

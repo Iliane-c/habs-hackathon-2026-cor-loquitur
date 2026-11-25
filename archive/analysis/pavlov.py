@@ -13,13 +13,13 @@ microvolts) and the ECG (same length, its own file) of the two recordings: rest 
 task (`memory`). The photoplethysmogram and the pupil are not read; there is no respiration and no
 skin conductance. No rating or answer is read: the alignment needs none.
 
-Each recording gives the three files of cor.series, by the code of archive/analysis/bbbd.py (`recording`):
+Each recording gives the three files of extraction.series, by the code of archive/analysis/bbbd.py (`recording`):
 the EEG brought to 250 Hz, the R peaks found as for HABS, the body table with empty respiration and
 skin columns (a signal that was not recorded). Stem: PV<participant>_ses-1_<task>, so the two
 recordings of a person form one external session (pretrain.load_external).
 What this dataset forces, decided here before any alignment was trained:
   - the files are EEGLAB sets saved as MATLAB 7.3 (HDF5): they are read with h5py;
-  - the reference (FCz) is that of the authors; the band power of cor.series is taken as it is;
+  - the reference (FCz) is that of the authors; the band power of extraction.series is taken as it is;
   - a recording whose EEG and ECG differ by more than 2 s, or without a usable heart, is left out
     and logged (as for BBBD).
 """
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 from bbbd import recording  # noqa: E402
-from cor.extract import _atomic, _save_npy, log_failure  # noqa: E402
+from extraction.extract import _atomic, _save_npy, log_failure  # noqa: E402
 
 TASKS = ("rest", "memory")
 

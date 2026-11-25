@@ -7,13 +7,13 @@ The Poincare sympatho-vagal synthetic data generation model (PSV-SDG; Candia-Riv
 MethodsX; used on emotional videos in Candia-Rivera et al. 2022, PNAS) is written here from the
 published equations (the MATLAB code of the authors is under the GPL and is not copied). On a 1-s
 grid, with windows of WIND = 15 s:
-  heart   from the plausible R-R intervals (cor.signals RR_MIN..RR_MAX) of <session>.beats.npy:
+  heart   from the plausible R-R intervals (extraction.signals RR_MIN..RR_MAX) of <session>.beats.npy:
           CVI = 10 SD1 and CSI = 10 SD2 of the Poincare plot on the 15 s ending at each second,
           re-centred on their whole-session values (vagal and sympathetic indices); and Cs, Cp,
           the sympathetic and vagal coefficients of the heartbeat-generation model (oscillators at
           0.1 and 0.25 Hz), from the range L and the largest successive difference W of the
           intervals in the 15 s centred on each second
-  brain   band power per second, whole-scalp mean (cor/sdg.py, <session>.sdg.csv.gz)
+  brain   band power per second, whole-scalp mean (extraction/sdg.py, <session>.sdg.csv.gz)
   heart -> brain (csi2b, cvi2b): in each 15 s window, power(t) = -a power(t-1) + b index(t-1)
           (least squares, no constant, as the published ARX(1,1,1)); b at the window centre
   brain -> heart (b2csi, b2cvi): mean over 15 s of Cs (Cp) over the power averaged on the next
@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 from confirm import fit_h1, load_trials  # noqa: E402
-from cor.signals import RR_MAX, RR_MIN  # noqa: E402
+from extraction.signals import RR_MAX, RR_MIN  # noqa: E402
 
 SUFFIX = ".sdg.csv.gz"
 WIND = 15                       # s, and samples on the 1-s grid

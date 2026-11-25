@@ -2,7 +2,7 @@
 # Pin versions, or a rebuild can change them under you.
 #
 # mne reads the BDF files; pandas and scipy are what the example uses. pyedflib
-# is what starting_notebooks/bdf_loader.py needs, if you copy it in here.
+# is what docs/starter_kit/starting_notebooks/bdf_loader.py needs, if you copy it in here.
 #
 # Don't add habs-hack here: the platform runs your code itself, and the CLI is
 # installed separately by the workflow.
@@ -14,9 +14,9 @@ scipy==1.17.1
 fooof==1.1.1
 statsmodels==0.15.0
 scikit-learn==1.9.1
-# The combined model (deliver/combined.py, deliver/body.py): the frozen pre-trained encoders, whose
+# The combined model (model/combined.py, model/body.py): the frozen pre-trained encoders, whose
 # weights are downloaded from Hugging Face at run time. torch is already in the image. Mantis is
-# copied in deliver/third_party/mantis (its package asks for pandas < 3).
+# copied in model/third_party/mantis (its package asks for pandas < 3).
 transformers==5.23.0
 huggingface_hub==2.4.0
 safetensors==0.8.0

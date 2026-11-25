@@ -11,12 +11,12 @@ removed. The scores of the models are also correlated with the person-centred ra
 Feature sets (each on its own complete trials, and all of them on their common trials):
   heart_eda       heart-rate change and skin conductance response: the starting notebook's signals
   body            heart_eda plus pupil dilation and the change of breathing rate and amplitude
-  eyes            blink-like events, saccades (number, amplitude), gaze dispersion     [cor.extra]
+  eyes            blink-like events, saccades (number, amplitude), gaze dispersion     [extraction.extra]
   aperiodic       exponent and offset of the EEG, frontal, central and posterior
-  band            log power in theta, alpha, beta, per region                          [cor.extra]
-  band_corrected  the same above the 1/f background                                    [cor.extra]
+  band            log power in theta, alpha, beta, per region                          [extraction.extra]
+  band_corrected  the same above the 1/f background                                    [extraction.extra]
   eeg             aperiodic + band_corrected;  all = body + eyes + eeg
-A set whose columns are missing (cor.extra not run) is skipped.
+A set whose columns are missing (extraction.extra not run) is skipped.
 
 Two protocols:
   personal  features z-scored within each participant (no rating used), target above the
@@ -315,7 +315,7 @@ def run(trials: pd.DataFrame, n_perm: int = 0, n_boot: int = 2000, seed: int = 0
 def prepare(sessions: str, split_file: str, participants: str, no_extra: bool = False,
             subset: str = "confirmation") -> tuple[pd.DataFrame, dict | None]:
     """The trials of a subset (confirmation by default) with every signal and the target, and the counts of
-    the cor.extra merge."""
+    the extraction.extra merge."""
     folder = Path(sessions) / "sessions"
     split = json.loads(Path(split_file).read_text(encoding="utf-8"))
     trials = load_trials(folder, split, subset, participants)
@@ -341,7 +341,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--n-perm", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--no-extra", action="store_true", help="skip the cor.extra tables (sets marked [cor.extra])")
+    p.add_argument("--no-extra", action="store_true", help="skip the extraction.extra tables (sets marked [extraction.extra])")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, counts = prepare(a.sessions, a.split, a.participants, a.no_extra)

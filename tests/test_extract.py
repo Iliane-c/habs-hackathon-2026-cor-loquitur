@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cor.aperiodic import CANDIDATES
-from cor.clean import clean_session
-from cor.extract import extract_session, process, run
-from cor.peripheral import peripheral_session as real_peripheral_session
+from extraction.aperiodic import CANDIDATES
+from extraction.clean import clean_session
+from extraction.extract import extract_session, process, run
+from extraction.peripheral import peripheral_session as real_peripheral_session
 from conftest import ROOT
 
 DATA = ROOT / "data"
@@ -20,7 +20,7 @@ needs_pilot = pytest.mark.skipif(
 @pytest.fixture(autouse=True)
 def fake_peripheral(monkeypatch):
     """Peripheral stand-in (one row), so the other tests do not read the BDF a second time."""
-    import cor.extract as ex
+    import extraction.extract as ex
     monkeypatch.setattr(ex.peripheral, "peripheral_session",
                         lambda data_dir, pid, day, labels: pd.DataFrame({"participant_id": [pid], "day": [day]}))
 
@@ -97,20 +97,20 @@ def test_run_skips_done_sessions_and_ignores_partial_files(tmp_path, pilot_dir):
 
 @needs_pilot
 def test_flat_ecg_gives_nan_heart_rate_not_a_crash(pilot_dir, labels, monkeypatch):
-    monkeypatch.setattr("cor.signals.r_peaks", lambda *a, **k: np.array([]))
+    monkeypatch.setattr("extraction.signals.r_peaks", lambda *a, **k: np.array([]))
     rows, summary, _ = extract_session(pilot_dir, "P319", 1, labels, CANDIDATES[:1])
     assert not summary["ecg_ok"] and rows.hr_video.isna().all()
     assert (rows.n_rr_video[rows.keep_hr] == 0).all() and summary["rr_rejected_fraction"] is None
 
 
 def test_process_on_sample_runs(tmp_path):
-    process(ROOT / "sample", tmp_path)
+    process(ROOT / "docs" / "starter_kit" / "sample", tmp_path)
     assert list((tmp_path / "sessions").glob("*.csv.gz"))
 
 
 @needs_pilot
 def test_short_recording_trials_are_dropped_with_reason(pilot_dir, labels, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     real = ex.load_session
 
     def truncated(path):
@@ -130,7 +130,7 @@ def test_short_recording_trials_are_dropped_with_reason(pilot_dir, labels, monke
 
 
 def test_run_continues_after_a_failing_session(tmp_path, monkeypatch, capsys):
-    import cor.extract as ex
+    import extraction.extract as ex
     data = tmp_path / "data"
     fake_sessions(data, ["PA", "PB"])
     monkeypatch.setattr(ex, "extract_session", fake_extract(fail={"PA"}))
@@ -160,7 +160,7 @@ def fake_extract(fail=()):
 
 
 def test_beats_and_provenance_are_saved(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PB"])
     monkeypatch.setattr(ex, "extract_session", fake_extract())
     run(tmp_path / "data", tmp_path / "out", settings=[{"method": "censored", "band": (2, 40)}], workers=1)
@@ -175,7 +175,7 @@ def test_beats_and_provenance_are_saved(tmp_path, monkeypatch):
 
 
 def test_failed_beats_write_leaves_no_csv(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PB"])
     monkeypatch.setattr(ex, "extract_session", fake_extract())
 
@@ -217,7 +217,7 @@ class FakePool:
 
 
 def test_broken_pool_does_not_stop_the_run(tmp_path, monkeypatch, capsys):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PA", "PB", "PC", "PD"])
     monkeypatch.setattr(ex, "extract_session", fake_extract())
     monkeypatch.setattr(ex, "ProcessPoolExecutor", FakePool)
@@ -240,7 +240,7 @@ def write_config(folder, settings=None, run_cfg=None):
 
 
 def test_process_reads_frozen_settings_and_run_config(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     data = tmp_path / "data"
     fake_sessions(data, ["PA", "PB", "PC"])
     (data / "labels_train.csv").write_text("x")
@@ -260,7 +260,7 @@ def test_process_reads_frozen_settings_and_run_config(tmp_path, monkeypatch):
 
 
 def test_process_defaults_without_config(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     data = tmp_path / "data"
     fake_sessions(data, ["PA"])
     (data / "labels_train.csv").write_text("x")
@@ -275,7 +275,7 @@ def test_process_defaults_without_config(tmp_path, monkeypatch):
 
 @needs_pilot
 def test_peripheral_file_is_written_and_main_csv_is_unchanged(tmp_path, monkeypatch, pilot_dir, labels):
-    import cor.extract as ex
+    import extraction.extract as ex
     monkeypatch.setattr(ex.peripheral, "peripheral_session", real_peripheral_session)
     frozen = json.loads((ROOT / "config" / "settings_v1.json").read_text())["settings"]
     run(pilot_dir, tmp_path, pids=["P319"], settings=frozen, workers=1)
@@ -291,7 +291,7 @@ def test_peripheral_file_is_written_and_main_csv_is_unchanged(tmp_path, monkeypa
 
 
 def test_peripheral_failure_is_logged_and_session_still_done(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PB"])
     monkeypatch.setattr(ex, "extract_session", fake_extract())
 
@@ -306,7 +306,7 @@ def test_peripheral_failure_is_logged_and_session_still_done(tmp_path, monkeypat
 
 
 def test_clean_arm_writes_no_peripheral_file(tmp_path, monkeypatch):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PB"])
     monkeypatch.setattr(ex, "extract_session", fake_extract())
     run(tmp_path / "data", tmp_path / "out", workers=1, source="clean")
@@ -314,7 +314,7 @@ def test_clean_arm_writes_no_peripheral_file(tmp_path, monkeypatch):
 
 
 def test_session_with_csv_but_no_peripheral_file_is_not_requeued(tmp_path, monkeypatch, capsys):
-    import cor.extract as ex
+    import extraction.extract as ex
     fake_sessions(tmp_path / "data", ["PB"])
     folder = tmp_path / "out" / "sessions"
     folder.mkdir(parents=True)

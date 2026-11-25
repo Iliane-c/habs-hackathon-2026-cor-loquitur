@@ -1,7 +1,7 @@
 """Compare EEG before and after cardiac cleaning on real sessions.
 
 Usage: python archive/analysis/clean_check.py --data data --pids P067 P119 --out out/exploration/clean_check.csv
-Before and after share the 0.5-48 Hz filter and average reference (cor.clean.filter_reference).
+Before and after share the 0.5-48 Hz filter and average reference (extraction.clean.filter_reference).
 """
 import argparse
 import sys
@@ -12,9 +12,9 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from cor.aperiodic import CANDIDATES, aperiodic, cardiac_leak  # noqa: E402
-from cor.clean import clean_session, filter_reference  # noqa: E402
-from cor.signals import FS, load_session  # noqa: E402
+from extraction.aperiodic import CANDIDATES, aperiodic, cardiac_leak  # noqa: E402
+from extraction.clean import clean_session, filter_reference  # noqa: E402
+from extraction.signals import FS, load_session  # noqa: E402
 
 
 def measures(eeg: np.ndarray, t_peaks: np.ndarray) -> dict:

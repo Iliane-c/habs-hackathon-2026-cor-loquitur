@@ -1,0 +1,186 @@
+# Model card: rated arousal from brain and body (Cor Loquitur)
+
+HABS Neuro-AI Hackathon 2026 · model delivered for the organisers' held-out participants.
+Every number below comes from `docs/RESULTATS.md` or from the metadata of `model/combined_model.npz`.
+
+## In one paragraph
+
+For each emotional video a participant watched, the model gives the probability that the participant
+rated the video **above their own median arousal**. It reads the EEG, the heart (ECG), the breathing,
+and the skin conductance recorded during the trial, **never the eyes** (see below) and **never the video**. It is the mean of
+five models of different kinds, then corrected for the level of each session. On participants it never
+saw, its balanced accuracy is about **0.56–0.57** (chance 0.5). This is in line with the literature on
+cross-subject arousal and well below what the video identity alone would give (0.697), for a reason we
+measured: the body reads mostly the part of arousal that everyone shares, and only a little of what is
+personal.
+
+## Task and output
+
+- **Target**: per participant, a video is "high" if its arousal rating is above the participant's own
+  median. Each participant thus has two classes of about equal size, and chance is 0.5 whatever the
+  scale a person uses.
+- **Metric**: balanced accuracy computed within each participant, then averaged over participants.
+- **Output** (`out_dir/predictions.csv`, one row per trial): `participant_id, day, start_marker, video,
+  p_high_arousal, high_arousal (p > 0.5), n_signals, model`. `model` names what answered:
+  `combined`, then the fallbacks `fusion_measures`, `fusion`, `heart_eda`, or `none` (0.5, no signal).
+- **Entry point**: `process.py` (mode `predict`, the default), which calls `model/predict.py`.
+
+## How it works
+
+Five models, averaged:
+
+| Member | Input | Model |
+|---|---|---|
+| `fusion` | windows of EEG, heart, breathing and skin from 5 s before the video to its end, encoded by an alignment trained on the recordings (contrastive, no rating) | logistic regression on the embeddings, 5 seeds |
+| `body` | the same, with heart read by the frozen HuBERT-ECG and breathing and skin by the frozen Mantis | logistic regression on the embeddings, 5 seeds |
+| `logistic` | 19 per-trial measures (skin, heart and breathing changes, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region) and the place of the trial in its session | logistic regression |
+| `boosting` | the same measures | gradient-boosted trees |
+| `jepa` | the windows of `fusion`, encoded by encoders trained by joint-embedding prediction (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
+
+The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` reads the trial's
+own window, as in its test): the mean of the maximum of the
+embeddings of the windows moved by 0, +2 and +4 s and of the +4 s one (the body answers late).
+
+The mean of the five probabilities is then, in this order:
+1. mixed with that of its neighbouring trials in the session (0.9 / 0.1, neighbours within 120 s);
+2. shifted by the median of the session, the shift shrunk by the session's size (K = 32).
+
+Every input is centred within the participant or the session from the recording itself: no rating of
+the participant is ever read. Training trials are weighted by how far their rating is from the
+participant's median.
+
+**Fallbacks**, so that every trial gets an answer: when the combined model cannot run (no torch, the
+encoder weights cannot be downloaded, a session it cannot read), the earlier multimodal model
+(`model/fusion_model.npz`) answers, then the two-signal model (heart and skin,
+`model/arousal_model.json`), then 0.5. `predictions_summary.json` counts the trials of each.
+
+## Training data
+
+- **Who**: the 240 confirmation participants with usable trials (14,849 trials). The alignment also
+  saw 518 sessions of recordings, including those of the 63 exploration participants, **without their
+  ratings**.
+- **Split**: `config/split_v1.json`, frozen on 11 November 2026, before any result. Exploration and
+  confirmation participants never mix in a test.
+- **Source**: the `PREPROCESSED` recordings of the HABS dataset.
+
+## Evaluation
+
+The protocol never lets a participant be in both training and test: participants are split into
+groups, and each group is predicted by models trained on the others.
+
+| | Balanced accuracy | Source |
+|---|---|---|
+| Combined model, delivered by its rule (seeds 1–5) | 0.561 [0.550 ; 0.571] | `combined.json` |
+| With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
+| Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
+| Delivered now: with the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
+| Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTATS.md` |
+| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/ceiling.py` |
+
+The rule to deliver a change was written before each test: the gain had to be positive with an interval
+excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
++0.010 over the previous model). Forty variants were tested this way; the list, with every result, is in
+`docs/RESULTATS.md`.
+
+**Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
+includes zero; the expected performance stays that of the combined model):
+
+| Since | Change | Seeds 1–5 | Seeds 6–10 |
+|---|---|---|---|
+| 20 Nov | training trials weighted by distance to the median | +0.002 [−0.005 ; +0.008] | +0.005 [−0.002 ; +0.012] |
+| 21 Nov | place of the trial in its session | +0.002 [−0.004 ; +0.007] | +0.005 [−0.001 ; +0.011] |
+| 21 Nov | session shift shrunk by its size (K = 32) | −0.001 [−0.002 ; −0.000] | +0.002 [−0.001 ; +0.005] |
+| 21 Nov | smoothing with neighbouring trials | 0.000 [−0.004 ; +0.003] | +0.004 [−0.000 ; +0.007] |
+| 22 Nov | peak-end summary of the embeddings | +0.002 [−0.005 ; +0.008] | +0.002 [−0.005 ; +0.010] |
+| 24 Nov | fifth model `jepa` (joint-embedding prediction, 160 epochs) | +0.001 [−0.004 ; +0.006] | +0.000 [−0.005 ; +0.006] |
+| 25 Nov | the same `jepa`, kept once the eye data was withdrawn | −0.003 [−0.008 ; +0.002] | **−0.007 [−0.012 ; −0.002]** |
+
+## What the model reads, and why it stops at 0.57
+
+Three analyses, each with its rule written before the run (`docs/RESULTATS.md`, 23–24 November), rerun
+without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the verdicts do not change):
+
+- **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
+  sibling videos of the same theme correlate at 0.53 across days). The video identity explains 34 % of
+  the variance; the model 4 %.
+- **Shared or personal?** Split into the part shared by everyone (the mean rating of the video among the
+  other participants) and the participant's own deviation from it, the model's prediction correlates
+  0.26 with the shared part and 0.06 with the personal part (seeds 1–5; 0.25 and 0.07 on seeds 6–10). **The body reads mostly
+  what the content makes everyone feel.**
+- **Is readability a trait?** How closely a person's ratings follow the model was not stable from one
+  day to the next (−0.18 [−0.42 ; +0.07], 57 participants; replication on 17 exploration participants
+  +0.44 [−0.07 ; +0.80]). With a few dozen trials per session, a modest stability cannot be shown or
+  excluded.
+
+## Limitations
+
+- **Where the held-out recordings are.** They are in neither `PREPROCESSED` nor `CURATED` of the public
+  dataset. Since 24 November the model looks for a session in `PREPROCESSED`, then `CURATED`, then any
+  folder under the data root (`extraction/locate.py`) and logs where it found it (`data_sources`). Recordings
+  that are raw (`CURATED`) rather than cleaned would differ from what the model was trained on.
+- **Trials without signal** (outside the released recording segment) get 0.5.
+- **The encoder weights are downloaded at run time** from Hugging Face; without network access the
+  fallbacks answer.
+- **Small gains.** The decisions above were not shown to help; the real performance on new people may
+  be closer to 0.56. Without the eye data, the fifth model `jepa` lowers the cross-validated score, by an
+  amount whose interval excludes zero on seeds 6 to 10; it was kept by decision of the author.
+- **The shared part may include physical properties of the videos** (brightness, sound) to which the
+  pupil and the heart respond without emotion. The stimulus module of the project suggests that body
+  responses survive these properties (`stimulus/README.md`).
+- **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.
+
+## No eye data (since 25 November 2026)
+
+The organisers announced that the gaze and pupil recordings are aligned neither with the other signals nor
+with the video timestamps, and asked teams not to use them. Five measures were removed from every model
+that read them: `pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`. The
+`logistic` and `boosting` members of the combined model and the regression on the measures of the first
+fallback (`model/fusion_model.npz`) were refitted without them (`model/reweight_combined.py --no-eyes`);
+the embedding members never read the eyes. The trials scored in the cross-validation stay those chosen
+before the announcement, so the numbers above remain comparable.
+
+## Run and reproduce
+
+Predict (same contract as the platform):
+
+```bash
+habs run --data <data root> --out <out dir>                      # the held-out participants
+COR_PREDICT_PIDS=P001,P002 habs run --data ./data --out ./out   # chosen participants instead
+```
+
+Train the delivered model, in order (each script documents its inputs; the extraction is in the
+README's "Reproduce"):
+
+```bash
+python -m model.train --sessions out/confirmation --split config/split_v1.json \
+    --decode out/confirmation/decode.json --out model/arousal_model.json
+python -m model.train_fusion --sessions out/confirmation --split config/split_v1.json \
+    --fusion out/confirmation/fusion.json --extra out/exploration_v2 \
+    --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json \
+    --out model/fusion_model.npz
+python -m model.train_combined --sessions out/confirmation --split config/split_v1.json \
+    --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg \
+    --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
+python -m model.reweight_combined --sessions out/confirmation --split config/split_v1.json \
+    --heart-encoder out/ecg_emb --body-encoder out/mantis            # trial weights
+python -m model.reweight_combined ... --place                       # place in the session
+python -m model.reweight_combined ... --peak-end                    # peak-end summary
+python -m model.reweight_combined ... --jepa --extra out/exploration_v2   # fifth model jepa
+python -m model.reweight_combined ... --no-eyes out/confirmation/no_eyes.json out/confirmation/no_eyes_new.json
+```
+
+## Licences and citations
+
+- **Pre-trained encoders** (weights downloaded at run time, never in the repository):
+  - HuBERT-ECG: Coppola et al. 2024, medRxiv, doi:10.1101/2024.11.14.24317328; weights
+    `Edoardo-BS/hubert-ecg-base`, **CC BY-NC 4.0 (non-commercial)**.
+  - Mantis: Feofanov et al. 2025, arXiv:2502.15637; weights `paris-noah/Mantis-8M`, Apache-2.0;
+    architecture copied in `model/third_party/mantis`.
+- **External datasets** used in the analyses, not in the delivered model:
+  - FACED: Chen et al. 2023, *Scientific Data* 10, 740, doi:10.1038/s41597-023-02650-w (replication of H1).
+  - BBBD: Madsen, Kuppa, Parra 2025, bioRxiv, doi:10.1101/2025.04.29.651259; Zenodo
+    doi:10.5281/zenodo.19241964, CC-BY-4.0 (tested in the alignment, not kept).
+  - Pavlov et al. 2022, *Scientific Data*, doi:10.1038/s41597-022-01414-2; OpenNeuro ds003838, CC0
+    (tested in the alignment, not kept).
+- **HABS data**: used under the HABS data use agreement. The model files hold no participant data.
+- **This code**: MIT licence (`LICENSE`, Cor Loquitur 2026); the model files are not covered by it.

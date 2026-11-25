@@ -447,7 +447,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict], external:
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
-    p.add_argument("--extra", required=True, help="output folder of the exploration set (cor.batch --series-only)")
+    p.add_argument("--extra", required=True, help="output folder of the exploration set (extraction.batch --series-only)")
     p.add_argument("--external", required=True, help="output folder of archive/analysis/bbbd.py")
     p.add_argument("--split", required=True)
     p.add_argument("--out", required=True)

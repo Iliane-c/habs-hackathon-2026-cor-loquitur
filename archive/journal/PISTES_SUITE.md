@@ -20,7 +20,7 @@ Il reste 15 jours calendaires jusqu'au 30 novembre 2026, rédaction comprise. Pr
 | 4 | Dynamique dans l'essai : début, plateau, fin | 3,65 | 2 | Non faite (seule la forme de la réponse cardiaque l'est) | `archive/analysis/heart_shape.py` |
 | 5 | Modèle décalé entre essais cerveau-cœur | 3,40 | 2 | Faite autrement : couplage dans les deux sens, modèle SDG, test placebo sur les essais voisins | `archive/analysis/coupling.py`, `archive/analysis/sdg.py`, `archive/analysis/checks.py` |
 | 6 | DFA alpha1 regroupé, validé par simulation | 2,75 | 4 | Non faite ; remplacée par l'exposant 1/f du cœur par session, jour et bloc de 3 min | `archive/analysis/exponents.py` |
-| 7 | Potentiel évoqué cardiaque (HEP) par arousal | 2,65 | 4 | Faite | `cor/hep.py`, `archive/analysis/hep.py` |
+| 7 | Potentiel évoqué cardiaque (HEP) par arousal | 2,65 | 4 | Faite | `extraction/hep.py`, `archive/analysis/hep.py` |
 
 \*Notation de ce travail, sur 5 : méthode et preuve 35 %, apport 25 %, reproductibilité 25 %, question 15 %. Le rang pondère cette valeur par le coût. La piste 1 passe devant la 2 car elle protège directement le résultat confirmatoire pour un coût moindre.
 
@@ -28,7 +28,7 @@ Il reste 15 jours calendaires jusqu'au 30 novembre 2026, rédaction comprise. Pr
 
 ### Piste 1. La respiration peut produire ou masquer l'effet d'arousal
 
-**État au 15/11.** Faite (`analysis/respiration.py`, sortie `respiration.json`) à partir des mesures périphériques par essai de `cor/peripheral.py`.
+**État au 15/11.** Faite (`analysis/respiration.py`, sortie `respiration.json`) à partir des mesures périphériques par essai de `extraction/peripheral.py`.
 
 **Ce qu'elle montrerait.** Si l'effet de l'arousal sur l'exposant, et le couplage exposant-cœur, survivent à un contrôle de la respiration. L'exposant EEG est verrouillé en phase sur le cycle respiratoire, dans 53 des 62 canaux EEG au repos, et la modulation grandit avec la respiration profonde ([Kluger et al. 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10404236/)). La fréquence et le volume respiratoires modifient aussi l'arythmie sinusale, donc la fréquence cardiaque, sans changement vagal ([Grossman et al. 2006](https://pubmed.ncbi.nlm.nih.gov/16868273/)). Une émotion qui change la respiration crée donc un chemin commun vers le cerveau et le cœur.
 
@@ -118,7 +118,7 @@ Il reste 15 jours calendaires jusqu'au 30 novembre 2026, rédaction comprise. Pr
 
 ### Piste 7. Le potentiel évoqué cardiaque, en dernier
 
-**État au 15/11.** Faite, extraite pour les 418 sessions (`cor/hep.py`) et analysée (`archive/analysis/hep.py`) avec des battements tirés au hasard, l'onde T de l'ECG et la fréquence cardiaque comme témoins.
+**État au 15/11.** Faite, extraite pour les 418 sessions (`extraction/hep.py`) et analysée (`archive/analysis/hep.py`) avec des battements tirés au hasard, l'onde T de l'ECG et la fréquence cardiaque comme témoins.
 
 **Ce qu'elle montrerait.** Une lecture du lien cerveau-cœur à l'échelle du battement. Sous arousal élevé, un cluster fronto-central à 328-360 ms est plus négatif ([Fourcade et al. 2024](https://www.biorxiv.org/content/10.1101/2024.01.04.574165v1.full)).
 
@@ -143,7 +143,7 @@ est dans `docs/journal/TRAVAIL_EN_COURS.md` (sections 5 et 5 bis).
 | Couplage des exposants 1/f de l'EEG et du cœur | Fait | `archive/analysis/exponents.py` |
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles | Fait | `analysis/align.py` |
 | Modèle multimodal de l'arousal (cerveau, cœur, respiration, peau), comparé au modèle à deux signaux | Fait | `analysis/fusion.py` |
-| Modèle livrable pour les 29 participants mis à part | Livré le 13/11, modifié le 14/11 (ordre des notes, moyenne avec 24 mesures par essai) | `deliver/`, `process.py` |
+| Modèle livrable pour les 29 participants mis à part | Livré le 13/11, modifié le 14/11 (ordre des notes, moyenne avec 24 mesures par essai) | `model/`, `process.py` |
 | Trois changements du modèle livré réunis, testés une seule fois sur les participants d'exploration | Fait le 14/11 | `archive/analysis/holdout.py` |
 | Variantes de l'alignement testées une à une sur cinq graines : alignement sur plus d'enregistrements (dont BBBD), plus long, entre personnes, objectif propre à chaque modalité, modalité abandonnée, corps décalé de 2 s | Faites ; le modèle livré n'a pas changé depuis le 14/11 | `analysis/pretrain.py`, `analysis/pretrain_seeds.py`, `analysis/variants.py`, `analysis/longer.py`, `archive/analysis/intersubject.py` |
 | Encodeurs pré-entraînés pour le corps : HuBERT-ECG pour le cœur (figé, puis deux couches réentraînées), Mantis pour la respiration et la peau (figé) | Faits ; le modèle livré n'a pas changé | `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |

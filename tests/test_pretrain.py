@@ -64,7 +64,7 @@ def test_train_mixed_aligns_the_modalities_that_were_recorded():
 
 def test_load_external_reads_an_empty_column_as_a_missing_modality(tmp_path):
     import pandas as pd
-    from cor.sdg import BANDS, REGIONS
+    from extraction.sdg import BANDS, REGIONS
     rng = np.random.default_rng(0)
     for stem, resp in (("B5S01_ses-01_stim01", True), ("B5S01_ses-01_stim02", True), ("B2S07_ses-02_stim01", False)):
         n = 200

@@ -3,7 +3,7 @@
     python archive/analysis/exponents.py --sessions out/confirmation --split config/split_v1.json
         --out out/confirmation/exponents.json
 
-Cardiac exponent: the plausible R-R intervals (cor.signals RR_MIN..RR_MAX) of <session>.beats.npy,
+Cardiac exponent: the plausible R-R intervals (extraction.signals RR_MIN..RR_MAX) of <session>.beats.npy,
 placed at the second beat of each interval, interpolated at 4 Hz, Welch spectrum (Hann segments of
 up to BLOCK_S, linear detrend), minus the slope of log10 power on log10 frequency over BAND
 (0.02-0.15 Hz: below the respiratory peak, and reachable on 3 minutes). NaN when the plausible
@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 from confirm import load_trials, session_leak  # noqa: E402
-from cor.signals import RR_MAX, RR_MIN  # noqa: E402
+from extraction.signals import RR_MAX, RR_MIN  # noqa: E402
 
 BAND = (0.02, 0.15)
 FS_RR = 4.0

@@ -10,7 +10,7 @@ import pandas as pd
 import pyedflib
 import pytest
 
-from cor.peripheral import peripheral_session, peripheral_trials, pupil_valid, read_peripheral
+from extraction.peripheral import peripheral_session, peripheral_trials, pupil_valid, read_peripheral
 from conftest import ROOT
 
 DATA = ROOT / "data"
@@ -186,7 +186,7 @@ def write_bdf(path, with_gsr=True, seconds=30):
 
 def load_reference(bdf):
     """load_bdf's GSR and both-eye pupil mean, on its master timeline."""
-    from cor.signals import load_bdf
+    from extraction.signals import load_bdf
     with contextlib.redirect_stdout(io.StringIO()):
         _, df, ch = load_bdf(bdf)
     names = ch.set_index("map_name").bdf_label

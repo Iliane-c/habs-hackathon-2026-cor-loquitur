@@ -6,7 +6,7 @@
 Run after the one-shot confirmatory analysis: every number here is exploratory. In the delivered
 fusion (analysis/fusion.py) the brain encoder reads 20 values per second (5 bands x 4 regions) and
 is the weakest of the four. Here it reads the log power of every electrode in every band
-(<session>.chan.npz of cor.series, 5 bands x 62 electrodes), z-scored within the session; a dead
+(<session>.chan.npz of extraction.series, 5 bands x 62 electrodes), z-scored within the session; a dead
 electrode, or one absent from a recording, is 0. Nothing else changes: same windows, same heart,
 respiration and skin, same alignment, same logistic regression, same trials and same five groups
 of participants (the alignment with the regions is the one of fusion.py, so `fusion` is the

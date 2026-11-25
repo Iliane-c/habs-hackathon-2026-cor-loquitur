@@ -56,19 +56,19 @@ le lancement doit être présentée comme exploratoire.
 |---|---|---|
 | État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections ; parties 10 à 14 ajoutées depuis (alignement contrastif, données pour pré-entraîner, amélioration du modèle multimodal, réentraînement d'un encodeur pré-entraîné, recette d'entraînement) | `docs/ETAT_DE_L_ART.md` |
 | Pistes de suite après H1 à H3, avec l'état de chacune et ce qui reste à faire | Écrites le 11/11, mises à jour le 15/11 | `docs/journal/PISTES_SUITE.md` |
-| Extraction des mesures par essai | Fait, testé | `cor/` |
+| Extraction des mesures par essai | Fait, testé | `extraction/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `archive/analysis/explore.py`, `config/settings_v1.json` |
-| Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `cor/clean.py`, `archive/analysis/clean_check.py` |
+| Nettoyage cardiaque | Fait, vérifié sur 4 sessions | `extraction/clean.py`, `archive/analysis/clean_check.py` |
 | Code de confirmation (H1 à H3) | Fait, testé sur simulations | `analysis/confirm.py` |
 | Extraction de la confirmation | Faite : 418 sessions sur 425 (7 exclues à 998/999 Hz), dont 50 nettoyées | en local, `out/` |
-| Mesures périphériques par essai (respiration, conductance de la peau, pupille) | Faites pour les 418 sessions, dans des fichiers à part | `cor/peripheral.py` |
+| Mesures périphériques par essai (respiration, conductance de la peau, pupille) | Faites pour les 418 sessions, dans des fichiers à part | `extraction/peripheral.py` |
 | Règles de décision et d'exclusion | Figées le 11/11, avant tout résultat | `analysis/confirm.py` |
 | Lancement unique des tests | Fait le 11/11, code figé au commit `faa3815` | résultats en local, non commités |
 | Analyses exploratoires après le lancement (voir la section 5 bis) | Faites, résultats en local | `analysis/` |
-| Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `cor/extra.py` |
+| Mesures d'oscillations et de mouvements des yeux par essai | Faites pour les 418 sessions, dans des fichiers à part | `extraction/extra.py` |
 | Prédiction de l'arousal noté, sans fuite | Passage complet fait, résultats en local | `analysis/decode.py` |
-| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration. Depuis le 14/11, par décision de l'équipe et sans qu'une règle le demande : la régression de chaque modèle apprend l'ordre des notes au lieu de deux classes, et la réponse est moyennée avec celle d'une régression sur 24 mesures par essai (corps, yeux, exposant, bandes) quand l'essai les a toutes. Repli sur le modèle à deux signaux (cœur et peau). La prédiction calcule donc aussi les mesures des yeux et des bandes, ce qui l'allonge ; appelé par `process.py`. Inchangé depuis le 14/11 : aucune variante testée depuis ne remplit sa règle | `deliver/`, `process.py` |
-| Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `cor/series.py` |
+| Modèle livrable de l'arousal noté (les 29 participants mis à part) | Modèle multimodal livré le 13/11 (cerveau, cœur, respiration, peau, sans la vidéo), moyenne de cinq modèles entraînés avec cinq graines, encodeurs alignés sur les enregistrements entiers et sur les participants d'exploration. Depuis le 14/11, par décision de l'équipe et sans qu'une règle le demande : la régression de chaque modèle apprend l'ordre des notes au lieu de deux classes, et la réponse est moyennée avec celle d'une régression sur 24 mesures par essai (corps, yeux, exposant, bandes) quand l'essai les a toutes. Repli sur le modèle à deux signaux (cœur et peau). La prédiction calcule donc aussi les mesures des yeux et des bandes, ce qui l'allonge ; appelé par `process.py`. Inchangé depuis le 14/11 : aucune variante testée depuis ne remplit sa règle | `model/`, `process.py` |
+| Séries continues du cerveau et du corps, seconde par seconde | Extraites pour les 418 sessions, dans des fichiers à part | `extraction/series.py` |
 | Alignement contrastif du cerveau et du cœur, avec ses contrôles (signal cardiaque, muscle, respiration, vidéos) | Fait, règle écrite avant le lancement, résultats en local | `analysis/align.py` |
 | Modèle multimodal de l'arousal (un encodeur par modalité, alignement « une contre les autres », puis régression) comparé au modèle à deux signaux sur les mêmes essais | Fait, règle écrite avant le lancement, résultats en local | `analysis/fusion.py` |
 | Améliorations du modèle multimodal, testées une à une sur les mêmes essais : encodeurs entraînés avec les notes, puissance par électrode, alignement sur plus d'enregistrements (les nôtres, puis un jeu externe, BBBD), vérification sur cinq graines, moyenne de cinq modèles, seuil propre à chaque personne, alignement plus long, alignement entre personnes sur la même vidéo, régression sur l'ordre des notes, moyenne avec le modèle des mesures par essai, objectif propre à chaque modalité, parties masquées avec une modalité abandonnée, corps lu 2 s après le cerveau, encodeur du cœur pré-entraîné (HuBERT-ECG) figé, puis avec ses deux dernières couches réentraînées, encodeurs pré-entraînés et figés pour tout le corps (HuBERT-ECG et Mantis), puis Mantis pour la respiration et la peau avec notre encodeur du cœur | Faites, règle écrite avant chaque lancement, résultats en local | `archive/analysis/finetune.py`, `archive/analysis/scalp.py`, `analysis/pretrain.py`, `archive/analysis/bbbd.py`, `analysis/pretrain_seeds.py`, `archive/analysis/ensemble.py`, `analysis/threshold.py`, `analysis/longer.py`, `archive/analysis/intersubject.py`, `analysis/ranking.py`, `analysis/blend.py`, `analysis/variants.py`, `analysis/heart_raw.py`, `analysis/heart_encoder.py`, `analysis/heart_tune.py`, `analysis/body_encoders.py` |
@@ -80,8 +80,8 @@ le lancement doit être présentée comme exploratoire.
 | Candidat combiné : corps pré-entraîné + négatifs entre sessions, moyenne de quatre, recentrage par séance | Fait le 19/11, règle écrite avant le lancement, résultats en local | `analysis/stack.py --session-shift` |
 | Trois changements du modèle livré réunis (seuil par personne, ordre des notes, moyenne avec les mesures), testés sur les participants d'exploration, dont les notes n'ont servi à aucun choix sur ce modèle | Lancé une seule fois le 14/11 (le script refuse de tourner une seconde fois), règle écrite avant, résultats en local | `archive/analysis/holdout.py` |
 | Couplage cerveau → cœur et cœur → cerveau, avec et sans le muscle | Fait, résultats en local | `archive/analysis/coupling.py`, `archive/analysis/heart_shape.py` |
-| Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `cor/hep.py`, `archive/analysis/hep.py` |
-| Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `cor/sdg.py`, `archive/analysis/sdg.py` |
+| Potentiel évoqué cardiaque (HEP) par essai | Extrait pour les 418 sessions (fichiers à part), analysé, résultats en local | `extraction/hep.py`, `archive/analysis/hep.py` |
+| Modèle SDG de Candia-Rivera (sympathique et vagal, dans les deux sens) | Séries continues extraites pour les 418 sessions (fichiers à part), analysé avec un témoin décalé, résultats en local | `extraction/sdg.py`, `archive/analysis/sdg.py` |
 | Couplage des exposants 1/f de l'EEG et du cœur (session, jour à jour, blocs de 3 min) | Fait, sans téléchargement (battements déjà stockés), résultats en local | `archive/analysis/exponents.py` |
 | Inventaire de tous les tests et corrections de Holm | À jour avec les analyses cerveau-cœur ; les variantes du modèle multimodal n'y sont pas | `analysis/multiplicity.py` |
 | Socle de robustesse : plus petit effet d'intérêt, test d'équivalence, courbe de spécification, effet injecté | À faire (voir `docs/journal/PISTES_SUITE.md`, section 3) | |
@@ -147,7 +147,7 @@ applique la mesure figée et le modèle de H1 sans changement ; ses règles sont
 ## 6. Le code
 
 ```
-cor/
+extraction/
   split.py     découpage exploration / confirmation
   signals.py   lecture des BDF (EEG + ECG seulement, float32), battements, fréquence cardiaque
   trials.py    table des essais : temps relatifs au segment, notes, règles keep_eeg / keep_hr
@@ -173,7 +173,7 @@ analysis/
   hep.py         potentiel évoqué cardiaque contre l'arousal noté
   sdg.py         modèle SDG de Candia-Rivera, écrit d'après les équations publiées, et son témoin décalé
   exponents.py   couplage des exposants 1/f de l'EEG et du cœur
-  inputs.py      entrées des modèles d'alignement et de fusion (sans torch, partagées avec deliver/)
+  inputs.py      entrées des modèles d'alignement et de fusion (sans torch, partagées avec model/)
   align.py       alignement contrastif du cerveau et du cœur, et ses contrôles (torch)
   fusion.py      modèle multimodal de l'arousal et sa comparaison avec le modèle à deux signaux (torch)
   finetune.py    les notes améliorent-elles les encodeurs du modèle multimodal ? (torch)
@@ -207,10 +207,10 @@ analysis/
   figures.py     figures de l'article, tirées des fichiers de résultats
   faced.py       réplication de H1 sur le jeu de données FACED (extraction et modèle)
 config/        découpage, réglages figés, sous-ensemble nettoyé
-deliver/       modèle livrable de l'arousal noté : entraînement, prédiction des participants mis à part
+model/       modèle livrable de l'arousal noté : entraînement, prédiction des participants mis à part
                (fusion.py et train_fusion.py : le modèle multimodal ; model.py et train.py : le repli à deux
                signaux ; la prédiction n'a pas besoin de torch, qui ne sert qu'à l'entraînement ; elle calcule les
-               mesures par essai avec cor/, comme les tables d'entraînement)
+               mesures par essai avec extraction/, comme les tables d'entraînement)
 process.py     point d'entrée de la plateforme HABS (prédiction par défaut, extraction sur demande)
 ```
 
@@ -231,7 +231,7 @@ une (`COR_DEVICE=cpu` pour l'éviter) ; n'en lancer qu'une à la fois.
 Extraire l'ensemble de confirmation en local (il faut l'accès Hugging Face) :
 
 ```bash
-python -m cor.batch --split config/split_v1.json --subset confirmation --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json --batch 6 --out out/confirmation --data data --workers 3
+python -m extraction.batch --split config/split_v1.json --subset confirmation --settings config/settings_v1.json --clean-subset config/clean_subset_v1.json --batch 6 --out out/confirmation --data data --workers 3
 ```
 
 Ajouter les mesures périphériques aux sessions déjà extraites : même commande, sans `--clean-subset`,
@@ -250,7 +250,7 @@ les sessions manquantes.
 - Chacun fait sa propre demande d'accès au dataset sur Hugging Face.
 - Ne pas modifier `config/settings_v1.json`, `config/split_v1.json` ni `config/clean_subset_v1.json` :
   ils sont figés.
-- Ne pas modifier `cor/` pendant une extraction en cours : les tables seraient produites par deux versions
+- Ne pas modifier `extraction/` pendant une extraction en cours : les tables seraient produites par deux versions
   du code.
 - **BBBD doit être cité à chaque usage** : Madsen, Kuppa, Parra (2025), bioRxiv, doi:10.1101/2025.04.29.651259 ; données : Zenodo, doi:10.5281/zenodo.19241964 (CC-BY-4.0). Ses fichiers restent hors du dépôt. Il n'entre pas dans le modèle livré.
 - **HuBERT-ECG doit être cité à chaque usage** : Coppola et al. (2024), medRxiv, doi:10.1101/2024.11.14.24317328 ; poids : `Edoardo-BS/hubert-ecg-base` sur Hugging Face (CC BY-NC 4.0, usage non commercial). Les poids (`out/hubert_ecg`), les tracés (`out/ecg`) et leurs représentations (`out/ecg_emb`, `out/ecg_layers`) restent hors du dépôt et sont supprimés avec les données. Il n'entre pas dans le modèle livré.

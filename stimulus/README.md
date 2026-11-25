@@ -300,7 +300,7 @@ Output: `audit.json`, `clip_presentation.csv`. Reads the session metadata found 
 with the duration recorded for its presentation. First result (3 sessions, 152 clips): every
 presentation is recorded as 10.0 s, while files last 7–490 s (median 15 s), and the next event
 always comes more than 13 s later (the rating screen). Clips were therefore cut to 10 s on screen,
-which confirms the 0–10 s windows of `cor/trials.py`, and is why `window_s` is 10.
+which confirms the 0–10 s windows of `extraction/trials.py`, and is why `window_s` is 10.
 
 **Step 1 · Describe the 10 seconds each clip showed**
 

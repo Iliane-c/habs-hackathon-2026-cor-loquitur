@@ -64,8 +64,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import Z, add_centred, fit_h1  # noqa: E402
-from cor.aperiodic import aperiodic, emg_proxy, region_means  # noqa: E402
-from cor.extract import _atomic, log_failure  # noqa: E402
+from extraction.aperiodic import aperiodic, emg_proxy, region_means  # noqa: E402
+from extraction.extract import _atomic, log_failure  # noqa: E402
 
 CITATION = ("Chen J, Wang X, Huang C, Hu X, Shen X, Zhang D (2023). A large finer-grained affective computing "
             "EEG dataset. Scientific Data 10, 740. doi:10.1038/s41597-023-02650-w. Data: Synapse syn50614194, "
@@ -85,7 +85,7 @@ TASK = "task-watchingVideoClips"
 
 
 def modern(names: Sequence[str]) -> list[str]:
-    """Electrode names in the 10-10 nomenclature used by the regions of cor.aperiodic."""
+    """Electrode names in the 10-10 nomenclature used by the regions of extraction.aperiodic."""
     return [OLD_NAMES.get(n.strip(), n.strip()) for n in names]
 
 

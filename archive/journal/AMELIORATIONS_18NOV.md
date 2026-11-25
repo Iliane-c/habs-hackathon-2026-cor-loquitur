@@ -34,7 +34,7 @@ L'EEG est filtré de 0,5 à 48 Hz par un FIR **à phase nulle** de type EEGLAB, 
 
 **Pourquoi.** Le jeu de données contient des segments au repos (`resting-state`). L'exposant 1/f d'une personne est assez stable et reflète en partie l'équilibre excitation/inhibition. S'il module la réponse à l'arousal, la réaction du couple cerveau-cœur dépend en partie de la personne, pas seulement de la vidéo (cadre du traitement prédictif : Barrett & Simmons 2015 ; Seth 2013).
 
-**À faire.** Sur les participants d'exploration : exposant au repos par personne (même ajustement que `cor/aperiodic.py`), puis le modèle de H1 avec l'interaction arousal × exposant au repos (centré), et la variance de la pente aléatoire de l'arousal par personne.
+**À faire.** Sur les participants d'exploration : exposant au repos par personne (même ajustement que `extraction/aperiodic.py`), puis le modèle de H1 avec l'interaction arousal × exposant au repos (centré), et la variance de la pente aléatoire de l'arousal par personne.
 
 **Règle.** Descriptif : rapporter l'interaction et la variance de la pente avec leurs intervalles. Une interaction dont l'IC exclut 0 est une piste pour un travail futur, pas un résultat.
 

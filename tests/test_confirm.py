@@ -56,7 +56,7 @@ def split():
 
 
 def write_session(folder, t, pid, day=1, leak=None):
-    """One session table and its json, named as cor.extract writes them."""
+    """One session table and its json, named as extraction.extract writes them."""
     folder.mkdir(parents=True, exist_ok=True)
     stem = f"{pid}_day-{day}"
     t.assign(participant_id=pid, day=day).to_csv(folder / f"{stem}.csv.gz", index=False, compression="gzip")
