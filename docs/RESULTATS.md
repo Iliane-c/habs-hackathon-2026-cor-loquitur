@@ -326,7 +326,9 @@ Les 26 tests qui résistent à Holm sur tous les tests exploratoires portent sur
 3. la conductance et la fréquence respiratoire au niveau des vidéos.
 
 Aucun contrôle de H1 ne résiste à Holm sur tous les tests, mais la plupart résistent dans leur famille.
-Les variantes du modèle multimodal (section 8) ne sont pas dans ce compte.
+Les variantes du modèle multimodal (section 8) ne sont pas dans ce compte, ni les analyses jugées par une
+règle d'intervalle sur deux séries de graines ou par bootstrap, sans p-valeur (`components.py`,
+`readability.py`, `crowd.py`, `coupling_personal.py`, `coupling_equivalence.py`).
 
 ## 10. En une phrase par résultat
 

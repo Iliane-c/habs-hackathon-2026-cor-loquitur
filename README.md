@@ -94,7 +94,7 @@ r = 0.96.
 - **A rule before every run.** Every later analysis is labelled exploratory and has its decision rule
   written in its code before it first ran. A change of the model was kept only if it helped on two
   independent sets of seeds; 44 were tested, most did not.
-- **Corrected for the number of tests**: of 371 exploratory tests, the 26 that survive Holm's correction
+- **Corrected for the number of tests**: of 371 exploratory tests with a p-value, the 26 that survive Holm's correction
   over all of them are the ones to trust.
 - **The video is never an input**, nor, since the organisers asked on 25 November 2026, the eye data
   (gaze and pupil are not aligned with the other signals); no value of a single participant leaves the
