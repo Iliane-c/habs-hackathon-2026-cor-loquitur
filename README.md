@@ -64,7 +64,8 @@ project answers the same question, *what reads which part?*
 *Figure 3. Six signals and our model passed through the same regression, within each person. Skin
 conductance and breathing follow the clip's part; no signal follows the person's part; the model reads
 the clip's part five times more than the person's. Brain-heart coupling (H3), by contrast, is personal:
-it vanishes when one person's brain is paired with another viewer's heart (figure 2).*
+it vanishes when one person's brain is paired with another viewer's heart (figure 2). Yet trials where
+brain and heart move together do not carry a higher person's part (exploratory, `analysis/coupling_personal.py`).*
 
 The same function splits the ratings everywhere (`clip_part`, `stimulus/targets.py`); its two definitions,
 the clip's mean among the exploration viewers or among the other confirmation viewers, agree at

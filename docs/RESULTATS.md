@@ -158,6 +158,19 @@ La respiration ne suit pas l'arousal à l'intérieur des personnes (fréquence +
 - Le cerveau prédit un peu le cœur, au-delà de la vidéo, mais l'essentiel passe par le muscle.
 - Le HEP et le modèle SDG ne montrent rien.
 
+**Le co-mouvement cerveau-cœur porte-t-il la part de la personne ?** (`analysis/coupling_personal.py`,
+règle écrite avant le calcul le 25/11). Essais de H3 (13 940, 229 personnes). Par personne : exposant e et
+variation cardiaque h en z ; co-mouvement e×h. Coefficient de e×h sur la part personnelle, en points de note :
+
+| Modèle | Part personnelle | Part du clip |
+|---|---|---|
+| A : e, h, e×h | −0,007 [−0,058 ; +0,045] | −0,004 [−0,046 ; +0,036] |
+| B : A + muscle et muscle×h | −0,002 [−0,054 ; +0,049] | −0,005 [−0,050 ; +0,037] |
+
+**Verdict : non montré.** Les essais où cerveau et cœur bougent ensemble n'ont pas une part personnelle plus
+haute. Le seul lien personnel du projet (H3) ne lit donc pas la part personnelle de l'arousal. Limite,
+écrite avant : l'exposant par essai est bruité (fidélité ≈ 0,24), un nul ici est une preuve faible.
+
 ## 7. Prédire l'arousal noté de personnes jamais vues (exploratoire)
 
 Exactitude équilibrée (0,5 = hasard), régression logistique, plis faits de personnes et de vidéos

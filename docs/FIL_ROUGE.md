@@ -11,7 +11,8 @@ monde, et **la part de la personne**, son écart à ce consensus. Tout le projet
 *qu'est-ce qui lit quelle part ?* Le contenu d'une vidéo fixe sa part (r = 0,66 sur des thèmes jamais vus).
 Le corps et notre modèle lisent cette part, très peu celle de la personne. Le cerveau ne lit presque rien
 directement (H1, petit et non répliqué), mais il bouge avec le cœur à l'intérieur de chaque personne, au-delà
-de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouvons.
+de ce que la vidéo impose (H3) : le seul lien vraiment personnel que nous trouvons. Mais ce co-mouvement
+ne porte pas la part de la personne (exploratoire) : elle échappe à tous nos signaux, couplage compris.
 
 ## Ce que le projet apporte (à dire partout)
 
