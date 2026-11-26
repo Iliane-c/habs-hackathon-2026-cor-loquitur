@@ -26,6 +26,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 VIDEO_DOCUMENTED = {"balanced_accuracy": 0.697, "ci": [0.683, 0.710]}   # docs/RESULTATS.md, section 7
@@ -97,19 +98,19 @@ def _effects(ax, rows, title, xlabel) -> None:
     for i, (label, beta, ci, color) in enumerate(rows[::-1]):
         ax.plot(ci, [i, i], color=color, linewidth=1.5, solid_capstyle="round")
         ax.plot(beta, i, "o", color=color, markersize=6)
-    ax.set_yticks(range(len(rows)), [r[0] for r in rows[::-1]], color=INK, fontsize=8)
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows[::-1]], color=INK, fontsize=11)
     ax.set_ylim(-0.6, len(rows) - 0.4)
-    ax.set_title(title, color=INK, fontsize=9, loc="left")
-    ax.set_xlabel(xlabel, color=INK, fontsize=8)
-    ax.tick_params(axis="x", labelsize=7)
+    ax.set_title(title, color=INK, fontsize=12, loc="left")
+    ax.set_xlabel(xlabel, color=INK, fontsize=11)
+    ax.tick_params(axis="x", labelsize=10)
 
 
 def hypotheses_figure(hyp: dict, faced: dict | None, path: Path) -> None:
     """H1 and its cardiac controls, the replication on FACED, and H3 against its null."""
     h1, h2, h3, null = hyp["h1"], hyp["h2"], hyp["h3"], hyp["cross_pair_null"]
     panels = 3 if faced else 2
-    fig, axes = plt.subplots(1, panels, figsize=(11 if faced else 8, 3.2), facecolor=SURFACE,
-                             gridspec_kw={"width_ratios": [1.25, 1, 1.15] if faced else [1.25, 1.15]})
+    fig, axes = plt.subplots(1, panels, figsize=(13.5 if faced else 10, 3.9), facecolor=SURFACE,
+                             gridspec_kw={"width_ratios": [1.25, 1, 1.35] if faced else [1.25, 1.35]})
 
     def row(label, m):
         return label, m["beta"]["arousal_w"], m["ci"]["arousal_w"], BLUE
@@ -130,15 +131,17 @@ def hypotheses_figure(hyp: dict, faced: dict | None, path: Path) -> None:
     ax.hist(null["betas"], bins=24, color=MUTED, alpha=0.35, edgecolor=SURFACE, linewidth=1)
     ax.axvline(null["beta"], color=BLUE, linewidth=2)
     lo = min(null["betas"])
-    ax.set_xlim(lo - 0.1 * (null["beta"] - lo), null["beta"] + 0.45 * (null["beta"] - lo))
-    top = ax.get_ylim()[1]
-    ax.text(null["beta"], top * 0.97, f"  same person\n  p = {null['p']:.3f}", color=INK, fontsize=8, va="top")
+    ax.set_xlim(lo - 0.1 * (null["beta"] - lo), null["beta"] + 0.75 * (null["beta"] - lo))
+    ax.xaxis.set_major_locator(MaxNLocator(4))
+    top = ax.get_ylim()[1] * 1.35
+    ax.set_ylim(0, top)
+    ax.text(null["beta"], top * 0.97, f"  same person\n  p = {null['p']:.3f}", color=INK, fontsize=10, va="top")
     ax.text(min(null["betas"]), top * 0.97, "brain of one person,\nheart of another\nwho saw the same clip",
-            color=MUTED, fontsize=7, va="top")
+            color=MUTED, fontsize=9, va="top")
     ax.set_yticks([])
-    ax.set_title("H3: brain and heart move together", color=INK, fontsize=9, loc="left")
-    ax.set_xlabel("Exponent change per bpm of heart rate", color=INK, fontsize=8)
-    ax.tick_params(axis="x", labelsize=7)
+    ax.set_title("H3: brain and heart move together", color=INK, fontsize=12, loc="left")
+    ax.set_xlabel("Exponent change per bpm of heart rate", color=INK, fontsize=11)
+    ax.tick_params(axis="x", labelsize=10)
     fig.tight_layout()
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)
@@ -162,17 +165,19 @@ def two_parts_figure(res: dict, path: Path) -> None:
             ax.plot(r[part]["ci"], [y, y], color=color, linewidth=1.5, solid_capstyle="round")
             ax.plot(r[part]["slope"], y, "o", markersize=7, color=color,
                     markerfacecolor=color if r[flag] else SURFACE, markeredgewidth=1.5)
-        ax.set_title(title, color=INK, fontsize=9, loc="left")
-        ax.tick_params(axis="x", labelsize=7)
-    axes[0].set_yticks(ys, [r[0] for r in rows], color=INK, fontsize=8)
+        ax.set_title(title, color=INK, fontsize=12, loc="left")
+        ax.tick_params(axis="x", labelsize=10)
+    axes[0].set_yticks(ys, [r[0] for r in rows], color=INK, fontsize=11)
     lim = max(abs(v) for _, r, _ in rows for part in ("clip", "personal") for v in r[part]["ci"]) * 1.1
     for ax in axes:
         ax.set_xlim(-lim, lim)
     fig.supxlabel("Change of the reader per rating point (SD within the person, 95 % interval)",
-                  color=INK, fontsize=8, y=0.085)
+                  color=INK, fontsize=11, y=0.085)
     axes[1].plot([], [], "o", color=MUTED, label="follows this part (its rule)")
     axes[1].plot([], [], "o", color=MUTED, markerfacecolor=SURFACE, label="does not")
-    axes[1].legend(loc="upper right", frameon=False, fontsize=7, labelcolor=INK)
+    handles, labels = axes[1].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower right", ncol=2, bbox_to_anchor=(0.995, 0.0), frameon=False,
+               fontsize=9, labelcolor=INK)
     fig.text(0.01, 0.01, "* Kept as registered in Q3; the organisers reported the eye data misaligned, "
              "so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
