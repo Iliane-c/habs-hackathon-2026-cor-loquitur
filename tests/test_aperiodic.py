@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from conftest import alpha_burst, colored_noise, injected_heartbeat_eeg
 
-from cor.aperiodic import CANDIDATES, aperiodic, cardiac_leak, emg_proxy, region_means
+from extraction.aperiodic import CANDIDATES, aperiodic, cardiac_leak, emg_proxy, region_means
 
 
 @pytest.mark.parametrize("setting", CANDIDATES)

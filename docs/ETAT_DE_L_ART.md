@@ -2,8 +2,8 @@
 
 *Cor Loquitur. Rédigé du 7 au 12 novembre 2026, condensé et mis à jour le 12 novembre 2026. Les recherches ne sont pas
 systématiques. Le niveau de lecture de chaque source est indiqué : « texte » (lu), « partiel », « résumé »,
-« extrait » (texte d'un moteur de recherche) ou « préprint » (sans relecture par les pairs). Ce document ne
-contient aucun résultat de nos données.*
+« extrait » (texte d'un moteur de recherche) ou « préprint » (sans relecture par les pairs). Seule la
+partie 10 renvoie à nos résultats.*
 
 ## Synthèse
 
@@ -230,624 +230,96 @@ fichiers de `out/confirmation/`, pas dans ce document.
    - couplage cerveau-cœur contrôlé pour le muscle ;
    - réplication hors du groupe de Pise-Milan.
 
-## 10. Aligner le cerveau et le corps par apprentissage contrastif
-
-Ajouté le 12 novembre 2026. Idée : deux encodeurs, l'un pour l'EEG, l'autre pour le cœur (ou le corps),
-apprennent à reconnaître quels segments ont été enregistrés au même moment, comme CLIP le fait pour une
-image et sa légende. L'entraînement ne demande aucune note.
-
-### 10.1 Les modèles existants
-
-| Travail | Ce qu'il aligne | Données | Ce qu'il montre | Lecture |
-|---|---|---|---|---|
-| [SleepFM](https://arxiv.org/abs/2405.17766) (Thapa et al. 2024) | EEG, ECG, respiration | Plus de 100 000 h de sommeil, 14 000 personnes | Retrouve le bon extrait d'une autre modalité dans 48 % des cas parmi 90 000 | résumé |
-| [sleep2vec](https://www.arxiv.org/pdf/2602.13857) (2026) | Neuf modalités de polysomnographie | 42 249 nuits | Étend l'alignement à plus de deux signaux | extrait, préprint |
-| [Brant-X](https://arxiv.org/abs/2409.00122) (Zhang et al. 2024) | Un grand encodeur EEG pré-entraîné, avec ECG, EOG ou EMG | EEG d'environ 15 000 personnes pour le pré-entraînement | Alignement à deux échelles : le morceau et la séquence | extrait |
-| [Wu et al. 2025](https://papers.miccai.org/miccai-2025/0191-Paper4191.html) (MICCAI) | ECG aligné sur un encodeur EEG pré-entraîné | DREAMER, AMIGOS | Émotion prédite avec l'ECG seul | page de l'article et relectures |
-| [PhysioSync](https://arxiv.org/abs/2504.17163) (Cui et al. 2025) | EEG et signaux périphériques | DEAP, DREAMER | Voir 10.3 | partiel, préprint |
-| [CTAF](https://arxiv.org/abs/2602.02784) (Khorasani et Demazure 2026) | EEG et périphérie, avec un décalage temporel | K-EmoCon | Mesure la qualité de l'alignement elle-même | résumé, préprint |
-
-- L'alignement cerveau-corps fonctionne très bien à grande échelle, surtout pendant le sommeil. Nos données
-  sont environ mille fois plus petites que celles de SleepFM.
-- SleepFM remplace l'alignement par paires par un alignement « un contre les autres » : chaque modalité doit
-  prédire la moyenne des autres. Les auteurs le trouvent meilleur pour les tâches en aval. C'est la forme
-  adaptée à un côté « corps » fait du cœur, de la peau et de la respiration.
-- CTAF part du fait que le cerveau et le corps ne sont pas synchrones : le corps répond avec un retard.
-  Comparer des fenêtres strictement simultanées peut donc manquer une partie du lien.
-- Aucun de ces travaux n'utilise la similarité apprise comme mesure du couplage cerveau-cœur, testée contre
-  l'arousal noté sur des personnes jamais vues.
-
-### 10.2 Ce que l'alignement ne peut pas apprendre
-
-[FactorCL](https://arxiv.org/abs/2306.05268) (Liang et al. 2023, NeurIPS ; résumé) : l'apprentissage
-contrastif entre deux modalités maximise l'information qu'elles partagent. Il suppose que cette information
-commune suffit à la tâche. Quand l'information utile n'est présente que d'un côté, elle est mal apprise.
-Les auteurs séparent chaque représentation en une partie commune et une partie propre à la modalité.
-
-Conséquence pour nous : un bon alignement cerveau-cœur ne garantit pas une bonne prédiction de l'arousal.
-Si l'arousal se lit surtout dans une seule modalité, il faut une partie propre à chaque modalité, ou une
-couche supervisée au-dessus des encodeurs.
-
-### 10.3 Les scores publiés sur l'émotion
-
-- PhysioSync annonce 98 % pour l'arousal sur DEAP quand les mêmes personnes servent à l'entraînement et
-  au test, et 65 % ± 8 sur des personnes jamais vues. Les auteurs disent ne pas avoir analysé ce second cas
-  en détail. L'article ne précise pas si le découpage sépare les essais.
-- [Khan et al. 2025](https://arxiv.org/abs/2508.02417) (résumé, préprint) ont relu 101 études sur DEAP : près
-  de 87 % ont au moins une erreur de méthode (fuite par découpage des segments, sélection de variables
-  biaisée, réglages mal validés, classes déséquilibrées). Ces erreurs gonflent l'exactitude jusqu'à 46 %.
-- DEAP et DREAMER utilisent des extraits d'une minute ou plus et des notes coupées sur un seuil commun à
-  tous. Leurs scores ne sont pas comparables à une prédiction sur des vidéos de 10 s, avec une médiane par
-  personne (partie 7).
-
-### 10.4 Les raccourcis
-
-- **L'identité de la personne.** [Cheng et al. 2020](https://arxiv.org/abs/2007.04871) (extrait) : un modèle
-  contrastif sur des signaux physiologiques apprend d'abord à reconnaître la personne. Ils calculent la perte
-  à l'intérieur de chaque personne et ajoutent un apprentissage adverse. Pour un alignement EEG-cœur, cela
-  veut dire des exemples négatifs pris chez la même personne, à d'autres moments.
-- **Le stimulus partagé.** PhysioSync et [CLISA](https://arxiv.org/abs/2109.09559) (Shen et al. 2022 ;
-  extrait) prennent comme paires positives des segments provoqués par le même stimulus. L'alignement repose
-  alors sur le stimulus. Pour une mesure du couplage cerveau-cœur, c'est un raccourci à écarter : le début
-  d'une vidéo fait réagir les deux signaux en même temps, sans que l'un informe sur l'autre.
-- **L'artefact cardiaque dans l'EEG** (partie 5). Aucun des travaux ci-dessus ne dit le contrôler. Un
-  encodeur EEG peut retrouver le battement dans l'EEG et s'aligner sur le cœur par ce seul chemin.
-
-### 10.5 Ce que nous en retenons
-
-1. L'alignement contrastif EEG-cœur est faisable et fondé. Sa valeur, pour notre question, est de mesurer
-   le couplage ; il n'est pas un moyen sûr de mieux prédire l'arousal.
-2. Quatre garde-fous, absents ou partiels dans la littérature : négatifs pris chez la même personne,
-   contrôle du rythme des stimuli, contrôle de l'artefact cardiaque, test sur des personnes jamais vues.
-3. Trois pistes d'amélioration : un côté « corps » complet avec l'alignement « un contre les autres », un
-   décalage temporel entre le cerveau et le corps, et un encodeur EEG déjà pré-entraîné.
-4. Les scores réalistes sur des personnes jamais vues restent modestes, même pour les modèles publiés.
-
-## 11. D'autres données pour pré-entraîner l'alignement
-
-Ajouté le 13 novembre 2026. Question : quels enregistrements publics peuvent servir à entraîner
-l'alignement cerveau-corps avant de l'appliquer à HABS ? L'alignement ne demande aucune note. Il demande
-en revanche que le cerveau et le corps soient enregistrés en même temps chez la même personne : au minimum
-l'EEG et le cœur, au mieux aussi la respiration et la peau. Un jeu qui n'a que l'EEG ne peut pas servir à
-l'alignement lui-même.
-
-Niveau de lecture : pages des dépôts et résumés, par recherche web. Les chiffres marqués « à vérifier »
-diffèrent d'une source à l'autre ou n'ont pas été lus dans l'article d'origine.
-
-### 11.1 EEG, cœur, respiration et peau : les mêmes signaux que HABS
-
-| Jeu | Personnes | Signaux | Tâche | Accès |
-|---|---|---|---|---|
-| [MPED](https://github.com/Tengfei000/MPED) (Song et al. 2019, IEEE Access) | 23 (30 selon une source, à vérifier) | EEG 62 électrodes, ECG, respiration, peau | 28 vidéos, 7 émotions | Licence à signer et à envoyer aux auteurs |
-| MAHNOB-HCI (Soleymani et al. 2012) | 27 exploitables | EEG 32 électrodes, ECG, respiration, peau, température, regard | 20 extraits vidéo | Compte à demander, contrat d'utilisation à signer |
-| DEAP (Koelstra et al. 2012) | 32 | EEG 32 électrodes, respiration, peau, pouls au doigt (pas d'ECG) | 40 clips d'une minute | Contrat signé envoyé aux auteurs |
-| [MMME](https://arxiv.org/abs/2506.09834) (2025, préprint) | à vérifier | EEG, ECG, pouls, respiration, peau, température | Micro-expressions du visage | Disponibilité non vérifiée |
-
-- MPED est le plus proche de HABS : mêmes quatre signaux, même nombre d'électrodes, vidéos émotionnelles.
-- Les trois premiers sont petits (23 à 32 personnes) et demandent un contrat signé, souvent par un
-  responsable d'équipe titulaire. Le délai de réponse n'est pas garanti.
-- DEAP donne le pouls au doigt à la place de l'ECG. Les intervalles entre battements s'en déduisent, avec
-  moins de précision.
-
-### 11.2 EEG et cœur, sans la peau
-
-| Jeu | Personnes | Signaux | Tâche | Accès |
-|---|---|---|---|---|
-| [BBBD](https://zenodo.org/records/19241964) (Madsen, Kuppa, Parra 2025, préprint bioRxiv) | 178 au total ; 151 avec EEG et ECG, dont 91 avec la respiration | EEG 64 électrodes, ECG, respiration, mouvements des yeux, pupille, tête | Vidéos éducatives d'environ 3 min, attention manipulée | Zenodo, CC BY 4.0, 27 Go, téléchargement direct |
-| DENS (Asif, Mishra et al. ; OpenNeuro ds003751) | 40 | EEG haute densité seulement (vérifié le 19/11 : ni ECG ni EMG dans le dépôt) | Films de 60 s, avec notes d'arousal | OpenNeuro, CC0 |
-| [EVA-MED](https://arxiv.org/abs/2503.16584) (2025, Scientific Data) | 64 | EEG, ECG, intervalle de pouls | Vidéos émotionnelles et test de stress | Dépôt et licence à vérifier |
-| [Pavlov et al. 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9206021/) (OpenNeuro ds003838) | 86 (moins avec tous les signaux) | EEG 64 électrodes, ECG, pouls, pupille | Mémoire de chiffres et repos | OpenNeuro ; licence CC0 ou CC BY-NC selon la source, à vérifier |
-| [AMIGOS](https://www.eecs.qmul.ac.uk/mmv/datasets/amigos/index.html) (Miranda-Correa et al. 2021) | 40 | EEG 14 électrodes (à vérifier), ECG, peau | 16 vidéos courtes, 4 longues | Contrat signé |
-| DREAMER (Katsigiannis et Ramzan 2018) | 23 | EEG 14 électrodes, ECG | 18 extraits de films | Demande écrite aux auteurs |
-
-- BBBD est le plus grand et le plus ouvert, avec une licence qui n'exige que la citation. Lu dans les
-  archives elles-mêmes : la première des cinq expériences n'a que les yeux ; les quatre autres ont l'EEG et
-  l'ECG (151 personnes, environ 65 h d'EEG d'après les auteurs) ; seules les deux dernières ont la
-  respiration (91 personnes). Les signaux sont à 128 Hz, un fichier par vidéo.
-- Ses limites : pas de signal de la peau, respiration absente pour une partie des personnes, et des vidéos
-  éducatives, donc peu d'émotion.
-- DENS est petit mais libre de droits, avec des films émotionnels.
-- AMIGOS et DREAMER utilisent un casque à 14 électrodes : la couverture du scalp est plus pauvre.
-
-### 11.3 Ce qui ne convient pas, ou seulement de loin
-
-- **Casques grand public** : [K-EmoCon](https://arxiv.org/abs/2005.04120) (une électrode),
-  [Emognition](https://link.springer.com/10.1038/s41597-022-01262-0) (quatre électrodes),
-  [PhyMER](https://sites.google.com/view/phymer-dataset) (14 électrodes). Trop loin d'un EEG à 62 électrodes.
-- **Le sommeil** : les corpus de SleepFM (MESA, MrOS, SHHS et d'autres, plusieurs milliers de nuits chacun)
-  ont l'EEG, l'ECG et la respiration. L'accès passe par une inscription et une demande par jeu. L'état est
-  très différent (sommeil), l'EEG a peu d'électrodes et la peau manque.
-- **L'EEG seul** : FACED (123 personnes), le Healthy Brain Network (plus de 3 000 enfants et jeunes,
-  128 électrodes, films), LEMON (227 personnes, 62 électrodes, repos ; la physiologie semble enregistrée
-  pendant l'IRM et non pendant l'EEG, à vérifier). Ils ne peuvent servir qu'à l'encodeur du cerveau, par
-  une autre méthode que l'alignement.
-- **Un encodeur EEG déjà pré-entraîné** remplace ce dernier cas : [REVE](https://arxiv.org/abs/2510.21585)
-  (NeurIPS 2025) est entraîné sur 25 000 personnes et 60 000 h, accepte n'importe quel montage, et ses
-  poids sont publiés. CBraMod et LaBraM sont des alternatives. Les licences des poids restent à lire.
-
-### 11.4 Les obstacles communs
-
-- **Le montage.** Les électrodes diffèrent d'un jeu à l'autre. Une entrée résumée par région du scalp se
-  calcule sur tout montage qui couvre ces régions ; une entrée par électrode ne se transfère pas.
-- **Les signaux manquants.** Hors MPED et MAHNOB-HCI, il manque au moins un signal. Il faut un alignement
-  qui accepte une modalité absente.
-- **L'état.** Des vidéos éducatives ou le sommeil ne provoquent pas les mêmes réponses que des vidéos
-  émotionnelles. Ce que l'alignement y apprend peut ne pas se transférer.
-- **Les droits.** Un contrat signé interdit en général de redistribuer les données. Il faut lire s'il
-  autorise la publication de poids entraînés dessus. Chaque jeu doit être cité à chaque usage.
-- **La taille.** Les jeux émotionnels ouverts ajoutent quelques dizaines de personnes chacun. Seul BBBD
-  approche la taille de HABS. Aucun ne change l'ordre de grandeur.
-
-### 11.5 Ce que nous en retenons
-
-1. Premier choix : BBBD. Ouvert, téléchargeable tout de suite, 151 personnes utilisables, avec deux ou
-   trois de nos quatre signaux selon l'expérience.
-2. Deuxième choix : DENS, libre de droits, petit, émotionnel.
-3. MPED et MAHNOB-HCI sont les plus proches de HABS, mais demandent un contrat signé et un délai.
-4. Pour l'encodeur du cerveau seul, un modèle déjà pré-entraîné (REVE) est plus réaliste que de
-   pré-entraîner nous-mêmes sur de l'EEG seul.
-5. Le sommeil est écarté : trop loin de notre tâche pour le temps qui reste.
-
-## 12. Améliorer le modèle multimodal : ce que propose la littérature
-
-Ajouté le 14 novembre 2026. Question : quelles méthodes publiées peuvent encore améliorer un modèle qui
-aligne le cerveau et le corps sans étiquette, puis prédit l'arousal noté sur des personnes jamais vues ?
-Les pistes déjà testées chez nous (encodeurs entraînés avec les notes, puissance par électrode, plus
-d'enregistrements, moyenne de plusieurs modèles, seuil par personne, alignement plus long) sont décrites
-dans `docs/TRAVAIL_EN_COURS.md` ; elles ne sont pas reprises ici.
-
-Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
-n'ont pas été relus dans les articles.
-
-### 12.1 Le stimulus partagé entre les personnes
-
-- [CLISA](https://arxiv.org/abs/2109.09559) (Shen et al. 2023, IEEE Trans. Affective Computing ; résumé) :
-  l'apprentissage contrastif rapproche les EEG de personnes différentes qui regardent le même extrait, et
-  éloigne ceux d'extraits différents. Les auteurs annoncent le meilleur score entre personnes sur THU-EP
-  (80 personnes) et SEED (15 personnes), et une généralisation à des personnes et à des extraits jamais vus.
-- [Madsen et Parra 2022](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9802497/) (PNAS Nexus ; résumé) :
-  pendant une vidéo, le rythme cardiaque, le regard, la pupille et l'EEG se synchronisent entre les
-  personnes ; la respiration et les mouvements de tête non. La force de cette synchronie suit l'attention.
-- La partie 10.4 écartait ce principe pour mesurer le couplage cerveau-cœur, parce qu'il repose sur le
-  stimulus. Pour prédire, il est légitime : la réponse commune à une vidéo est justement ce que les notes
-  des personnes ont en commun.
-- Condition : l'identité de la vidéo sert à l'entraînement, jamais à la prédiction. Il faut décider si
-  cela respecte un modèle annoncé « sans la vidéo ».
-
-### 12.2 Ce que chaque modalité sait seule
-
-- FactorCL (partie 10.2) : l'alignement ne garde que l'information commune.
-- [CoMM](https://arxiv.org/abs/2409.07402) (Dufumier et al. 2025, ICLR ; résumé) : aligne des versions
-  augmentées de la représentation fusionnée, au lieu d'aligner les modalités entre elles. Les parts commune,
-  propre et synergique émergent ensemble. Meilleur score sur sept tâches multimodales selon les auteurs.
-- [xMAE](https://arxiv.org/abs/2605.00973) (2026, ICML ; résumé) : traiter les modalités comme des vues
-  interchangeables est une limite. Le modèle reconstruit une modalité masquée à partir de l'autre (ECG et
-  pouls), et dépasse les méthodes d'alignement sur 15 tâches sur 19.
-- BraSTORM (AAAI) et PhysioME (extraits) ajoutent une reconstruction masquée dans chaque modalité à
-  l'alignement entre modalités. Aucun extrait ne montre la part du gain due à la combinaison.
-- Lecture : ajouter à l'alignement un objectif propre à chaque modalité (reconstruction masquée, ou
-  contraste entre deux versions augmentées de la même fenêtre).
-
-### 12.3 La cible : classer ou ordonner
-
-- [Yannakakis, Cowie, Busso 2017](https://www.um.edu.mt/library/oar/handle/123456789/29719) (ACII ; résumé) :
-  une note d'émotion est fiable comme ordre (plus ou moins que), peu comme valeur absolue.
-- Martínez, Yannakakis, Hallam 2014 (IEEE Trans. Affective Computing ; résumé), « Don't classify ratings of
-  affect; rank them » : couper les notes en deux classes biaise les modèles ; apprendre des préférences par
-  paires est préférable.
-- Melhart et Sfikas 2018 (extrait) : sur DEAP et AMIGOS, avec la variabilité cardiaque et la conductance,
-  l'apprentissage par préférences donne des modèles d'arousal plus valides que la classification.
-- Lecture : une coupe à la médiane jette l'écart entre deux notes. Une perte par paires, à l'intérieur de
-  chaque personne, l'utilise. L'évaluation peut rester la classification à la médiane.
-- Ces travaux viennent surtout d'un même groupe ; les réplications indépendantes sont moins visibles.
-
-### 12.4 Des encodeurs déjà pré-entraînés
-
-- [EEG-FM-Bench](https://arxiv.org/abs/2508.17742) (2025 ; résumé) : sur 14 jeux et 10 paradigmes, un
-  encodeur EEG pré-entraîné et gelé se transfère mal aux tâches nouvelles ; il faut le réentraîner.
-  AdaBrain-Bench (extrait) trouve ces modèles au niveau des modèles supervisés classiques sur SEED entre
-  personnes.
-- [Sarkar et Etemad 2022](https://arxiv.org/abs/2002.03898) (IEEE Trans. Affective Computing ; résumé) : un
-  encodeur ECG pré-entraîné à reconnaître des transformations du signal bat l'entraînement supervisé sur
-  AMIGOS et SWELL, surtout avec peu d'étiquettes.
-- Lecture : le gain d'un encodeur EEG externe est incertain et son coût élevé (montage, réentraînement).
-  Un encodeur du cœur pré-entraîné est plus simple à essayer.
-
-### 12.5 Robustesse et petites aides
-
-- **Abandon aléatoire d'une modalité** pendant l'entraînement :
-  [un travail sur l'émotion continue](https://arxiv.org/abs/2311.10119) (extrait) rapporte un gain même
-  quand toutes les modalités sont présentes, petit pour l'arousal.
-- **Augmentations** : abandon d'électrodes, masquage temporel, décalage temporel sont les plus utilisées.
-  [Rommel et al. 2022](https://arxiv.org/abs/2206.14483) (extrait) les comparent sur l'EEG ; le choix
-  dépend de la tâche, sans gagnant universel.
-- **Adaptation à la personne sans étiquette** : la normalisation par personne
-  ([Fdez et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC7888301), SEED) bat la normalisation par
-  lot ; nous la faisons déjà. Les méthodes d'adaptation au moment du test (BN-adapt, Tent) sont
-  documentées pour l'imagerie motrice, pas pour l'émotion.
-
-### 12.6 Le plafond réaliste
-
-- [Une revue de fin 2023](https://arxiv.org/abs/2312.16036) (extrait) : sur des personnes jamais vues,
-  l'arousal et la valence prédits depuis l'ECG et la conductance restent entre 56 et 62 %, juste au-dessus
-  du hasard, d'un jeu de données à l'autre.
-- Avec la partie 10.3, cela situe l'attente : les scores élevés publiés tiennent souvent au protocole.
-  Sur des vidéos de 10 s et une médiane par personne, quelques points de gain sont un bon résultat.
-
-### 12.7 Ce que nous en retenons
-
-Par ordre d'intérêt pour notre modèle :
-
-1. **Aligner les personnes sur la même vidéo**, en plus du cerveau sur le corps. C'est la méthode la mieux
-   établie entre personnes. Elle demande une décision sur l'usage de l'identité de la vidéo à l'entraînement.
-2. **Apprendre l'ordre des notes** à l'intérieur de chaque personne, au lieu des deux classes. Peu coûteux.
-3. **Ajouter un objectif propre à chaque modalité** à l'alignement. Coût moyen.
-4. **Abandon de modalité et augmentations**. Peu coûteux, gains attendus petits.
-5. **Encodeurs externes pré-entraînés**. Coûteux, gain incertain ; le cœur avant le cerveau.
-
-## 13. Réentraîner un encodeur pré-entraîné (fine-tuning)
-
-Ajouté le 15 novembre 2026. Question : quand on dispose d'un encodeur déjà entraîné ailleurs (du cœur ou du
-cerveau), comment le réentraîner sur peu de données étiquetées, pour prédire sur des personnes jamais vues,
-sans perdre ce qu'il a appris ? Un encodeur du cœur pré-entraîné et gelé a été testé chez nous
-(`analysis/heart_encoder.py`, voir `docs/TRAVAIL_EN_COURS.md`) ; cette partie porte sur l'étape suivante.
-
-Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
-n'ont pas été relus dans les articles.
-
-### 13.1 Gelé ou réentraîné : ce que disent les bancs d'essai
-
-- **EEG.** [Un banc d'essai de 2026](https://arxiv.org/abs/2601.17883) (résumé) compare la tête linéaire
-  seule et le réentraînement complet, entre personnes : la tête seule est nettement plus faible sur presque
-  tous les jeux, et les modèles spécialisés entraînés de zéro restent compétitifs. EEG-FM-Bench (partie
-  12.4) conclut de même.
-- [Kommineni et al. 2026](https://arxiv.org/abs/2605.28563) (résumé) évaluent LaBraM, CSBrain et CBraMod
-  avec peu de données, peu de canaux et peu de paramètres entraînés : les modèles pré-entraînés gagnent sur
-  les tâches à long contexte (sommeil, santé mentale), pas sur les fenêtres courtes ni avec peu de canaux,
-  où les modèles supervisés font aussi bien avec bien moins de paramètres.
-- **ECG.** HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328 ; fiche du modèle) est évalué
-  par réentraînement supervisé sur 21 jeux, pas gelé. [BenchECG](https://arxiv.org/abs/2509.10151) (extrait)
-  donne les réglages usuels : pas d'apprentissage de l'encodeur vers 1e-5, décroissance du pas par couche
-  de 0,75, abandon de chemins élevé.
-- Lecture : un encodeur gelé qui n'apporte rien n'est pas une surprise. Mais nos fenêtres sont courtes
-  (15 s) et notre cœur n'a qu'une dérivation : c'est le cas où ces modèles aident le moins.
-
-### 13.2 Le réentraînement complet peut abîmer l'encodeur
-
-- [Kumar et al. 2022](https://arxiv.org/abs/2202.10054) (ICLR ; résumé) : avec une tête initialisée au
-  hasard, les premières mises à jour déforment les couches pré-entraînées. Sur 10 jeux avec changement de
-  distribution, le réentraînement complet gagne 2 points sur des données semblables à l'entraînement et en
-  perd 7 sur des données différentes, par rapport à la tête seule. Remède : entraîner la tête d'abord,
-  puis tout le réseau (LP-FT). Résultats en vision.
-- [Lee et al. 2023](https://arxiv.org/abs/2210.11466) (ICLR ; extrait), « surgical fine-tuning » : ne
-  réentraîner qu'un sous-ensemble de couches égale ou dépasse le réentraînement complet sous changement
-  de distribution. Quand le changement porte sur l'entrée (capteur, bruit), ce sont les premières couches
-  qu'il faut réentraîner.
-- [WiSE-FT](https://arxiv.org/abs/2109.01903) (Wortsman et al. 2022 ; extrait) : faire la moyenne des
-  poids avant et après réentraînement garde la robustesse du modèle de départ.
-- La pénalité L2-SP retient les poids près de leur valeur pré-entraînée ;
-  [une variante de 2024](https://arxiv.org/abs/2411.01713) (NeurIPS ; extrait) ne l'applique qu'à
-  certaines couches et trouve ce choix décisif.
-- Lecture : prédire sur des personnes jamais vues est un changement de distribution. Le réentraînement
-  complet sans précaution est le réglage le plus risqué pour nous.
-
-### 13.3 Réentraîner peu de paramètres (LoRA, adaptateurs)
-
-- [Lee et al. 2025](https://arxiv.org/abs/2507.01196) (ICML ; résumé) : sur LaBraM, LoRA au rang 2 réduit
-  les paramètres entraînés d'environ 5,8 millions à 68 000 pour un score moyen comparable ; adapter aussi
-  les convolutions et les couches denses aide. Leur conclusion générale est sévère : ces grands modèles
-  dépassent à peine les modèles classiques.
-- [Un travail de 2026 sur l'ECG](https://arxiv.org/abs/2604.23385) (résumé) : LoRA sur les projections
-  d'attention reste loin du réentraînement partiel (les dernières couches), qui donne le meilleur score.
-  Jeu de 100 000 tracés : rien n'est dit du cas à peu d'étiquettes.
-- Lecture : LoRA réduit le coût et le risque de sur-apprentissage, sans avantage de score démontré. Le
-  réentraînement partiel des dernières couches est le concurrent sérieux.
-
-### 13.4 Adapter l'entrée : le cas d'une seule dérivation
-
-- [CogAdapt](https://arxiv.org/abs/2605.22774) (Mousavi et al. 2026, préprint ; résumé) : un encodeur ECG
-  clinique à 12 dérivations ne s'applique pas tel quel à un capteur porté. Un adaptateur appris projette
-  les 3 dérivations du capteur vers les 12 attendues, puis l'encodeur est dégelé couche par couche, de la
-  dernière à la première. Évaluation en laissant une personne de côté, charge cognitive : au-dessus des
-  modèles entraînés de zéro selon les auteurs.
-- C'est le travail le plus proche de notre cas (une dérivation, tâche non clinique, personnes jamais
-  vues). Préprint, deux jeux, pas de réplication.
-
-### 13.5 Réentraîner avec l'objectif du pré-entraînement
-
-- [FLYP](https://arxiv.org/abs/2212.00638) (Goyal et al. 2023, CVPR ; résumé) : pour un modèle de type
-  CLIP, continuer avec la perte contrastive du pré-entraînement, les étiquettes servant de seconde vue,
-  bat le réentraînement classique et LP-FT sur des données différentes de l'entraînement, et avec peu
-  d'exemples. Résultats en vision.
-- Pour l'émotion depuis le cœur, Sarkar et Etemad (partie 12.4) pré-entraînent puis réentraînent sur les
-  jeux cibles. [Behinaein et al. 2021](https://arxiv.org/abs/2108.09737) (extrait) : sur WESAD, calibrer
-  sur 10 % des données de la personne testée fait passer le score de 80 à 91 % ; ce gain vient de données
-  de la personne, que nous n'avons pas au moment de prédire.
-- Aucune comparaison contrôlée gelé contre réentraîné n'a été trouvée pour l'arousal entre personnes.
-
-### 13.6 Ce que nous en retenons
-
-Si nous réentraînons un encodeur externe, par ordre de prudence :
-
-1. **Tête d'abord, encodeur ensuite** (LP-FT), avec un pas d'apprentissage de l'encodeur très petit et
-   décroissant vers les premières couches.
-2. **Ne dégeler qu'une partie** : les dernières couches, ou la première (l'entrée) si l'écart vient du
-   capteur, ce qui est notre cas pour le cœur.
-3. **Garder l'objectif d'alignement** pendant le réentraînement plutôt que les notes seules : c'est ce que
-   notre modèle fait déjà avec ses propres encodeurs.
-4. **LoRA** si la mémoire ou le sur-apprentissage l'imposent ; pas de gain de score attendu.
-
-Attente réaliste : les bancs d'essai situent le gain du réentraînement sur les tâches longues et bien
-dotées en canaux. Sur des fenêtres de 15 s, une dérivation et le plafond de la partie 12.6, un gain est
-possible mais incertain. Un réentraînement ouvre aussi beaucoup de réglages : il faut en fixer un seul
-avant de lancer, comme pour les autres pistes.
-
-## 14. Entraîner correctement le modèle multimodal
-
-Ajouté le 16 novembre 2026. Question : comment entraîner et évaluer un modèle d'alignement
-contrastif sur peu de personnes, pour prédire sur des personnes jamais vues, sans se tromper sur
-son score ? Cette partie ne contient aucun résultat de nos données. Elle compare les pratiques
-publiées à notre recette, telle qu'elle est écrite dans le code.
-
-Niveau de lecture : résumés et extraits, par recherche web. Les chiffres cités viennent des résumés et
-n'ont pas été relus dans les articles.
-
-**Notre recette** (`analysis/align.py`, `analysis/fusion.py`, `analysis/pretrain.py`) :
-- trois convolutions par modalité, espace commun de 32 dimensions ;
-- perte InfoNCE « une modalité contre la moyenne des autres », avec une température apprise ;
-- les négatifs d'une fenêtre sont les autres fenêtres **de la même session** dans le lot : 8 sessions et
-  16 fenêtres par session, donc 15 négatifs par fenêtre ;
-- fenêtres de 15 s prises toutes les 5 s, donc deux fenêtres voisines se recouvrent de 10 s ;
-- AdamW, pas de 10⁻³ constant, décroissance des poids de 10⁻⁴, 40 époques fixes, sans arrêt précoce ;
-- 5 groupes de participants, puis une régression logistique sur l'espace appris ; moyenne de 5 graines.
-
-### 14.1 Choisir les réglages sans toucher aux données de test
-
-- [Del Pup et al. 2025](https://arxiv.org/abs/2505.13021) (préprint ; résumé), plus de 100 000 modèles
-  EEG entraînés : il faut séparer par personne, et les validations imbriquées (une boucle interne pour
-  choisir, une boucle externe pour évaluer) sont plus fiables. Sans elles, la sélection fuit et
-  favorise les gros modèles qui sur-apprennent le jeu de validation.
-- [Cawley et Talbot 2010](https://www.jmlr.org/papers/v11/cawley10a.html) (*JMLR* 11 ; résumé) :
-  choisir un modèle sur un critère estimé sur peu de données sur-apprend ce critère, et la perte qui en
-  résulte peut être grande. Dans un chapitre de 2012, Cawley ajoute que le risque grandit quand les
-  données sont peu nombreuses et quand on règle beaucoup d'hyperparamètres. Remèdes : peu de réglages,
-  arrêt précoce de la sélection elle-même.
-- Lecture pour nous : chaque variante de l'alignement a été comparée sur les mêmes groupes de test.
-  Même avec une règle écrite avant chaque lancement, choisir parmi elles revient à sélectionner sur le
-  test. La règle stricte (intervalle excluant zéro) limite le risque ; elle ne l'annule pas.
-
-### 14.2 Mesurer la variance d'un entraînement à l'autre
-
-- [Bouthillier et al. 2021](https://arxiv.org/abs/2103.03098) (MLSys ; résumé) : le tirage des données,
-  l'initialisation et les hyperparamètres font varier les résultats de façon notable. Pour affirmer
-  qu'une méthode en bat une autre, il faut faire varier ces sources, pas seulement la graine.
-- [Morin et Willetts 2020](https://arxiv.org/abs/2001.11396) (résumé) : sur 50 réseaux entraînés avec la
-  même graine et le même ordre des lots, la seule non-reproductibilité de la carte graphique explique
-  environ 74 % de la variance de l'exactitude. Les petits écarts de calcul grossissent pendant
-  l'entraînement.
-- Lecture pour nous :
-  - comparer deux versions entraînées sur le même matériel (notre référence a été entraînée sur le
-    processeur, les variantes récentes sur la carte graphique) ;
-  - rapporter l'écart entre graines, pas seulement la moyenne ;
-  - garder les comparaisons appariées par graine, comme nous le faisons.
-
-### 14.3 La perte contrastive avec peu de négatifs
-
-- InfoNCE apprend en distinguant la bonne paire des négatifs du lot : il lui faut beaucoup de négatifs.
-- [SigLIP](https://arxiv.org/abs/2303.15343) (Zhai et al. 2023, ICCV ; résumé) : une perte sigmoïde, qui
-  juge chaque paire seule, fait nettement mieux que la perte softmax pour des lots de moins de 16 000
-  paires. [SigCLR](https://arxiv.org/abs/2410.17427) (préprint ; extrait) ne trouve qu'un petit avantage
-  en vision auto-supervisée.
-- Lecture pour nous : avec 15 négatifs par fenêtre, nous sommes très loin des lots où InfoNCE est
-  efficace. Deux leviers sans hyperparamètre nouveau : la perte sigmoïde, ou des négatifs pris dans
-  plusieurs sessions.
-- **Mais** les négatifs entre sessions ont été écartés exprès : deux personnes qui regardent la même
-  vidéo ont des réponses semblables (partie 12.1), et seraient de faux négatifs. Il faudrait alors
-  exclure les paires de même vidéo, comme le fait
-  [un travail de recherche de textes par l'EEG](https://arxiv.org/abs/2412.06695) (extrait), qui retire
-  des négatifs les essais d'autres personnes sur le même texte.
-
-### 14.4 Les faux négatifs dans la session
-
-- Aucun travail trouvé ne traite le cas exact de fenêtres de la même session qui se recouvrent.
-- Lecture pour nous, inférence de ce travail : deux fenêtres voisines partagent 10 s sur 15. Si elles
-  tombent dans le même lot, la perte demande de les séparer alors qu'elles se ressemblent par
-  construction : c'est un faux négatif. Avec 16 fenêtres tirées sur une centaine par session, cela
-  arrive dans une partie des lots.
-- Correction simple, sans réglage à choisir : retirer des négatifs les fenêtres qui se recouvrent, ou
-  tirer des fenêtres qui ne se recouvrent pas.
-
-### 14.5 La recette d'optimisation
-
-| | BENDR (EEG contrastif) | NeuralBench (banc d'essai EEG) | Nous |
-|---|---|---|---|
-| Optimiseur | Adam | AdamW | AdamW |
-| Pas d'apprentissage | selon le jeu | 10⁻⁴ | 10⁻³ |
-| Décroissance des poids | 0,01 | 0,05 | 10⁻⁴ |
-| Calendrier | montée linéaire sur 5 à 10 % des pas, puis cosinus | montée sur 10 %, puis cosinus | constant |
-| Arrêt | nombre de pas fixé | au plus 50 époques, arrêt précoce sur la validation (patience 10) | 40 époques fixes |
-| Température | 0,1 | | apprise, de 1 à 100 |
-
-Sources : [BENDR](https://arxiv.org/abs/2101.12037) (Kostas et al. 2021 ; extrait),
-[NeuralBench](https://arxiv.org/abs/2605.08495) (2026, préprint ; extrait).
-
-- Lecture pour nous : notre décroissance des poids est 100 à 500 fois plus faible que ces recettes, et
-  notre pas est constant. Une montée puis un cosinus, avec une décroissance de 0,01 à 0,05, est la
-  recette la plus courante.
-- L'arrêt précoce demande un jeu de validation pris dans les participants d'entraînement de chaque
-  groupe, jamais dans le groupe de test (partie 14.1).
-- Ces recettes viennent de grands jeux de données ; aucune n'est réglée pour un petit jeu.
-
-### 14.6 Généraliser à des personnes jamais vues
-
-- [Li et al. 2022](https://arxiv.org/abs/2204.09016) (résumé) comparent des méthodes de généralisation de
-  domaine pour l'émotion en EEG, chaque personne étant un domaine, avec l'entraînement simple sur toutes
-  les personnes (ERM) comme base.
-- Souvenir non vérifié par cette recherche : en vision, Gulrajani et Lopez-Paz (2021, *In search of lost
-  domain generalization*) trouvaient l'ERM aussi bon que la plupart des méthodes spécialisées, sous un
-  protocole commun.
-- [Cheng et al. 2020](https://arxiv.org/abs/2007.04871) (partie 10) : une perte contrastive propre à la
-  personne et un terme qui rend l'espace indépendant de la personne.
-- Lecture pour nous : nous centrons déjà chaque personne. Les méthodes spécialisées n'ont pas de gain
-  démontré face à un entraînement simple bien réglé.
-
-### 14.7 Ce que nous en retenons
-
-Par ordre d'importance :
-
-1. **Arrêter de choisir sur les groupes de test.** Tout nouveau réglage se choisit dans une boucle
-   interne, sur les seuls participants d'entraînement de chaque groupe, et le score final se lit une
-   seule fois. Nos participants d'exploration ont déjà servi une fois (14/11) ; il ne reste de données
-   jamais vues que les 29 participants de la plateforme.
-2. **Comparer sur le même matériel**, en mode déterministe, et rapporter l'écart entre graines.
-3. **Retirer les faux négatifs qui se recouvrent** (partie 14.4) : une correction de principe, sans
-   réglage à choisir.
-4. **Plus de négatifs ou une perte sigmoïde** (partie 14.3), en excluant les paires de même vidéo.
-5. **Montée puis cosinus, décroissance de 0,01 à 0,05, arrêt précoce sur une validation interne**
-   (partie 14.5).
-
-Les points 3 à 5 seraient de nouveaux essais sur les mêmes essais de confirmation. Pour qu'ils
-comptent, ils doivent être choisis dans une boucle interne (point 1). À défaut, les présenter dans
-l'article comme la recette à essayer sur de nouvelles données, pas comme un résultat.
-
-## 15. Combiner les modèles : pourquoi les poids appris n'ont pas aidé, et quoi essayer
-
-Ajouté le 20 novembre 2026, après le dix-septième test (`analysis/stack.py --learned-weights`) : les
-poids choisis dans une boucle interne font −0,4 point (graines 1 à 5) et −0,1 point (6 à 10) face à la
-moyenne simple du modèle combiné. Niveau de lecture : résumés et extraits, par recherche web.
-
-### 15.1 Le « puzzle de la combinaison » : un résultat attendu
-
-- En prévision, la moyenne simple bat souvent les poids « optimaux » estimés : c'est le *forecast
-  combination puzzle* ([Elliott, UCSD](https://econweb.ucsd.edu/~gelliott/Combination.pdf) ;
-  [Qian et al. 2019, *Econometrics*](https://doaj.org/article/f822f1fec1fd4fa8910b85bbb692dd52) ;
-  [Chan et Pauwels, MODSIM 2015](https://www.mssanz.org.au/modsim2015/E5/chan.pdf)).
-- L'explication la plus citée est l'erreur d'estimation des poids (Smith et Wallis 2009). Quand les
-  modèles sont tous faibles, les vrais poids optimaux sont proches de l'égalité (Huang et Lee 2010) : il
-  n'y a presque rien à gagner, et tout à perdre en variance.
-- Nos quatre modèles sont faibles (0,55 à 0,56) et corrélés ; les poids choisis variaient d'un groupe de
-  participants à l'autre. C'est le cas décrit.
-- Sur des signaux physiologiques avec peu de personnes, le vote doux à poids égaux stabilise les
-  prédictions ([arXiv 2609.20991](https://arxiv.org/pdf/2609.20991)) ; le risque de surapprentissage des
-  combinaisons apprises est noté par [Sensors 2022](https://mdpi.com/1424-8220/22/15/5611).
-
-### 15.2 Ce qui peut encore aider la combinaison
-
-1. **Moyenner les logits, ou calibrer avant de moyenner.** Sur des ensembles hétérogènes, la moyenne des
-   probabilités brutes fait le moins bien ; celle des logits le mieux, la moyenne calibrée entre les deux
-   ([arXiv 2607.05019](https://arxiv.org/pdf/2607.05019) ; calibration avant combinaison :
-   [PMC7791789](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7791789/)). Chez nous, les arbres boostés et
-   les membres alignés n'ont pas la même échelle. Sans poids à estimer : pas de boucle interne.
-2. **Moyenne des rangs dans la séance.** Chaque modèle converti en rang à l'intérieur de sa séance, puis
-   moyenné. Notre cible est déjà un ordre (au-dessus de la médiane de la personne), et le rang supprime le
-   problème d'échelle. Proposition de notre part : aucune source ne la compare à la moyenne calibrée.
-3. **Retrait d'un faible**, plutôt que des poids continus (sélection de modèles avant la moyenne, Qian
-   et al. 2019). Quatre choix seulement, donc peu de variance ; mais déjà approché par les poids appris.
-
-### 15.3 Ce qui peut aider les modèles eux-mêmes
-
-- **Apprendre l'ordre des notes** (partie 12.3) : un objectif de classement par paires, ajouté à la
-  classification, améliore les modèles d'affect neurophysiologiques
-  ([Yannakakis et al. 2017](https://www.um.edu.mt/library/oar//bitstream/123456789/29719/1/The_ordinal_nature_of_emotions_2017.pdf) ;
-  [« Don't classify ratings of affect; rank them »](https://www.um.edu.mt/library/oar/bitstream/123456789/29597/1/Dont_classify_ratings_of_affect_rank_them.pdf) ;
-  [PREFAB, CHI 2026](https://arxiv.org/pdf/2601.13904)). Non testé chez nous.
-- **Adaptation à la personne sans étiquette au moment du test.** Les travaux récents restent sur l'EEG
-  ou sur SEED ([HADUA](https://arxiv.org/html/2601.21488v1) ; [UF-AMA](https://arxiv.org/pdf/2606.00170) ;
-  [arXiv 2511.22030](https://arxiv.org/abs/2511.22030v1)). Notre recentrage par séance en est la forme la
-  plus simple ; aucun résultat publié ne montre mieux pour l'arousal noté.
-- **Arbres d'ensemble** sur petits jeux physiologiques : ExtraTrees en tête selon
-  [Synheart](https://arxiv.org/html/2511.06231v1), mieux que l'apprentissage profond. Un cinquième membre
-  possible, mais même famille que les arbres boostés.
-
-### 15.4 Ce que nous en retenons
-
-- Garder la moyenne simple. Ne plus chercher de poids.
-- Si un dix-huitième test est fait, **la moyenne des logits** (ou des rangs dans la séance) est le seul
-  changement de la combinaison sans paramètre à estimer, donc le moins exposé au hasard.
-- Le gain le plus plausible ailleurs reste **l'objectif d'ordre** à l'intérieur de chaque personne.
-- Chaque test de plus sur les mêmes essais affaiblit la lecture des précédents (partie 14.1) : un écart
-  de moins d'un point ne se lit pas seul.
-
-## 16. Améliorer les modèles eux-mêmes, après vingt tests
-
-Ajouté le 20 novembre 2026. Vingt changements ont été testés sur les mêmes essais ; le dernier livré est
-le modèle combiné (0,561). Les quatre derniers (poids appris, logits, ordre des notes, dix graines) n'ont
-rien donné, et deux entraînements identiques s'écartent de 0,4 point. La partie 15 traitait la
-combinaison ; celle-ci cherche ce qui reste **non testé** dans les entrées, la cible et l'entraînement.
-Niveau de lecture : résumés et extraits, par recherche web.
-
-### 16.1 Ce qui a déjà été testé (pour ne pas le refaire)
-
-Alignement (plus long, plus de données dont BBBD et Pavlov, entre personnes, objectif propre à chaque
-modalité, modalité abandonnée, corps décalé, négatifs, perte sigmoïde, recette d'optimisation),
-encodeurs pré-entraînés (figés, deux couches, LoRA), encodeurs entraînés avec les notes, puissance par
-électrode, seuil par personne, recentrage par séance, ordre des notes (seul puis dans le combiné),
-combinaisons (moyenne, poids, logits), nombre de graines.
-
-### 16.2 La conductance : séparer la réponse rapide du niveau lent
-
-- La conductance mélange un niveau lent (tonique) et des réponses rapides liées aux événements
-  (phasiques). Les méthodes de référence extraient la part phasique par déconvolution
-  ([Benedek et Kaernbach 2010](https://pure.mpg.de/pubman/item/item_2615359_3/component/file_2621040/RD_Modelling_2010.pdf))
-  ou par un modèle de convolution des réponses à un événement
-  ([Bach et al., PsPM](https://discovery.ucl.ac.uk/id/eprint/10070115/1/Bach_PsPM_Review_007_online.pdf)).
-- Nos mesures de la peau (`cor/peripheral.py`) comparent des moyennes de fenêtres ; aucune
-  déconvolution. Sur 10 s, la réponse phasique est justement ce qui suit la vidéo.
-- Coût faible (une mesure de plus par essai, pour la régression et les arbres) ; gain incertain.
-
-### 16.3 La pupille : la lumière de la vidéo
-
-- La pupille répond d'abord à la luminance de l'écran ; la réponse à l'arousal est plus petite. Un
-  coéquipier a déjà construit une pupille corrigée de la luminance (Stimulus Q3c, sur `main`).
-- **Décision requise** : la luminance vient de la vidéo. La règle du 19/11 interdit la vidéo en entrée ;
-  une correction physique de la pupille par la luminance en est-elle ? À trancher avant tout test.
-- Le couplage pupille-conductance a un décalage d'environ 2,5 s
-  ([PMC3950210](https://pmc.ncbi.nlm.nih.gov/articles/PMC3950210)) ; nos fenêtres le permettent déjà.
-
-### 16.4 Des cibles auxiliaires disponibles à l'entraînement
-
-- Les tables d'entraînement donnent aussi la valence, la dominance et l'étiquette d'émotion. Les
-  apprendre en même temps que l'arousal (apprentissage multitâche) peut régulariser un modèle entraîné
-  sur peu d'exemples par personne.
-- Les preuves entre personnes sont minces : [MuMTAffect](https://arxiv.org/abs/2509.04254) aide surtout
-  quand une modalité manque et ne teste pas la généralisation à de nouvelles personnes ; MADA (EEG)
-  mêle multitâche et adaptation de domaine, sans isoler le premier.
-- Coût moyen (la tête de régression seulement, sur les représentations gardées) ; gain incertain.
-
-### 16.5 Le bruit des notes
-
-- Une note globale d'une vidéo peut s'écarter de ce que la personne a ressenti seconde après seconde
-  ([arXiv 2507.10895](https://arxiv.org/html/2507.10895v1)). Les pertes robustes au bruit (erreur
-  absolue, entropie croisée généralisée) sont un compromis connu ; d'autres travaux gardent le
-  désaccord comme une incertitude ([arXiv 2209.15449](https://arxiv.org/html/2209.15449v2)).
-- Chez nous : les essais proches de la médiane de la personne sont les plus bruités. **Pondérer chaque
-  essai par la distance de sa note à la médiane** (ou retirer les notes égales à la médiane) est la
-  forme la plus simple ; non testée. L'évaluation reste inchangée.
-
-### 16.6 Des représentations invariantes à la personne
-
-- L'entraînement adversarial retire de la représentation ce qui identifie la personne
-  ([CT-ELCAN, 2025](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12109479/), validation en laissant une
-  personne de côté ; [RSM-CoDG](https://arxiv.org/html/2601.15615v1)). Les auteurs signalent son
-  instabilité : être discriminant pour l'émotion et invariant à la personne se contredit en partie.
-- Notre centrage par personne et le recentrage par séance en sont la forme simple. Coût élevé
-  (réentraîner les encodeurs), et le bruit d'entraînement mesuré (0,4 point) le rendrait difficile à lire.
-
-### 16.7 Ce que nous en retenons
-
-Par ordre proposé, du moins cher au plus cher :
-
-1. **Pondérer les essais par l'écart de la note à la médiane** (16.5). Aucun encodeur à réentraîner,
-   la question touche directement la cible coupée à la médiane.
-2. **Réponse phasique de la conductance** (16.2). Une mesure de plus, propre au corps.
-3. **Cibles auxiliaires** valence et dominance (16.4), sur les représentations gardées.
-4. **Pupille corrigée de la luminance** (16.3), seulement si l'équipe décide qu'elle respecte la règle
-   « sans la vidéo ».
-5. Représentations invariantes à la personne (16.6) : à écarter d'ici le 30/11.
-
-Prudence : chaque test est le vingt-et-unième ou plus sur ces essais, et le hasard de l'entraînement
-(0,4 point) dépasse les gains récents. Un gain futur devra le dépasser nettement sur les deux séries de
-graines.
+## 10. La littérature qui a guidé le modèle multimodal
+
+Du 12 au 24 novembre, chaque piste du modèle multimodal a été cherchée dans la littérature avant d'être
+testée. Le texte complet de ces recherches (les anciennes parties 10 à 17, avec leurs sources et leur
+niveau de lecture) est dans `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` ; les résultats des tests sont
+dans `docs/RESULTATS.md`, section 8.
+
+| Piste | Ce que dit la littérature | Résultat chez nous |
+|---|---|---|
+| Aligner le cerveau et le corps sans note, comme CLIP | faisable ; mesure le couplage plus qu'elle n'améliore la prédiction ; scores modestes sur des personnes jamais vues | la base du modèle livré |
+| Plus de données pour l'alignement | BBBD ouvert ; MPED et MAHNOB-HCI sous contrat ; Pavlov et al. 2022 (EEG et ECG) | seuls nos propres enregistrements d'exploration aident (+0,012) |
+| Aligner les personnes sur la même vidéo, apprendre l'ordre des notes, objectif par modalité, abandon de modalité | méthodes établies entre personnes, gains attendus petits | aucun gain confirmé ; l'ordre des notes livré par décision |
+| Encodeurs pré-entraînés et leur réentraînement (tête d'abord, LoRA) | le réentraînement aide surtout sur des tâches longues et riches en canaux | figés, HuBERT-ECG et Mantis font le membre « corps » du modèle livré ; les réentraîner n'aide pas |
+| Recette d'entraînement : boucle interne, faux négatifs, perte sigmoïde, montée puis cosinus | choisir chaque réglage sans toucher aux personnes de test | aucun gain |
+| Combiner les modèles | avec des modèles faibles et corrélés, la moyenne simple bat les poids appris (« puzzle de la combinaison ») | la moyenne simple reste livrée |
+| La note elle-même : pondérer les essais loin de la médiane, réponse rapide de la peau, cibles auxiliaires | pistes peu coûteuses, propres à une cible coupée à la médiane | aucun gain établi ; les poids des essais livrés par décision |
+| JEPA : prédire un signal à partir des autres, sans négatifs | gagne avec des centaines de milliers d'exemples ; rien ne montre qu'elle bat le contrastif à notre échelle | rien, comme attendu |
+
+Deux leçons valent pour la suite. Sur des personnes jamais vues, l'arousal prédit depuis l'ECG et la
+conductance reste entre 56 et 62 % (revue de fin 2023, arXiv 2312.16036) : quelques points de gain sont
+déjà un bon résultat. Et chaque test de plus sur les mêmes essais affaiblit la lecture des précédents :
+un écart de moins d'un point ne se lit pas seul.
+
+## 11. Nos deux analyses du 25 novembre face à la littérature
+
+Recherche ciblée le 25/11, lue sur résumés et notices (niveau « résumé »), pas sur textes complets.
+
+**La physiologie d'une foule note la vidéo** (`crowd.py`). L'idée a des précédents, sous le nom de
+*neuroforecasting* :
+
+| Étude | Ce qu'elle montre | Ce que nous ajoutons |
+|---|---|---|
+| [Dmochowski et al. 2014, *Nat. Commun.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC4124862) | La fiabilité de l'EEG de 16 spectateurs prédit l'audience d'émissions (r = 0,60) et l'activité Twitter | Une note d'intensité ressentie, pas une audience |
+| [Pérez et al. 2021, *Cell Reports*](https://pubmed.ncbi.nlm.nih.gov/34525363/) | La fréquence cardiaque se synchronise entre auditeurs d'un récit, selon l'attention | Le cœur avec l'EEG, la peau et la respiration |
+| [So, Li et Lau 2021, *PLoS ONE*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7904173/) | La synchronie de la variabilité cardiaque de 21 spectateurs repère les passages engageants | La courbe : combien de corps pour une note |
+| [Hammond et al. 2023, *Cogn. Res.*](https://link.springer.com/10.1186/s41235-023-00475-0) | La synchronie cardiaque suit l'engagement déclaré ; la conductance de la peau, non | — |
+
+Ce qui semble nouveau chez nous : la courbe N → r face à des notes humaines tenues à part, et le chiffre
+« 20 à 30 corps pour une note ». Ces études mesurent une synchronie entre spectateurs ; nous moyennons la
+sortie d'un modèle entraîné sur d'autres personnes.
+
+**Le co-mouvement cerveau-cœur et la part de la personne** (`coupling_personal.py`). Aucune étude trouvée
+ne teste si le couplage cerveau-cœur, essai par essai, porte l'écart d'une personne au consensus.
+
+- [Candia-Rivera et al. 2022, *PNAS*](https://pmc.ncbi.nlm.nih.gov/articles/PMC9173754) : le flux cœur →
+  cerveau suit l'arousal, mais sur la note brute, sans séparer la part du clip de celle de la personne.
+- [Braun et al. 2025, *J. Neurosci.*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11996350/) : au repos,
+  l'arousal ressenti varie au sein des personnes et n'est lié ni au rythme cardiaque ni à sa variabilité.
+  Seul le potentiel évoqué cardiaque frontal le suit. Notre nul va dans le même sens côté cœur ; notre HEP
+  ne suit pas l'arousal (section 6 de `RESULTATS.md`).
+
+Notre nul se lit donc comme une première réponse à une question non posée, avec la limite de la fidélité
+de l'exposant par essai.
+
+## 12. D'où vient la part de la personne ? Ce que dit la littérature
+
+Recherche ciblée le 25/11, lue sur résumés et notices. Elle appuie la perspective du README et du fil
+rouge : la part de la personne serait la trace de son histoire. **C'est une hypothèse : nos données ne la
+testent pas.**
+
+**1. La théorie : l'émotion est une prédiction apprise.**
+- [Seth 2013, *Trends Cogn. Sci.*](https://pubmed.ncbi.nlm.nih.gov/23663284/) : l'émotion naît d'une
+  inférence sur les causes des signaux du corps, à partir d'un modèle interne (inférence intéroceptive).
+- [Barrett 2017, *SCAN*](https://pmc.ncbi.nlm.nih.gov/articles/PMC5390700) : le cerveau construit chaque
+  émotion en prédisant à partir de l'expérience passée (émotion construite, inférence active).
+- Conséquence : deux personnes devant le même clip prédisent différemment, selon leur vécu. C'est la
+  définition même de notre part personnelle.
+
+**2. Le même stimulus, des réponses différentes selon la personne.**
+
+| Étude | Ce qu'elle montre | Lien avec nous |
+|---|---|---|
+| [Vessel et al. 2018, *Cognition*](https://pure.mpg.de/pubman/item/item_2604469_2) | Le goût est partagé pour les visages et les paysages, individuel pour l'architecture et l'art | La part du clip et la part de la personne varient selon le contenu |
+| [Finn et al. 2018, *Nat. Commun.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC5966466) | Un trait (la paranoïa) change la réponse cérébrale au même récit, dans les régions de la théorie de l'esprit | L'écart personnel passe par des réseaux précis, pas par une mesure globale |
+| [Dudzik et al. 2020, ICMI](https://research.tudelft.nl/files/116908207/3382507.3418814.pdf) et [Dudzik 2020, UMAP](https://research.tudelft.nl/en/publications/investigating-the-influence-of-personal-memories-on-video-induced) | Les souvenirs personnels renforcent l'émotion d'une vidéo ; les connaître améliore sa prédiction | L'appui le plus direct : l'histoire de la personne prédit sa réponse au clip |
+
+**3. Côté corps : chacun a sa propre manière de réagir.**
+- [Barrett et al. 2004, *JPSP*](https://pmc.ncbi.nlm.nih.gov/articles/1224728) : les personnes qui
+  perçoivent mieux leur cœur mettent plus l'accent sur l'arousal dans leurs notes. La façon même de noter
+  l'arousal dépend donc de la personne.
+- Lacey (stéréotypie de réponse individuelle, [mémoire NAS](https://nap.nationalacademies.org/read/11807/chapter/13))
+  et [Hoemann et al. 2020, *Sci. Rep.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC7385108) : le profil
+  physiologique d'une émotion varie d'une personne et d'une situation à l'autre.
+- Conséquence pour un modèle entraîné sur d'autres personnes : il apprend ce qui est commun à tous, donc la
+  part du clip. Le lien propre à chacun entre corps et ressenti se moyenne et disparaît.
+
+**Ce qu'il faudrait mesurer** pour tester l'hypothèse : des traits (questionnaires), l'intéroception (tâche
+de détection du battement cardiaque), et, pour chaque clip, sa familiarité et les souvenirs qu'il évoque.
+HABS n'a que l'âge et le genre. Limite rappelée : la moitié de la part personnelle est du bruit de
+notation (`analysis/ceiling.py`).
 
 ## Références principales
 

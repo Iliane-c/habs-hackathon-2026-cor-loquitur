@@ -1,6 +1,6 @@
 """A multimodal model of rated arousal, compared trial by trial with the delivered one. EXPLORATORY.
 
-    python analysis/fusion.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/fusion.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/fusion.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. Nothing is tuned:
@@ -78,7 +78,7 @@ def loo_loss(z: Sequence[torch.Tensor], group: torch.Tensor, log_t: torch.Tensor
     overlap (less than PRE + POST s apart) are not compared either (analysis/negatives.py). `video` (an
     integer per window, -1 for none): windows of different groups are compared when both have a video and
     the videos differ, so the negatives come from several sessions; two people who saw the same video are
-    never compared, since their responses are alike (part 12.1 of docs/ETAT_DE_L_ART.md). `bias`: the loss is
+    never compared, since their responses are alike (part 12.1 of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md). `bias`: the loss is
     the sigmoid loss of SigLIP (Zhai et al. 2023) instead of the softmax one: each allowed pair is judged
     alone, +1 for the pair of the same window, -1 for the others, logit = similarity x temperature + bias,
     summed over the allowed pairs and divided by the number of windows.
@@ -228,7 +228,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], summaries: Sequence[str] = d
     fold_of = dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))
     fold = np.array([fold_of[p] for p in who])
     summaries, y = list(summaries), trials.y.to_numpy(float)
-    scored = usable & trials[[*summaries, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & trials[[*decode.scored_columns(trials, summaries), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     hand = {"heart_eda": list(DELIVERED), "summaries": summaries}
     hand = {k: centre_rows(np.where(scored[:, None], trials[c].to_numpy(float), np.nan), who) for k, c in hand.items()}
     names = [*hand, *PROBES, "fusion_summaries"]

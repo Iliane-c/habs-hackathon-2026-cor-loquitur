@@ -4,15 +4,26 @@
 never a recording, and writes tables keyed like the rest of the repository so they can be joined
 later with the team's per-trial measures.*
 
+> **Where this module sits in the project.** The project splits each arousal rating into two parts: the
+> **clip's part**, what the clip makes everyone feel, and the **person's part**, their own deviation from
+> it. This module asks what in a clip sets the first (Q1) and which signals follow which part (Q3). The
+> same split, computed by the same function (`clip_part` in `targets.py`), shows that the team's model
+> reads the clip's part too (`analysis/components.py`), while brain-heart coupling (H3) is personal.
+> Figure 4 of [`analysis/reproduce/`](../analysis/reproduce/README.md) puts every signal and the model on
+> the two parts; the two definitions of the clip's part the project uses (the exploration raters here,
+> the other confirmation participants in `components.py`) agree at r = 0.96.
+
 ## Why
 
 The team's results point at the stimulus:
 
-- the video explains **31.6 %** of the variance of arousal ratings, the person **8.7 %**
-  (`docs/RESULTATS.md`, section 1);
+- the video explains **31.6 %** of the variance of the raw arousal ratings, the person **8.7 %**
+  (`docs/RESULTATS.md`, section 1); once each person's ratings are centred, the clip's mean among the
+  other viewers explains 34 % (`analysis/ceiling.py`): two measures of the same weight of the clip;
 - knowing **which** video was shown predicts a person's arousal far better than every brain and body
-  signal together (balanced accuracy 0.70 against 0.53–0.56, `analysis/decode.py`), but only for
-  videos already seen in training;
+  signal together (balanced accuracy 0.70 against 0.535 for all signals in a plain regression and 0.567
+  for the team's delivered model, `analysis/decode.py`, `model/MODEL_CARD.md`), but only for videos
+  already seen in training;
 - at the level of videos, skin conductance and breathing rate follow arousal while the EEG exponent
   does not; within people it is the reverse (`analysis/levels.py`, `analysis/multimodal.py`).
 
@@ -20,6 +31,44 @@ Nobody yet knows **what in a clip** carries its emotional effect, nor what remai
 accounted for. The dataset also holds something rare: each participant's clips were **chosen from
 their own theme–emotion associations**, and each trial records the emotion it was **expected** to
 elicit (`expected_emotion_label`) next to the emotions the person **reported**.
+
+## The module at a glance
+
+From the clips to the findings; each step is detailed below.
+
+```mermaid
+flowchart TB
+    subgraph IN["1 · Inputs"]
+        direction TB
+        V["256 clips<br/>image + sound"]
+        L["Ratings of 316 viewers<br/>63 train · 253 score"]
+        T["Team's trial tables<br/>brain, heart, skin,<br/>breathing, pupil"]
+    end
+
+    subgraph DESC["2 · Describe each clip (the 10 s shown)"]
+        direction TB
+        F["Physical image<br/>light, motion, cuts"]
+        S["Sound<br/>loudness, sudden sounds"]
+        E["Meaning<br/>CLIP vision-language model"]
+    end
+
+    subgraph Q["3 · Questions · rule written before each run"]
+        direction TB
+        Q1["Q1 · Does content predict a clip's arousal?<br/>r = 0.66 on themes never seen<br/>(viewers agree at r = 0.945)"]
+        Q1C["Q1b–c · Sound? CLIP with no training?<br/>sound +0.015 · zero-shot r = 0.78"]
+        Q4["Q4a · Is the intended emotion felt?<br/>45 % of trials (chance 8 %)"]
+        Q3["Q3–Q3c · Does each signal follow<br/>the clip's part or the person's part?<br/>controlled for light, motion, sound"]
+    end
+
+    subgraph OUT["4 · Findings"]
+        direction TB
+        R1["What arouses is what<br/>the clip MEANS"]
+        R2["The body follows the clip"]
+        R3["No signal follows<br/>the person's own part"]
+    end
+
+    IN --> DESC --> Q --> OUT
+```
 
 ## Questions and decision rules
 
@@ -31,7 +80,7 @@ Every analysis on the confirmation participants comes after the team's single co
 |---|---|---|---|
 | **A0** | How long was each clip on screen? The trial windows assume 10 s, the files last 7–490 s (median 15 s). Answer: 10 s (see step 0). | `audit.json`, `clip_presentation.csv` | Descriptive |
 | **Q1** | Does the content of a clip predict how arousing it is, for **themes never seen in training** and **raters never used for training**? Physical features vs meaning (CLIP). | `stimulus_q1.json` | Primary set (`both`), themes held out: 95 % bootstrap interval of *r* above 0 **and** Holm-corrected permutation *p* < 0.05. Secondary: semantic vs low-level, and content beyond the theme, by paired bootstrap of Δ*r* (interval above 0) |
-| **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`config/stimulus_v2.json`): see below |
+| **Q1b** | The clips were shown **with sound**. Does the soundtrack add to image and meaning, for themes never seen? | `stimulus_q1b.json` | Written 19 Nov 2026, before any audio code (`analysis/config/stimulus_v2.json`): see below |
 | **Q1c** | Does a vision-language model already know what arouses people, **with no training and no rating**? | `stimulus_q1b.json` | Written 19 Nov 2026, before any text code: see below |
 | **Q3c** | Does the body still follow the clip once its light, motion, cuts and loudness are accounted for? Does the pupil follow arousal once luminance is accounted for? | `q3_personal_raters_lowlevel.json` | Written 20 Nov 2026, before any code: see below |
 | **Q3** | Do brain and body follow the part of arousal the clip sets, or the person's own part? Needs a per-trial table of the team. | `q3_personal_<clip part>.json` | Written 18 Nov 2026, before any run: exponent primary; a signal follows a part when the interval of its slope excludes 0 and its Holm-corrected bootstrap *p* < 0.05 |
@@ -43,7 +92,7 @@ The dataset paper describes the stimuli as audiovisual, and every clip file carr
 but Q1 only looked at the image. Q1b adds the sound; Q1c asks a vision-language model directly.
 Both are **secondary** to Q1 and **exploratory**; they use exactly the clips, the clip targets
 (exploration raters fit, confirmation raters score), the folds by theme, the repeats and the seeds
-of Q1, with the settings of `config/stimulus_v2.json`, and are run **once**.
+of Q1, with the settings of `analysis/config/stimulus_v2.json`, and are run **once**.
 
 **Q1b · Sound.** Over the 10 seconds shown, the soundtrack (mono, 16 kHz) is cut into 50-ms frames
 of loudness (RMS, dBFS). Seven features per clip: mean loudness, its standard deviation, its 95th
@@ -192,7 +241,7 @@ Compare the emotion each clip was chosen to evoke with the emotion reported (Q4a
 python -m stimulus expect
 ```
 
-Q1: predict each clip's arousal from its content, for themes never seen in training. Reads `config/split_v1.json`.
+Q1: predict each clip's arousal from its content, for themes never seen in training. Reads `analysis/config/split_v1.json`.
 
 ```bash
 python -m stimulus predict
@@ -207,19 +256,19 @@ python -m stimulus plot
 Q1b input: measure the soundtrack of the 10 seconds shown (loudness, its peaks and changes, silences, sudden sounds, brightness). Needs `ffmpeg`.
 
 ```bash
-python -m stimulus audio --config config/stimulus_v2.json
+python -m stimulus audio --config analysis/config/stimulus_v2.json
 ```
 
-Q1c input: ask CLIP, with no training and no rating, whether each clip looks more like the "high arousal" or the "low arousal" descriptions of `config/stimulus_v2.json`. Needs torch, like `embed` (on an Intel Mac, in the same separate environment).
+Q1c input: ask CLIP, with no training and no rating, whether each clip looks more like the "high arousal" or the "low arousal" descriptions of `analysis/config/stimulus_v2.json`. Needs torch, like `embed` (on an Intel Mac, in the same separate environment).
 
 ```bash
-python -m stimulus probe --config config/stimulus_v2.json
+python -m stimulus probe --config analysis/config/stimulus_v2.json
 ```
 
 Q1b and Q1c: test the sound and the zero-shot score on the clips, targets and folds of Q1, once, with the rules written on 19 Nov 2026.
 
 ```bash
-python -m stimulus q1bc --config config/stimulus_v2.json
+python -m stimulus q1bc --config analysis/config/stimulus_v2.json
 ```
 
 Q3: does each signal follow the clip's part of arousal or the person's own part? Needs the team's confirmation tables.
@@ -241,7 +290,7 @@ python -m pytest tests/stimulus -q
 ```
 
 Common options: `--data` (default `data/`), `--out` (default `out/stimulus/`),
-`--config` (default `config/stimulus_v1.json`), `--split` (default `config/split_v1.json`),
+`--config` (default `analysis/config/stimulus_v1.json`), `--split` (default `analysis/config/split_v1.json`),
 `--model` (CLIP model, for `embed`).
 
 Each step is detailed below, with what it writes and how to read it.
@@ -262,7 +311,7 @@ Output: `audit.json`, `clip_presentation.csv`. Reads the session metadata found 
 with the duration recorded for its presentation. First result (3 sessions, 152 clips): every
 presentation is recorded as 10.0 s, while files last 7–490 s (median 15 s), and the next event
 always comes more than 13 s later (the rating screen). Clips were therefore cut to 10 s on screen,
-which confirms the 0–10 s windows of `cor/trials.py`, and is why `window_s` is 10.
+which confirms the 0–10 s windows of `extraction/trials.py`, and is why `window_s` is 10.
 
 **Step 1 · Describe the 10 seconds each clip showed**
 
@@ -300,7 +349,7 @@ About ten minutes on a laptop CPU for 256 clips; uses the GPU when torch sees on
 Trains a ridge regression on the exploration raters to predict each clip's arousal from its content,
 with whole themes held out, and scores it on the confirmation raters. Decision rule above.
 
-Before running it on the evaluation raters, set `"frozen_on"` in `config/stimulus_v1.json` to
+Before running it on the evaluation raters, set `"frozen_on"` in `analysis/config/stimulus_v1.json` to
 the date and commit: the rule is written before the result is seen.
 
 ```bash
@@ -363,7 +412,8 @@ GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `mar
 **Step 5 · Q3: do brain and body follow the clip's part of arousal, or the person's own part?**
 
 Each confirmation rating is split into a **clip part** (the clip's mean among the exploration
-raters, person-centred) and a **personal part** (the rating minus its clip part); both are centred
+raters, person-centred: the `EXPLORATION` definition of `targets.clip_part`, shared with the rest of
+the project) and a **personal part** (the rating minus its clip part); both are centred
 within each person. Each signal, z-scored within person, is regressed on the two parts; intervals
 resample people and videos together (pigeonhole bootstrap), so neither is counted as 20 000
 independent trials. The rule was written on 18 November 2026, before any run: the first signal
@@ -423,6 +473,7 @@ clip means of the confirmation raters, who never served to fit anything.
 | Q4a · Is the intended emotion felt? | 45 % of trials (chance 8 %) | half the time |
 | Human ceiling · raters vs raters | *r* = 0.945 | — |
 | Q3 · Do signals follow the clip or the person? | skin and breathing follow the clip; no signal follows the person | the body reads the clip, not the person |
+| Q3c · Is it the clip's light, motion or sound? | clip effects unchanged with 7 physical properties as covariates (ratios 0.95 – 1.13) | the body follows what the clip means |
 
 ### Q1 · Clip content and clip arousal (run of 17 November 2026, config frozen the same day before the run)
 
@@ -545,6 +596,14 @@ Holm over the six signals. A signal "follows" a part when its interval excludes 
 Verdicts by the rule: skin conductance, breathing rate and breathing amplitude **follow the clip**;
 **no signal follows the person**; the exponent, primary, follows neither.
 
+**Why the pupil stays in Q3.** The rule of Q3, written on 18 November 2026, covers six signals, the pupil
+among them, and corrects the slopes over these six; removing it now would change a rule after its run.
+On 25 November the organisers announced that the eye recordings are aligned neither with the other
+signals nor with the video timestamps, and asked teams not to use them. The pupil's line is therefore read
+with that reserve: a shifted window can blur or move its response. No model of the team reads the pupil
+(`model/MODEL_CARD.md`), and no conclusion of the project rests on it; its result here, that it follows
+neither part, is reported as it ran. The same reserve applies to the pupil in Q3c.
+
 Variants, each run once:
 - *With the trial's order in the session* (session drift): every number is unchanged to the third
   decimal. Drift does not explain these results.
@@ -567,6 +626,37 @@ What it says:
    rating variance with the moment), and no recorded signal reads it. What the body says about
    arousal, it says about the clip, which knowing the clip says better (0.70 against 0.53 – 0.56).
 
+### Q3c · Light, motion, cuts and loudness (run of 20 November 2026, rule written the same day)
+
+Q3 again, with seven physical properties of each clip as covariates (luminance, its change,
+contrast, motion, cuts per second, loudness, sudden sounds), fixed before any code.
+
+| Signal | Clip's part, Q3 | Clip's part, with physical control | Ratio | Verdict |
+|---|---|---|---|---|
+| Skin conductance | +0.060 | **+0.057** [+0.022, +0.095], Holm *p* = 0.003 | 0.95 | survives |
+| Breathing rate | +0.041 | **+0.046** [+0.018, +0.071], Holm *p* = 0.005 | 1.13 | survives |
+| Breathing amplitude | −0.040 | **−0.041** [−0.073, −0.015], Holm *p* = 0.008 | 1.04 | survives |
+| Heart-rate change | −0.032 | −0.039 [−0.071, −0.009], Holm *p* = 0.042 | 1.21 | follows the clip (secondary) |
+| Pupil | +0.016 | +0.014 [−0.009, +0.038], Holm *p* = 0.47 | — | does not follow arousal (secondary) |
+| EEG exponent | −0.002 | +0.002 [−0.026, +0.030] | — | follows neither part |
+
+No signal follows the person's part, as in Q3 (exponent +0.013 [−0.003, +0.029], Holm *p* = 0.62).
+
+What it says:
+1. **The body follows what the clip means, not only how it looks or sounds.** Accounting for the
+   clips' light, motion, editing and loudness leaves the clip effects on skin conductance and
+   breathing unchanged (95 – 113 % of their size). Within this dataset, these physical properties
+   do not carry the body's response to the clip.
+2. **The heart slows down for arousing clips.** Once the physical properties are accounted for,
+   the deceleration crosses the threshold (−0.039, Holm *p* = 0.042), consistent with the orienting
+   response to emotional scenes and with the deceleration that picture motion and attention produce
+   (Detenber et al. 1998). It was not a primary signal, so it is reported as a secondary finding.
+3. **The pupil still says nothing.** Unlike the luminance-corrected pupil of Pansara et al. (2025),
+   which predicted arousal well, ours follows neither part. The control here is coarse: one mean
+   luminance per clip on the team's baseline-corrected dilation, not a frame-by-frame model of each
+   person's light reflex. This null is therefore weak evidence about the pupil, and a frame-level
+   correction is the natural next step.
+
 ## Conclusion
 
 **What sets how arousing a video is.** Across 245 clips and 82 themes, the average arousal that
@@ -585,7 +675,8 @@ its light and motion, will score well without reading emotion, which is the caut
 dataset's authors; and a sensor is only worth what it says about the other parts. This explains
 why the team's multimodal models plateau near chance for unseen people (0.53 – 0.56) while knowing
 the clip reaches 0.70. Q3 makes it precise: skin conductance and breathing follow the clip's part of arousal, and no
-recorded signal follows the person's own part. The EEG exponent leans towards the person's part
+recorded signal follows the person's own part. Q3c shows that these clip effects are not carried by
+the clips' light, motion, editing or loudness: the body follows what the clip means. The EEG exponent leans towards the person's part
 (+0.013, clip part 0) but too weakly to conclude, in line with H1 being small and fragile; its
 coupling with heart rate (H3) remains the team's most solid result, and it is a link between two
 organs, not a reading of the rating.
@@ -601,8 +692,8 @@ themes); report a content-only baseline beside every physiological decoder, and 
 vision-language score is one that needs no training data at all; and compare with the agreement
 between independent groups of viewers, the ceiling of what any predictor of clip means can reach.
 
-**Open questions.** Whether the body's clip-level responses survive the clips' luminance and
-motion (the pupil does not follow either part, so light is not the obvious driver); whether the zero-shot
+**Open questions.** Whether a frame-by-frame correction of each person's light reflex lets the
+pupil read arousal, as it did in Pansara et al. (2025); whether the zero-shot
 result holds for other wordings, decided in advance, and for other models.
 
 ## Layout
@@ -643,7 +734,7 @@ tests/stimulus/   synthetic clips and tables with known answers
 - Detenber, B. H., Simons, R. F., & Bennett, G. G. (1998). Roll 'em!: The effects of picture motion
   on emotional responses. *Journal of Broadcasting & Electronic Media*, 42(1), 113–127.
 - Gerster et al. (2026), on stimulus recognition inflating emotion decoding in FACED; cited by the
-  dataset paper (`docs/Dataset_Paper.pdf`, Introduction).
+  dataset paper (`docs/starter_kit/Dataset_Paper.pdf`, Introduction).
 - Hasler, D., & Süsstrunk, S. (2003). Measuring colourfulness in natural images. *Proc. SPIE* 5007.
 - Pansara, Z., et al. (2025). Quantifying emotional arousal through pupillary response: isolating
   the luminosity effect. arXiv:2504.13886.

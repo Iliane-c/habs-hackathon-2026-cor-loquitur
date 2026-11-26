@@ -5,7 +5,7 @@
         --name own --out out/confirmation/variant_own.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. These are the
-changes of docs/ETAT_DE_L_ART.md (parts 10.5 and 12.7) that had not been tried. Each one changes
+changes of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md (parts 10.5 and 12.7) that had not been tried. Each one changes
 the alignment of `fusion_pre` only: same seeds (1 to 5), same groups of participants, same
 encoders, same number of epochs, same windows, same two-class regression, same scored trials.
 

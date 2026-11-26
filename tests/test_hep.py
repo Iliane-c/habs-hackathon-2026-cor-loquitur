@@ -1,9 +1,9 @@
-"""Tests of cor/hep.py (heartbeat-evoked potential per trial) on simulated signals."""
+"""Tests of extraction/hep.py (heartbeat-evoked potential per trial) on simulated signals."""
 import numpy as np
 import pandas as pd
 import pytest
 
-from cor.hep import HEP_COLUMNS, hep_trials
+from extraction.hep import HEP_COLUMNS, hep_trials
 
 FS = 250
 

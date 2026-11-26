@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from cor.subset import clean_subset, main
+from extraction.subset import clean_subset, main
 
 
 @pytest.fixture

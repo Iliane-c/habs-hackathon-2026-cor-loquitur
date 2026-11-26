@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from conftest import ROOT, synthetic_ecg
 
-from cor.signals import accepted_rr, heart_rate, load_session, r_peaks, rr_count
+from extraction.signals import accepted_rr, heart_rate, load_session, r_peaks, rr_count
 
 
 def test_r_peaks_recovers_rate_and_polarity():
@@ -41,7 +41,7 @@ def test_rr_outliers_are_rejected_and_counted():
 
 
 def test_load_session_on_sample():
-    s = load_session(ROOT / "sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf")
+    s = load_session(ROOT / "docs/starter_kit/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf")
     assert s.eeg.shape[0] == len(s.electrodes) == 62 and s.eeg.dtype == np.float32
     assert s.ecg_ok and 40 < 60 / np.median(np.diff(s.t_peaks)) < 150
 
@@ -54,7 +54,7 @@ def _old_load_session(bdf):
     from scipy.signal import decimate
 
     from bdf_loader import load_bdf
-    from cor.signals import _TO_UV
+    from extraction.signals import _TO_UV
     with contextlib.redirect_stdout(io.StringIO()):
         _, df, channels = load_bdf(bdf)
     eeg_ch = channels[channels.mne_type == "eeg"]
@@ -65,7 +65,7 @@ def _old_load_session(bdf):
 
 
 def test_load_session_matches_original_routine():
-    bdf = ROOT / "sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf"
+    bdf = ROOT / "docs/starter_kit/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf"
     eeg, electrodes, t_peaks = _old_load_session(bdf)
     s = load_session(bdf)
     assert s.electrodes == electrodes
@@ -97,19 +97,19 @@ def _write_mapped_bdf(tmp_path, unit="uV", ecg_fs=1000, eeg_group=True, eeg_fs=1
 
 
 def test_read_bdf_rejects_unknown_eeg_unit(tmp_path):
-    from cor.signals import read_bdf
+    from extraction.signals import read_bdf
     with pytest.raises(ValueError, match="Fp1.*unrecognized unit"):
         read_bdf(_write_mapped_bdf(tmp_path, unit="kg"))
 
 
 def test_read_bdf_requires_an_eeg_group(tmp_path):
-    from cor.signals import read_bdf
+    from extraction.signals import read_bdf
     with pytest.raises(ValueError, match="No EEG channel group"):
         read_bdf(_write_mapped_bdf(tmp_path, eeg_group=False))
 
 
 @pytest.mark.parametrize("rates", [{"ecg_fs": 500}, {"eeg_fs": 500}])
 def test_read_bdf_rejects_a_rate_other_than_raw_fs(tmp_path, rates):
-    from cor.signals import read_bdf
+    from extraction.signals import read_bdf
     with pytest.raises(ValueError, match="sampling frequency"):
         read_bdf(_write_mapped_bdf(tmp_path, **rates))

@@ -11,12 +11,12 @@ removed. The scores of the models are also correlated with the person-centred ra
 Feature sets (each on its own complete trials, and all of them on their common trials):
   heart_eda       heart-rate change and skin conductance response: the starting notebook's signals
   body            heart_eda plus pupil dilation and the change of breathing rate and amplitude
-  eyes            blink-like events, saccades (number, amplitude), gaze dispersion     [cor.extra]
+  eyes            blink-like events, saccades (number, amplitude), gaze dispersion     [extraction.extra]
   aperiodic       exponent and offset of the EEG, frontal, central and posterior
-  band            log power in theta, alpha, beta, per region                          [cor.extra]
-  band_corrected  the same above the 1/f background                                    [cor.extra]
+  band            log power in theta, alpha, beta, per region                          [extraction.extra]
+  band_corrected  the same above the 1/f background                                    [extraction.extra]
   eeg             aperiodic + band_corrected;  all = body + eyes + eeg
-A set whose columns are missing (cor.extra not run) is skipped.
+A set whose columns are missing (extraction.extra not run) is skipped.
 
 Two protocols:
   personal  features z-scored within each participant (no rating used), target above the
@@ -42,7 +42,7 @@ scored 0.52 on videos it had never seen). The pooled value is kept as `auc_poole
 Expected from the literature (docs/ETAT_DE_L_ART.md, part 5): 0.50 to 0.58 for physiology. A
 higher score is to be treated as a suspected leak first.
 
-    python analysis/decode.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/decode.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/decode.json
 """
 import argparse
@@ -74,10 +74,22 @@ BANDS = ("theta", "alpha", "beta")
 APERIODIC = tuple(f"{k}_0_{r}_video" for k in ("exp", "off") for r in REGIONS)
 BAND = tuple(f"pow_{b}_{r}_video" for b in BANDS for r in REGIONS)
 BAND_CORRECTED = tuple(f"osc_{b}_{r}_video" for b in BANDS for r in REGIONS)
+# Since 25 November 2026 the organisers ask not to use the eye data (gaze and pupil): it is aligned neither
+# with the other signals nor with the video timestamps. `all` leaves it out; `all_with_eyes` is kept only to
+# reproduce the results written before that date (docs/RESULTATS.md).
+EYE_DATA = ("pupil", *EYES)
 SETS = {"heart_eda": ("dhr", "eda"), "body": BODY, "eyes": EYES, "aperiodic": APERIODIC, "band": BAND,
         "band_corrected": BAND_CORRECTED, "eeg": (*APERIODIC, *BAND_CORRECTED),
-        "all": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED)}
+        "all_with_eyes": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED),
+        "all": tuple(c for c in (*BODY, *APERIODIC, *BAND_CORRECTED) if c not in ("pupil", *EYES))}
 SCHEMES = ("mixed", "participants", "participants_videos")
+
+
+def scored_columns(table, first=()) -> list[str]:
+    """The columns a trial needs to be scored: `first`, then those of `all_with_eyes` that `table` holds.
+    The trials of the seed files were chosen with the eye measures, before 25 November 2026; the real tables
+    hold them all, so the scored trials stay the same, while no model reads them any more."""
+    return [*dict.fromkeys([*first, *(c for c in SETS["all_with_eyes"] if c in table.columns)])]
 MODELS = ("logistic", "boosting")
 VIDEO = "video_ref"
 MIN_TRIALS_AUC = 10             # a participant needs this many test trials, and both classes, for an AUC
@@ -303,7 +315,7 @@ def run(trials: pd.DataFrame, n_perm: int = 0, n_boot: int = 2000, seed: int = 0
 def prepare(sessions: str, split_file: str, participants: str, no_extra: bool = False,
             subset: str = "confirmation") -> tuple[pd.DataFrame, dict | None]:
     """The trials of a subset (confirmation by default) with every signal and the target, and the counts of
-    the cor.extra merge."""
+    the extraction.extra merge."""
     folder = Path(sessions) / "sessions"
     split = json.loads(Path(split_file).read_text(encoding="utf-8"))
     trials = load_trials(folder, split, subset, participants)
@@ -329,7 +341,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--n-perm", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--no-extra", action="store_true", help="skip the cor.extra tables (sets marked [cor.extra])")
+    p.add_argument("--no-extra", action="store_true", help="skip the extraction.extra tables (sets marked [extraction.extra])")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     trials, counts = prepare(a.sessions, a.split, a.participants, a.no_extra)

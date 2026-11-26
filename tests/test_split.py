@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cor.split import make_split, sessions_on_hub
+from extraction.split import make_split, sessions_on_hub
 
 SIZES = {1: 50, 2: 30, 3: 20}
 

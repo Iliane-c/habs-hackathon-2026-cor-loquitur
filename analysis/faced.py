@@ -12,7 +12,7 @@ the same 28 film clips (34 to 129 s) and rated arousal and valence from 0 to 7 a
 This replication is exploratory. The rules below were written before any FACED recording was
 opened; only the description of the dataset and one events file (no EEG) had been read.
 
-Measurement, unchanged from the frozen HABS settings (config/settings_v1.json): exponent of the
+Measurement, unchanged from the frozen HABS settings (analysis/config/settings_v1.json): exponent of the
 censored log-log fit between 3 and 30 Hz without 7-14 Hz, Welch windows of 2 s at 250 Hz, mean
 over electrodes; muscle covariate = mean log power between 30 and 45 Hz.
 What FACED forces, decided here:
@@ -45,7 +45,7 @@ Decision on the primary test, in standardised units:
 A result that is not significant says nothing against H1 by itself.
 
     python analysis/faced.py extract --data D:/FACED --out out/faced
-    python analysis/faced.py fit --out out/faced --habs out/confirmation --split config/split_v1.json
+    python analysis/faced.py fit --out out/faced --habs out/confirmation --split analysis/config/split_v1.json
 """
 import argparse
 import json
@@ -64,8 +64,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import Z, add_centred, fit_h1  # noqa: E402
-from cor.aperiodic import aperiodic, emg_proxy, region_means  # noqa: E402
-from cor.extract import _atomic, log_failure  # noqa: E402
+from extraction.aperiodic import aperiodic, emg_proxy, region_means  # noqa: E402
+from extraction.extract import _atomic, log_failure  # noqa: E402
 
 CITATION = ("Chen J, Wang X, Huang C, Hu X, Shen X, Zhang D (2023). A large finer-grained affective computing "
             "EEG dataset. Scientific Data 10, 740. doi:10.1038/s41597-023-02650-w. Data: Synapse syn50614194, "
@@ -85,7 +85,7 @@ TASK = "task-watchingVideoClips"
 
 
 def modern(names: Sequence[str]) -> list[str]:
-    """Electrode names in the 10-10 nomenclature used by the regions of cor.aperiodic."""
+    """Electrode names in the 10-10 nomenclature used by the regions of extraction.aperiodic."""
     return [OLD_NAMES.get(n.strip(), n.strip()) for n in names]
 
 
@@ -225,9 +225,11 @@ def fit(trials: pd.DataFrame, habs: dict | None) -> dict:
     return out
 
 
-def habs_h1(folder: Path, split_file: Path, participants: Path) -> dict:
-    """The confirmatory H1 estimate of HABS and the within-participant SD of its arousal ratings."""
-    h1 = json.loads((Path(folder) / "results.json").read_text(encoding="utf-8"))["h1"]
+def habs_h1(folder: Path, split_file: Path, participants: Path, results: Path | None = None) -> dict:
+    """The confirmatory H1 estimate of HABS and the within-participant SD of its arousal ratings.
+
+    `results` is the output of analysis/confirm.py, by default `folder`/results.json."""
+    h1 = json.loads(Path(results or Path(folder) / "results.json").read_text(encoding="utf-8"))["h1"]
     split = json.loads(Path(split_file).read_text(encoding="utf-8"))
     trials = confirm.load_trials(Path(folder) / "sessions", split, "confirmation", participants)
     cols = ["exp_0_all_video", "arousal", "valence", "video", "emg_all_video", "order", "cohort"]
@@ -243,7 +245,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     e = sub.add_parser("extract", help="one table per participant in <out>/sessions")
     e.add_argument("--data", required=True, help="folder of the BIDS copy of FACED")
     e.add_argument("--out", required=True)
-    e.add_argument("--settings", default=str(ROOT / "config" / "settings_v1.json"))
+    e.add_argument("--settings", default=str(ROOT / "analysis" / "config" / "settings_v1.json"))
     e.add_argument("--only", nargs="*", help="participants to extract (default: all, skipping those done)")
     f = sub.add_parser("fit", help="the models, once every participant is extracted")
     f.add_argument("--out", required=True)

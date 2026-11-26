@@ -1,6 +1,6 @@
 """Inputs of the alignment and fusion models, from the session files or from their tables. No torch.
 
-Shared by analysis/align.py, analysis/fusion.py and the delivered model (deliver/fusion.py), so that
+Shared by analysis/align.py, analysis/fusion.py and the delivered model (model/fusion.py), so that
 the windows given to the delivered encoders are built by the code that built the training windows.
 See the docstrings of analysis/align.py (signals) and analysis/fusion.py (trial windows).
 """
@@ -14,9 +14,9 @@ from scipy.signal import hilbert
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cor.sdg import BANDS, REGIONS  # noqa: E402
-from cor.series import BODY_FS  # noqa: E402
-from cor.signals import RR_MAX, RR_MIN  # noqa: E402
+from extraction.sdg import BANDS, REGIONS  # noqa: E402
+from extraction.series import BODY_FS  # noqa: E402
+from extraction.signals import RR_MAX, RR_MIN  # noqa: E402
 
 MIN_IBI = 100                   # plausible intervals needed in a session
 LAGS = (-2, -1, 0, 1, 2)        # s, respiration regressors
@@ -78,7 +78,7 @@ def residualise(y: np.ndarray, regressors: np.ndarray) -> np.ndarray:
 
 def session_inputs(series: pd.DataFrame, body: pd.DataFrame, t_peaks: np.ndarray, stem: str,
                    onsets: np.ndarray, video: np.ndarray) -> dict | None:
-    """Inputs of every model for one session, from its series and body tables (cor.series) and its R peaks.
+    """Inputs of every model for one session, from its series and body tables (extraction.series) and its R peaks.
 
     None when the heart or the EEG cannot be used.
     """

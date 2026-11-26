@@ -1,7 +1,7 @@
 """Does the body read the arousal of the content, or the participant's own deviation from it?
 EXPLORATORY, rule written before the run (24 November).
 
-    python analysis/components.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/components.py --sessions out/confirmation --split analysis/config/split_v1.json
         --seeds out/confirmation/pretrain_seeds_gpu,out/confirmation/pretrain_seeds_combined_emb
         --seeds-new out/confirmation/pretrain_seeds_gpu_new,out/confirmation/pretrain_seeds_combined_emb_new
         --out out/confirmation/components.json
@@ -11,7 +11,8 @@ explains about a third of a centred rating, and the body model about 4 %. Here t
 each scored trial (rating minus the participant's mean over their scored trials) is split into
 - the shared part s: the mean centred rating of the same video among the OTHER confirmation participants
   (data/labels_train.csv, every rated video; the participant left out, at least one other rater),
-  centred within the participant over their scored trials;
+  centred within the participant over their scored trials (the OTHERS definition of the project's shared
+  stimulus/targets.clip_part; Q3 of the stimulus module uses its EXPLORATION definition);
 - the personal part d = c - s.
 The video is never an input of a model: it only splits the rating after the fact, as for the reference
 0.697. The prediction p is the out-of-fold probability of `position` (analysis/stack.py), centred within
@@ -49,14 +50,14 @@ def _within(v: np.ndarray, who: np.ndarray) -> np.ndarray:
 
 
 def shared_part(labels: pd.DataFrame) -> pd.DataFrame:
-    """participant_id, video, s: the mean centred rating of the video among the other participants."""
-    d = labels.assign(r=pd.to_numeric(labels.rating_arousal, errors="coerce")).dropna(subset=["r"])
-    d = d.drop_duplicates(["participant_id", "video"]).copy()
-    d["c"] = d.r - d.groupby("participant_id").r.transform("mean")
-    tot, n = d.groupby("video").c.transform("sum"), d.groupby("video").c.transform("count")
-    d = d[n > 1]
-    d["s"] = (tot[n > 1] - d.c) / (n[n > 1] - 1)
-    return d[["participant_id", "video", "s"]].reset_index(drop=True)
+    """participant_id, video, s: the mean centred rating of the video among the other participants.
+
+    The OTHERS definition of the project's shared clip_part (stimulus/targets.py); Q3 of the stimulus
+    module uses its EXPLORATION definition, and analysis/reproduce/two_parts.py measures their agreement."""
+    sys.path.insert(0, str(ROOT))
+    from stimulus.targets import clip_part
+    return clip_part(labels, labels.participant_id.unique(), leave_out_self=True,
+                     repeats="first").rename(columns={"clip_part": "s"})
 
 
 def split_rating(rating: np.ndarray, s_raw: np.ndarray, who: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -116,12 +117,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     sys.path.insert(0, str(ROOT / "analysis"))
     import confirm
     import stack
-    from blend import SETS
+    from blend import SCORED
     from fusion import DELIVERED, all_windows
     trials, sessions, _ = stack.load_sessions(a.sessions, a.extra, a.split, a.participants)
     y, who, hand = stack.scored_measures(trials, sessions)
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     tv = t.loc[scored, ["participant_id", "video"]].reset_index(drop=True)
     conf = set(json.loads(Path(a.split).read_text(encoding="utf-8"))["confirmation"])
     labels = pd.read_csv(a.labels)

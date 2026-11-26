@@ -1,11 +1,11 @@
 """Does the delivered ensemble gain from the model of the per-trial measures? EXPLORATORY.
 
-    python analysis/blend.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/blend.py --sessions out/confirmation --split analysis/config/split_v1.json
         --seeds out/confirmation/pretrain_seeds --out out/confirmation/blend.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. Two things
 improved the multimodal model: more recordings, and the mean of several models
-(analysis/ensemble.py). The five members of the delivered ensemble are the same model with
+(analysis/archive/analysis/ensemble.py). The five members of the delivered ensemble are the same model with
 other seeds. A model of another kind makes other errors: the logistic regression on the
 per-trial measures made by hand (`all` of analysis/decode.py: body, eyes, aperiodic exponent,
 band power). Here its probability is averaged with the one of the delivered ensemble, with equal
@@ -45,6 +45,9 @@ from pretrain_seeds import _balanced  # noqa: E402
 
 MODEL = "fusion_pre"
 SETS = {"measures": decode.SETS["all"], "heart_eda": DELIVERED}
+# the scored trials stay those chosen before 25 November 2026 with the eye measures (the trials of the seed
+# files); since that date no model reads the eye data (decode.EYE_DATA)
+SCORED = decode.SETS["all_with_eyes"]
 
 
 def folds(participants: np.ndarray, seed: int) -> np.ndarray:
@@ -100,7 +103,7 @@ def scored_measures(trials: pd.DataFrame, sessions: list[dict]) -> tuple[np.ndar
     """Target, participant and centred measures of the scored trials of analysis/pretrain.py, in its order."""
     trials, _, usable = all_windows(trials, sessions)
     who = trials.participant_id.to_numpy()
-    scored = usable & trials[[*decode.SETS["all"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & trials[[*decode.scored_columns(trials, decode.SETS["all"]), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     hand = {n: centre_rows(np.where(scored[:, None], trials[list(c)].to_numpy(float), np.nan), who)[scored]
             for n, c in SETS.items()}
     return trials.y.to_numpy(float)[scored], who[scored], hand

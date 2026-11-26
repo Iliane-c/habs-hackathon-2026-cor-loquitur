@@ -1,7 +1,7 @@
 """Changes of the alignment chosen in an inner loop: overlapping negatives, the schedule. EXPLORATORY.
 
     python analysis/negatives.py choose --sessions out/confirmation --extra out/exploration_v2
-        --split config/split_v1.json --out out/confirmation/negatives_choice.json
+        --split analysis/config/split_v1.json --out out/confirmation/negatives_choice.json
     python analysis/pretrain_seeds.py ... --exclude-overlap --out out/confirmation/pretrain_seeds_overlap.json
     python analysis/negatives.py compare --base out/confirmation/pretrain_seeds
         --with out/confirmation/pretrain_seeds_overlap --choice out/confirmation/negatives_choice.json
@@ -17,7 +17,7 @@ Run after the one-shot confirmatory analysis: every number here is exploratory.
 The change. The alignment takes windows of PRE + POST = 15 s every 5 s through each session, and the
 negatives of a window are the other windows of its session in the batch. Two neighbouring windows
 share 10 s: when both are drawn, the loss pushes apart two windows that are alike by construction
-(false negatives; part 14.4 of docs/ETAT_DE_L_ART.md). Here two windows of a session less than
+(false negatives; part 14.4 of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md). Here two windows of a session less than
 15 s apart are not negatives of each other (fusion.loo_loss with `time`). Nothing else changes, and
 there is no setting to choose.
 
@@ -35,7 +35,7 @@ Rule, written before the runs: the change is delivered only if the nested ensemb
 ensemble without it is positive and its interval excludes zero (participants resampled), as in
 analysis/variants.py. It is the tenth change of the alignment tested on these trials.
 Second change (`--change schedule`), written on 16 November after the first run and before this one.
-Part 14.5 of docs/ETAT_DE_L_ART.md: the published recipes raise the step linearly over the first 10 %
+Part 14.5 of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md: the published recipes raise the step linearly over the first 10 %
 of the steps, then lower it along a cosine, with a weight decay of 0.01 to 0.05; ours keeps a constant
 step and a weight decay of 1e-4. Here: a linear rise over the first WARMUP of the steps, then a cosine
 down to zero, and a weight decay of SCHEDULE_DECAY (fusion.train_encoders with `schedule`). The peak
@@ -46,7 +46,7 @@ card (pretrain_seeds_gpu), since every run of this change is trained there. It i
 tested on these trials.
 
 Third change (`--change cross`), written on 17 November after the second and before this one. Part
-14.3 of docs/ETAT_DE_L_ART.md: InfoNCE needs many negatives, and ours are the 15 other windows of the
+14.3 of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md: InfoNCE needs many negatives, and ours are the 15 other windows of the
 same session. Here the negatives of a window come from all the sessions of the batch (8 sessions x
 16 windows: up to 127), except windows of the same video: two people who saw the same video respond
 alike (part 12.1), so such a pair is not a negative. A window has a video when a video onset is within
@@ -68,7 +68,7 @@ tested on these trials.
 
 Fifth change (`--change external --external out/pavlov`), written on 19 November before it is run.
 More people in the alignment: the EEG and the ECG of the 65 people of Pavlov et al. 2022 (Scientific
-Data, doi:10.1038/s41597-022-01414-2, CC0; analysis/pavlov.py), at rest and in a digit span task,
+Data, doi:10.1038/s41597-022-01414-2, CC0; analysis/archive/analysis/pavlov.py), at rest and in a digit span task,
 added to the alignment of fusion_pre as BBBD was to fusion_bbbd: their sessions have the brain and
 the heart only, so the alignment is trained with pretrain.train_mixed, which accepts a missing
 modality. The HABS sessions, the regression and the scored trials do not change. Chosen and judged as
@@ -172,7 +172,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     c.add_argument("--out", required=True)
     c.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     c.add_argument("--change", choices=CHANGES, default="overlap")
-    c.add_argument("--external", help="with --change external: folder of analysis/pavlov.py")
+    c.add_argument("--external", help="with --change external: folder of analysis/archive/analysis/pavlov.py")
     c.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     m = sub.add_parser("compare")
     m.add_argument("--base", required=True)

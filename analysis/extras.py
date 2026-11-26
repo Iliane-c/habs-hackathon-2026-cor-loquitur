@@ -2,7 +2,7 @@
 
 Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
 exploratory. The rules below were written, and this file committed, before the measures of
-cor.extra existed for the confirmation set.
+extraction.extra existed for the confirmation set.
 
 Covariate sets, all taken during the video, all electrodes:
   oscillations  power above the 1/f background in theta, alpha and beta (osc_*_all_video).
@@ -23,7 +23,7 @@ Also:
             place of the frozen exponent, on the same trials, and the within-person correlation
             of the two exponents.
 
-    python analysis/extras.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/extras.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/extras.json
 """
 import argparse
@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 import confirm  # noqa: E402
 from confirm import COVARIATES, fit_h1, fit_h3, load_trials  # noqa: E402
-from multimodal import SIGNALS, add_signals, joint  # noqa: E402
+from multimodal import add_signals, joint  # noqa: E402
 from respiration import load_peripheral  # noqa: E402
 
 SUFFIX = ".extra.csv.gz"

@@ -5,9 +5,9 @@ import pyedflib
 import pytest
 from conftest import colored_noise, synthetic_ecg
 
-from cor.aperiodic import aperiodic, cardiac_leak, region_means
-from cor.clean import clean_session
-from cor.signals import load_session
+from extraction.aperiodic import aperiodic, cardiac_leak, region_means
+from extraction.clean import clean_session
+from extraction.signals import load_session
 
 NAMES = ["Fp1", "Fp2", "C3", "Pz", "O1"]
 BPM = 75

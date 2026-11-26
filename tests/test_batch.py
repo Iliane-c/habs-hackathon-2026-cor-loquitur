@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from cor.batch import main, session_files
+from extraction.batch import main, session_files
 
 
 @pytest.fixture
@@ -45,8 +45,8 @@ def test_confirmation_requires_frozen_settings(tmp_path, split_file):
 
 def test_batch_deletes_raw_files_after_extraction(tmp_path, split_file, monkeypatch):
     runs = []
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(a))
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: runs.append(a))
     main(args(tmp_path, split_file))
     assert not list((tmp_path / "data").rglob("*.bdf"))
     assert len(runs) == 2                                  # 3 participants, batches of 2
@@ -64,8 +64,8 @@ def test_preexisting_files_survive_and_done_sessions_skipped(tmp_path, split_fil
     done.mkdir(parents=True)
     (done / "P003_day-1.csv.gz").write_text("x")           # P003 fully done
     calls = []
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download(calls))
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download(calls))
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: None)
     main(args(tmp_path, split_file))
     assert keep.read_text() == "pilot"                     # pre-existing file never deleted
     assert not any("P003" in p for c in calls for p in c)
@@ -76,8 +76,8 @@ def test_settings_file_is_passed_to_run(tmp_path, split_file, monkeypatch):
     sf = tmp_path / "s.json"
     sf.write_text(json.dumps({"settings": [{"a": 1}]}))
     seen = []
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: seen.append(k))
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: seen.append(k))
     main(args(tmp_path, split_file, "--settings", str(sf), "--workers", "2"))
     assert seen[0]["settings"] == [{"a": 1}] and seen[0]["workers"] == 2
 
@@ -96,18 +96,18 @@ def flaky_download(failures):
 
 def test_download_is_retried_with_backoff(tmp_path, split_file, monkeypatch):
     sleeps, runs = [], []
-    monkeypatch.setattr("cor.batch.time.sleep", sleeps.append)
-    monkeypatch.setattr("cor.batch.snapshot_download", flaky_download([2]))
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(k["pids"]))
+    monkeypatch.setattr("extraction.batch.time.sleep", sleeps.append)
+    monkeypatch.setattr("extraction.batch.snapshot_download", flaky_download([2]))
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: runs.append(k["pids"]))
     main(args(tmp_path, split_file))
     assert sleeps == [10, 30] and runs == [["P001", "P002"], ["P003"]]
 
 
 def test_batch_is_skipped_after_three_retries_and_loop_continues(tmp_path, split_file, monkeypatch, capsys):
     sleeps, runs = [], []
-    monkeypatch.setattr("cor.batch.time.sleep", sleeps.append)
-    monkeypatch.setattr("cor.batch.snapshot_download", flaky_download([4]))   # first batch: 4 failures
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: runs.append(k["pids"]))
+    monkeypatch.setattr("extraction.batch.time.sleep", sleeps.append)
+    monkeypatch.setattr("extraction.batch.snapshot_download", flaky_download([4]))   # first batch: 4 failures
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: runs.append(k["pids"]))
     main(args(tmp_path, split_file))
     assert sleeps == [10, 30, 90] and runs == [["P003"]]
     assert "skipped" in capsys.readouterr().out
@@ -136,9 +136,9 @@ def test_subset_sessions_are_cleaned_then_extracted_before_deletion(tmp_path, sp
     def fake_run(*a, **k):
         events.append(("run", k.get("source", "bdf"), k["pids"], k["settings"],
                        len(list(data.rglob("*.bdf")))))
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
-    monkeypatch.setattr("cor.batch.clean_session", fake_clean)
-    monkeypatch.setattr("cor.batch.run", fake_run)
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("extraction.batch.clean_session", fake_clean)
+    monkeypatch.setattr("extraction.batch.run", fake_run)
     main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
     cleans = [e for e in events if e[0] == "clean"]
     assert [(e[2], e[3]) for e in cleans] == [("P002_day-1.npz", True), ("P002_day-2.npz", True)]
@@ -156,9 +156,9 @@ def test_cleaning_failure_is_logged_and_skips_that_session(tmp_path, split_file,
 
     def boom(bdf, out_npz):
         raise ValueError("bad ecg")
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download())
-    monkeypatch.setattr("cor.batch.clean_session", boom)
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: None)
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download())
+    monkeypatch.setattr("extraction.batch.clean_session", boom)
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: None)
     main(args(tmp_path, split_file, "--settings", str(sf), "--clean-subset", str(sub)))
     assert "P001_day-1	clean ValueError" in (tmp_path / "out" / "sessions_clean" / "failed.tsv").read_text()
 
@@ -182,10 +182,10 @@ def periph_setup(tmp_path, monkeypatch):
         written.append((pid, day))
         (out / f"{pid}_day-{day}.periph.csv.gz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.snapshot_download", fake_download(calls))
-    monkeypatch.setattr("cor.batch.run", lambda *a, **k: pytest.fail("main run must not happen"))
-    monkeypatch.setattr("cor.batch.clean_session", lambda *a, **k: pytest.fail("no cleaning"))
-    monkeypatch.setattr("cor.batch.write_peripheral", fake_write)
+    monkeypatch.setattr("extraction.batch.snapshot_download", fake_download(calls))
+    monkeypatch.setattr("extraction.batch.run", lambda *a, **k: pytest.fail("main run must not happen"))
+    monkeypatch.setattr("extraction.batch.clean_session", lambda *a, **k: pytest.fail("no cleaning"))
+    monkeypatch.setattr("extraction.batch.write_peripheral", fake_write)
     return sf, calls, written, done
 
 
@@ -231,8 +231,8 @@ def extra_setup(tmp_path, monkeypatch):
         written.append((pid, day, setting))
         (out / f"{pid}_day-{day}.extra.csv.gz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
-    monkeypatch.setattr("cor.batch.write_extra", fake_extra)
+    monkeypatch.setattr("extraction.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("extraction.batch.write_extra", fake_extra)
     return sf, calls, written, done
 
 
@@ -267,9 +267,9 @@ def test_hep_only_writes_the_missing_hep_tables_and_nothing_else(tmp_path, split
         written.append((pid, day))
         (out / f"{pid}_day-{day}.hep.csv.gz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
-    monkeypatch.setattr("cor.batch.write_extra", lambda *a, **k: pytest.fail("no extra pass"))
-    monkeypatch.setattr("cor.batch.write_hep", fake_hep)
+    monkeypatch.setattr("extraction.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("extraction.batch.write_extra", lambda *a, **k: pytest.fail("no extra pass"))
+    monkeypatch.setattr("extraction.batch.write_hep", fake_hep)
     (done / "P003_day-1.hep.csv.gz").write_text("old")
     main(args(tmp_path, split_file, "--settings", str(sf), "--hep-only", "--workers", "1"))
     assert written == [("P002", 1), ("P002", 2)]
@@ -285,9 +285,9 @@ def test_sdg_only_writes_the_missing_sdg_tables_and_nothing_else(tmp_path, split
         written.append((pid, day))
         (out / f"{pid}_day-{day}.sdg.csv.gz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
-    monkeypatch.setattr("cor.batch.write_hep", lambda *a, **k: pytest.fail("no hep pass"))
-    monkeypatch.setattr("cor.batch.write_sdg", fake_sdg)
+    monkeypatch.setattr("extraction.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("extraction.batch.write_hep", lambda *a, **k: pytest.fail("no hep pass"))
+    monkeypatch.setattr("extraction.batch.write_sdg", fake_sdg)
     (done / "P003_day-1.sdg.csv.gz").write_text("old")
     main(args(tmp_path, split_file, "--settings", str(sf), "--sdg-only", "--workers", "1"))
     assert written == [("P002", 1), ("P002", 2)]
@@ -305,9 +305,9 @@ def test_series_only_writes_the_missing_series_and_nothing_else(tmp_path, split_
         written.append((pid, day))
         (out / f"{pid}_day-{day}.series.csv.gz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
-    monkeypatch.setattr("cor.batch.write_sdg", lambda *a, **k: pytest.fail("no sdg pass"))
-    monkeypatch.setattr("cor.batch.write_series", fake_series)
+    monkeypatch.setattr("extraction.batch.write_peripheral", lambda *a, **k: pytest.fail("no peripheral pass"))
+    monkeypatch.setattr("extraction.batch.write_sdg", lambda *a, **k: pytest.fail("no sdg pass"))
+    monkeypatch.setattr("extraction.batch.write_series", fake_series)
     (done / "P003_day-1.series.csv.gz").write_text("old")
     main(args(tmp_path, split_file, "--settings", str(sf), "--series-only", "--workers", "1"))
     assert written == [("P002", 1), ("P002", 2)]
@@ -325,8 +325,8 @@ def test_channels_only_writes_the_missing_channel_files_and_nothing_else(tmp_pat
         written.append((pid, day))
         (out / f"{pid}_day-{day}.chan.npz").write_text("new")
         return True
-    monkeypatch.setattr("cor.batch.write_series", lambda *a, **k: pytest.fail("no series pass"))
-    monkeypatch.setattr("cor.batch.write_channels", fake_channels)
+    monkeypatch.setattr("extraction.batch.write_series", lambda *a, **k: pytest.fail("no series pass"))
+    monkeypatch.setattr("extraction.batch.write_channels", fake_channels)
     (done / "P003_day-1.chan.npz").write_text("old")
     main(args(tmp_path, split_file, "--settings", str(sf), "--channels-only", "--workers", "1"))
     assert written == [("P002", 1), ("P002", 2)]

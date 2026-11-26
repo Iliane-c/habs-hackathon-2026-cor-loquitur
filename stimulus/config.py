@@ -1,5 +1,5 @@
 """Run settings of the stimulus module, read from a frozen JSON file
-(config/stimulus_v1.json for Q1, config/stimulus_v2.json for Q1b and Q1c).
+(analysis/config/stimulus_v1.json for Q1, analysis/config/stimulus_v2.json for Q1b and Q1c).
 
 Every analysis reads its parameters from one `Config`, and every output records the config it
 used (see `stimulus.io.write_manifest`), so a result can always be traced back to its settings.

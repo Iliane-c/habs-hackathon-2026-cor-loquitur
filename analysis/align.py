@@ -1,6 +1,6 @@
 """Brain <-> heart: can a contrastive model match the EEG of a moment to its heartbeat? EXPLORATORY.
 
-    python analysis/align.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/align.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/align.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. The settings are
@@ -13,7 +13,7 @@ are the other windows of the same session: the same person on the same day, so t
 the person or the recording earns nothing. Five groups of participants; every score is computed on
 participants that the encoders never saw.
 
-Heart side, always the same: the plausible R-R intervals (cor.signals RR_MIN..RR_MAX) of
+Heart side, always the same: the plausible R-R intervals (extraction.signals RR_MIN..RR_MAX) of
 <session>.beats.npy, interpolated at BODY_FS Hz and z-scored within the session. A window that
 touches an implausible interval is dropped.
 Other side, one model per configuration (log10 band power of <session>.series.csv.gz, z-scored

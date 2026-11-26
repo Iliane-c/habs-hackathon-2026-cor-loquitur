@@ -1,7 +1,7 @@
 """How long was each clip actually on screen?
 
 videos.csv gives each file's duration (7 to 490 s, median about 15 s), while the trial windows of
-cor/trials.py assume 10-s videos. This audit reads the session metadata (events and their onsets)
+extraction/trials.py assume 10-s videos. This audit reads the session metadata (events and their onsets)
 and measures, for every emotion-video event, the time until the next event of any kind, then
 compares it with the file duration. It only reads metadata JSON files: no recording is needed.
 """

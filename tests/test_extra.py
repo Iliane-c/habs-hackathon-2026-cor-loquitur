@@ -3,10 +3,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from cor.extra import (EYE_COLUMNS, band_powers, blink_starts, eeg_trials, extra_session, eye_trials,
+from extraction.extra import (EYE_COLUMNS, band_powers, blink_starts, eeg_trials, extra_session, eye_trials,
                        saccades, write_extra)
 from conftest import ROOT, colored_noise
-from cor.peripheral import pupil_valid
+from extraction.peripheral import pupil_valid
 from test_peripheral import DATA, needs_pilot
 
 FS, GAZE_FS = 250.0, 200.0

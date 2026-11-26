@@ -4,5 +4,4 @@ out/
 __pycache__/
 *.pyc
 data/
-out/
-data/
+results/

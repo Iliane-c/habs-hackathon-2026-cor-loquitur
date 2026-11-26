@@ -4,7 +4,7 @@ H3 (exponent ~ within-person heart-rate change, against a cross-pair null).
 Run once on the confirmation set with frozen code. Sign: a larger exponent is a steeper spectrum.
 Tests are two-sided, intervals are 95 %.
 
-    python analysis/confirm.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/confirm.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/results.json [--n-perm 200] [--allow-partial]
 """
 import argparse
@@ -24,7 +24,7 @@ from statsmodels.tools.sm_exceptions import ConvergenceWarning
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from cor.extract import code_version  # noqa: E402
+from extraction.extract import code_version  # noqa: E402
 
 Z = 1.959963984540054                      # two-sided 95 % normal quantile
 COVARIATES = ("emg_all_video", "order", "C(cohort)")
@@ -534,8 +534,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--n-perm", type=int, default=200)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--settings", default=str(ROOT / "config" / "settings_v1.json"))
-    p.add_argument("--clean-subset", default=str(ROOT / "config" / "clean_subset_v1.json"))
+    p.add_argument("--settings", default=str(ROOT / "analysis" / "config" / "settings_v1.json"))
+    p.add_argument("--clean-subset", default=str(ROOT / "analysis" / "config" / "clean_subset_v1.json"))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--allow-partial", action="store_true", help="run even if session tables are missing")
     a = p.parse_args(argv)

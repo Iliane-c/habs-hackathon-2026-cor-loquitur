@@ -6,7 +6,7 @@ the out-of-fold probability of the model and the rating. If a participant's read
 predicts their readability on day 2, part of the error of the model is a difference between people
 (how well they feel and report their body: interoception), not noise.
 
-    python analysis/readability.py --sessions out/confirmation --split config/split_v1.json
+    python analysis/readability.py --sessions out/confirmation --split analysis/config/split_v1.json
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb
         --out out/confirmation/readability.json [--replication out/exploration_v2/delivered/predictions.csv]
 
@@ -137,11 +137,11 @@ def trial_quality(t: pd.DataFrame) -> np.ndarray:
 
 def quality_of(trials, sessions, folder: Path) -> np.ndarray:
     """trial_quality of every scored trial, in the order of blend.scored_measures."""
-    from blend import SETS
+    from blend import SCORED
     from fusion import DELIVERED, all_windows
     from respiration import load_peripheral
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SETS["measures"], *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
     per = load_peripheral(Path(folder))[["session", "trial_ix", "eda_ok", "resp_rate_pre", "resp_rate_video"]]
     m = t[["session", "trial_ix", "ecg_ok", "keep_hr"]].merge(per, on=["session", "trial_ix"], how="left",
                                                               validate="one_to_one")
@@ -246,7 +246,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--extra", default=str(ROOT / "out" / "exploration_v2"))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--labels", default=str(ROOT / "data" / "labels_train.csv"))
-    p.add_argument("--replication", help="predictions.csv of deliver/predict.py for the exploration participants")
+    p.add_argument("--replication", help="predictions.csv of model/predict.py for the exploration participants")
     p.add_argument("--replication-seeds", help="FUSION,BODY seed folders of the thirty-fourth test (see the docstring)")
     a = p.parse_args(argv)
     sys.path.insert(0, str(ROOT / "analysis"))
