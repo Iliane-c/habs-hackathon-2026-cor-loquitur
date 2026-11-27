@@ -136,3 +136,34 @@ def trial_windows(s: dict, onsets: np.ndarray) -> tuple[dict[str, np.ndarray], n
         for m, key in SOURCE.items():
             win[m][i, 0] = s[key][lo:hi]
     return win, ok
+
+
+def lagged(s: dict, lag: int | dict[str, int]) -> dict:
+    """The session with its body signals read `lag` s later: sample i of the body is the one of i + lag s.
+
+    `lag` is one value for the heart, the breathing and the skin, or one per modality ({"heart": 2, ...}).
+    The last `lag` s of each body signal do not exist and are marked unusable; the heart and the breathing
+    share their mask, which takes both lags. The brain does not move. Used by analysis/variants.py and by
+    the JEPA of the delivered model (model/combined.py).
+    """
+    lags = lag if isinstance(lag, dict) else {m: lag for m in SOURCE}
+    assert set(lags) == set(SOURCE), f"one lag per body modality: {sorted(SOURCE)}"
+    out = dict(s)
+
+    def shift(x, k, fill):
+        return np.r_[x[k:], np.full(k, fill, x.dtype)]
+    for m, key in SOURCE.items():
+        out[key] = shift(s[key], lags[m] * BODY_FS, 0)
+    out["bad"] = shift(s["bad"], lags["heart"] * BODY_FS, True) | shift(s["bad"], lags["resp"] * BODY_FS, True)
+    out["eda_bad"] = shift(s["eda_bad"], lags["eda"] * BODY_FS, True)
+    return out
+
+
+def lagged_windows(s: dict, onsets: np.ndarray, lag: int | dict[str, int]) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """trial_windows with the body read `lag` s after the brain; a trial whose later window cannot be used keeps
+    its own window (analysis/pretrain.run), so the usable trials are those of trial_windows."""
+    win, ok = trial_windows(s, onsets)
+    if not lag:
+        return win, ok
+    later, ok_later = trial_windows(lagged(s, lag), onsets)
+    return {m: np.where(ok_later.reshape(-1, *[1] * (v.ndim - 1)), later[m], v) for m, v in win.items()}, ok

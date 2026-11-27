@@ -41,7 +41,7 @@ from extraction.peripheral import read_peripheral  # noqa: E402
 from extraction.series import body_table, series_table  # noqa: E402
 from extraction.signals import read_bdf, to_fs  # noqa: E402
 from decode import centre  # noqa: E402
-from inputs import MODALITIES, session_inputs, trial_windows  # noqa: E402
+from inputs import MODALITIES, lagged_windows, session_inputs, trial_windows  # noqa: E402,F401
 
 MODEL_FILE = ROOT / "model" / "fusion_model.npz"
 STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/align.py)

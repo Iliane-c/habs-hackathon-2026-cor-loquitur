@@ -221,6 +221,51 @@ def add_jepa(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with jepa")
 
 
+def lag_jepa(a) -> None:
+    """Replace the five `jepa` members of the delivered model by members whose JEPA reads the heart, the
+    breathing and the skin `a.jepa_lag` s after the brain (inputs.lagged), in the training windows, in the
+    refit and at prediction (model/combined.predict, `jepa_win`); everything else kept. Forty-seventh test
+    (analysis/jepa_lag_long.py): delivered only if the author decides it after seeds 6 to 10."""
+    import torch
+    import jepa
+    from inputs import lagged, lagged_windows
+    from pretrain import dense_windows, load_extra
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "jepa" in meta and not meta["jepa"].get("lag_s"), "not the delivered five-model file, or already lagged"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    by_session = {s["session"]: s for s in sessions}
+    for name, tr in trials.groupby("session", sort=False):
+        w, _ = lagged_windows(by_session[name], tr.onset.to_numpy(float), a.jepa_lag)
+        for m in win:
+            win[m][tr.index.to_numpy()] = w[m]
+    allowed = set(json.loads(Path(a.split).read_text())["exploration"])
+    extra = [s for s in load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
+    assert not {s["pid"] for s in extra} & set(trials.participant_id), "an exploration participant is trained on"
+    align = [dense_windows(lagged(s, a.jepa_lag)) for s in [*sessions, *extra]]
+    members = []
+    for k in JEPA_SEEDS:
+        torch.manual_seed(k)
+        enc = jepa.train_jepa(align, JEPA_EPOCHS, np.random.default_rng(k))
+        weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
+        members.append(refit_member({**weights, **{h: None for h in HEAD}}, trials, win, usable))
+        print(f"lagged jepa member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+    assert not jepa.collapsed(jepa.COLLAPSE[-len(JEPA_SEEDS):]), "a jepa member collapsed"
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "jepa": {**meta["jepa"], "lag_s": a.jepa_lag, "spread": jepa.COLLAPSE[-len(JEPA_SEEDS):],
+                     "input": f"embeddings of the trial's window, the body read {a.jepa_lag} s after the brain "
+                              "(inputs.lagged_windows), by encoders trained by analysis/jepa.py on lagged windows",
+                     "test": "analysis/jepa_lag_long.py, forty-seventh test"}}
+    combined.save(split(model, "fusion"), split(model, "body"), model["boosting"], meta, Path(a.model),
+                  Path(a.boosting), members)
+    print(f"wrote {a.model} and {a.boosting} with the jepa lagged by {a.jepa_lag} s")
+
+
 def drop_eyes(a) -> None:
     """Refit `logistic` and `boosting` of the combined model, and the regression on the measures (`blend`) of
     the fallback model/fusion_model.npz, without the eye data (decode.EYE_DATA: pupil, blinks, saccades,
@@ -286,7 +331,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--place", action="store_true", help="only add the place in the session (see refit_place)")
     p.add_argument("--peak-end", action="store_true", help="only refit the members on the peak-end summary")
     p.add_argument("--jepa", action="store_true", help="only add the fifth model jepa (see add_jepa)")
-    p.add_argument("--extra", help="with --jepa: the exploration sessions, as model/train_combined.py")
+    p.add_argument("--extra", help="with --jepa or --jepa-lag: the exploration sessions, as model/train_combined.py")
+    p.add_argument("--jepa-lag", type=int, help="only replace the jepa members by lagged ones (see lag_jepa)")
     p.add_argument("--no-eyes", nargs=2, dest="results", metavar="RESULT",
                    help="remove the eye data (see drop_eyes): the two result files of stack.py without eyes")
     a = p.parse_args(argv)
@@ -295,6 +341,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     if a.jepa:
         assert a.extra, "--jepa needs --extra"
         return add_jepa(a)
+    if a.jepa_lag:
+        return lag_jepa(a)
     if a.peak_end:
         return refit_peak_end(a)
     if a.place:
