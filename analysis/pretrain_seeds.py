@@ -143,12 +143,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--hybrid", action="store_true", help="with --jepa: the contrastive loss of fusion added (forty-fourth test)")
     p.add_argument("--jepa-regulariser", choices=("vicreg", "sigreg"), help="with --jepa: a term against collapse at "
                                                                             "every step (forty-sixth test, analysis/jepa_reg.py)")
+    p.add_argument("--fusion-lag", type=int, default=0, help="with --variant lag: this lag in s instead of "
+                                                             "analysis/variants.py LAG (fiftieth test, 6 s)")
     p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa: the body read this many seconds after the brain, "
                                                            "in the JEPA and at prediction (forty-fifth test, analysis/jepa_lag.py)")
     p.add_argument("--jepa-lags", nargs=3, metavar="MODALITY=S", help="with --jepa: one lag per body modality, "
                    "heart=S resp=S eda=S (forty-ninth test, analysis/jepa_lag_body.py)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
+    assert not a.fusion_lag or a.variant == "lag", "--fusion-lag goes with --variant lag"
     if a.jepa_lags:
         lags = {k: int(v) for k, v in (item.split("=", 1) for item in a.jepa_lags)}
         assert set(lags) == {"heart", "resp", "eda"} and not a.jepa_lag, "--jepa-lags: heart=S resp=S eda=S, without --jepa-lag"
@@ -234,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          exclude_overlap=a.exclude_overlap, schedule=a.schedule,
                          cross_session=a.cross_session, sigmoid=a.sigmoid,
                          pre_external=pre_external, keep_views=a.peak_views, tta=(-2, 2, 4, 6) if a.peak_views else (2, 4) if a.peak_end else (-2, -1, 1, 2) if a.tta else (), peak_end=a.peak_end, transductive=a.transductive, labelled=labelled,
-                         lag=a.jepa_lag or (variants.LAG if a.variant == "lag" else 0), pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
+                         lag=a.jepa_lag or ((a.fusion_lag or variants.LAG) if a.variant == "lag" else 0), pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:

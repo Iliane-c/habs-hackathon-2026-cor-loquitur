@@ -195,3 +195,14 @@ def test_no_delivered_model_reads_the_eye_data():
         with np.load(root / "fusion_model.npz", allow_pickle=False) as f:
             meta = json.loads(str(f["meta"]))
         assert not set(meta.get("blend", {}).get("features", [])) & set(decode.EYE_DATA)
+
+
+def test_choose_c_picks_from_the_grid_and_keeps_one_on_a_tie():
+    from model import reweight_combined as rc
+    rng = np.random.default_rng(0)
+    who = np.repeat([f"P{i:02d}" for i in range(30)], 20)
+    rating = rng.integers(1, 10, len(who)).astype(float)
+    y = (rating > 5).astype(float)
+    x = np.c_[y + rng.normal(0, 1, len(y)), rng.normal(0, 1, (len(y), 5))]
+    assert rc.choose_c(x, y, rating, who) in rc.C_GRID
+    assert rc.choose_c(np.zeros((len(y), 3)), y, rating, who) == 1.0

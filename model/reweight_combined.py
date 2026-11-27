@@ -62,15 +62,37 @@ def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
     return w / w.mean() if w.mean() > 0 else np.ones(len(rating))
 
 
-def head(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> dict:
+C_GRID = (0.1, 0.3, 1.0, 3.0, 10.0)     # analysis/fusion_c.py MULTIPLIERS
+C_INNER = 3
+
+
+def head(x: np.ndarray, y: np.ndarray, w: np.ndarray, c: float = 1.0) -> dict:
     scaler = StandardScaler().fit(x)
-    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
+    lr = LogisticRegression(C=c, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
     return {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
             "intercept": float(lr.intercept_[0])}
 
 
+def choose_c(x: np.ndarray, y: np.ndarray, rating: np.ndarray, who: np.ndarray, seed: int = 0) -> float:
+    """The C of C_GRID with the best balanced accuracy over C_INNER folds of whole participants, the weights
+    recomputed on each inner training part; 1 on a tie (analysis/fusion_c.py, head `weighted`)."""
+    people = np.unique(who)
+    group = dict(zip(people, np.random.default_rng(seed).permutation(len(people)) % C_INNER))
+    g = np.array([group[p] for p in who])
+    acc = {}
+    for c in C_GRID:
+        hit = np.zeros(len(y), bool)
+        for k in range(C_INNER):
+            tr, te = g != k, g == k
+            h = head(x[tr], y[tr], weights_of(rating[tr], who[tr]), c)
+            z = (x[te] - h["scaler_mean"]) / h["scaler_scale"] @ h["coef"] + h["intercept"]
+            hit[te] = (z > 0) == (y[te] == 1)
+        acc[c] = 0.5 * (hit[y == 1].mean() + hit[y == 0].mean())
+    return 1.0 if acc[1.0] == max(acc.values()) else max(acc, key=acc.get)
+
+
 def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray,
-                 moved: list[dict] | None = None) -> tuple[dict, dict]:
+                 moved: list[dict] | None = None, tune_c: bool = False) -> tuple[dict, dict]:
     """The encoder of a member unchanged, its regression refitted on the weighted rated trials; with `moved`,
     on the peak-end summary of the trial's window and of these (model/fusion.peak_end)."""
     enc = {k: v for k, v in member.items() if k not in HEAD}
@@ -82,8 +104,12 @@ def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarr
     rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
     x = decode.centre(e, cols)[cols].to_numpy(float)[rated]
     y = trials.y.to_numpy(float)[usable][rated]
-    w = weights_of(trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated])
-    return enc, head(x, y, w)
+    rating, who = trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated]
+    w = weights_of(rating, who)
+    if not tune_c:
+        return enc, head(x, y, w)
+    c = choose_c(x, y, rating, who)
+    return enc, {**head(x, y, w, c), "c": c}
 
 
 def measures_data(trials: pd.DataFrame, features: Sequence[str]) -> tuple[pd.DataFrame, np.ndarray]:
@@ -266,6 +292,37 @@ def lag_jepa(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with the jepa lagged by {a.jepa_lag} s")
 
 
+def tune_fusion_c(a) -> None:
+    """Refit the regression of every fusion member on its peak-end summary as before, with its C chosen by
+    choose_c on the training participants; encoders and every other model kept. Fifty-first test
+    (analysis/fusion_c.py --head weighted): +0.0017 [-0.0001 ; +0.0037] on seeds 1 to 5, -0.0006 [-0.0026 ;
+    +0.0012] on seeds 6 to 10; delivered on 27 November 2026 by the author, without a rule asking for it."""
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "peak_end" in meta and "fusion_c" not in meta, "not the peak-end model, or C already chosen"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    moved = moved_windows(trials, sessions, win)
+    members, chosen = [], []
+    for m in model["fusion"]["members"]:
+        enc, h = refit_member(m, trials, win, usable, moved, tune_c=True)
+        chosen.append(h.pop("c"))
+        members.append((enc, h))
+        print(f"fusion member refitted, C = {chosen[-1]}", flush=True)
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "fusion_c": {"grid": list(C_GRID), "inner_folds": C_INNER, "chosen": chosen,
+                         "decision": "delivered on 27 November 2026 by the author, without a rule asking for it",
+                         "test": "analysis/fusion_c.py --head weighted: +0.0017 [-0.0001 ; +0.0037] (seeds 1-5), "
+                                 "-0.0006 [-0.0026 ; +0.0012] (seeds 6-10)"}}
+    combined.save(members, split(model, "body"), model["boosting"], meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
+    print(f"wrote {a.model} and {a.boosting} with the C of the fusion chosen")
+
+
 def drop_eyes(a) -> None:
     """Refit `logistic` and `boosting` of the combined model, and the regression on the measures (`blend`) of
     the fallback model/fusion_model.npz, without the eye data (decode.EYE_DATA: pupil, blinks, saccades,
@@ -335,7 +392,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--jepa-lag", type=int, help="only replace the jepa members by lagged ones (see lag_jepa)")
     p.add_argument("--no-eyes", nargs=2, dest="results", metavar="RESULT",
                    help="remove the eye data (see drop_eyes): the two result files of stack.py without eyes")
+    p.add_argument("--fusion-c", action="store_true", help="only choose the C of the fusion regressions (see tune_fusion_c)")
     a = p.parse_args(argv)
+    if a.fusion_c:
+        return tune_fusion_c(a)
     if a.results:
         return drop_eyes(a)
     if a.jepa:

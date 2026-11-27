@@ -142,9 +142,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--with", dest="changed", required=True, help="folder of the seed files with the change")
     p.add_argument("--name", required=True, choices=NAMES)
     p.add_argument("--out", required=True)
+    p.add_argument("--lag", type=int, default=LAG, help="with --name lag: the lag the seed files were trained with "
+                                                        "(--fusion-lag of analysis/pretrain_seeds.py)")
     a = p.parse_args(argv)
     settings = {"own": {"mask": MASK, "drop_channels": DROP_CHANNELS},
-                "robust": {"mask": MASK, "drop_channels": DROP_CHANNELS, "p_drop": P_DROP}, "lag": {"lag_s": LAG}}
+                "robust": {"mask": MASK, "drop_channels": DROP_CHANNELS, "p_drop": P_DROP}, "lag": {"lag_s": a.lag}}
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                "settings": settings[a.name], **compare(load(a.base), load(a.changed), a.name)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
