@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import ceiling  # noqa: E402
 
 

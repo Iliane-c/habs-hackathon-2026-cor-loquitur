@@ -1,7 +1,7 @@
 # Model card: rated arousal from brain and body (Cor Loquitur)
 
 HABS Neuro-AI Hackathon 2026 · model delivered for the organisers' held-out participants.
-Every number below comes from `docs/RESULTATS.md` or from the metadata of `model/combined_model.npz`.
+Every number below comes from `docs/RESULTS.md` or from the metadata of `model/combined_model.npz`.
 
 ## In one paragraph
 
@@ -75,12 +75,12 @@ groups, and each group is predicted by models trained on the others.
 | Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
 | Delivered now: the same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
-| Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTATS.md` |
-| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/ceiling.py` |
+| Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
+| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Fifty-three changes were tested this way: a summary in section 8 of `docs/RESULTATS.md`, every result
++0.010 over the previous model). Fifty-three changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
 with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md`.
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
@@ -100,7 +100,7 @@ includes zero; the expected performance stays that of the combined model):
 
 ## What the model reads, and why it stops at 0.57
 
-Three analyses, each with its rule written before the run (`docs/RESULTATS.md`, 23–24 November), rerun
+Three analyses, each with its rule written before the run (`docs/RESULTS.md`, 23–24 November), rerun
 without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the verdicts do not change):
 
 - **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
@@ -129,7 +129,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
   nor any other member is shown to help: left out one at a time, no member changes the score with an
-  interval excluding zero (`analysis/members_loo.py`); the body is the most useful (+0.006 on both series).
+  interval excluding zero (`analysis/experiments/members_loo.py`); the body is the most useful (+0.006 on both series).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).

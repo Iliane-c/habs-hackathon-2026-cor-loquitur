@@ -184,6 +184,7 @@ def test_no_delivered_model_reads_the_eye_data():
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
     import decode
     assert not set(decode.SETS["all"]) & set(decode.EYE_DATA)
     root = Path(__file__).resolve().parents[1] / "model"

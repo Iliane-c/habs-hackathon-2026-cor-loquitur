@@ -1,4 +1,4 @@
-"""Tests of analysis/longer.py: the ensemble of a longer alignment against the delivered one."""
+"""Tests of analysis/experiments/longer.py: the ensemble of a longer alignment against the delivered one."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from longer import load, summarise  # noqa: E402
 
 

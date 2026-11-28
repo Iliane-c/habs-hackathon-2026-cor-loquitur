@@ -1,4 +1,4 @@
-"""Tests of analysis/jepa_lag.py and of the --jepa-lag option of analysis/pretrain_seeds.py: simulated data only."""
+"""Tests of analysis/experiments/jepa_lag.py and of the --jepa-lag option of analysis/representation/pretrain_seeds.py: simulated data only."""
 import sys
 
 import numpy as np
@@ -7,6 +7,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import jepa_lag  # noqa: E402
 import pretrain_seeds  # noqa: E402
 

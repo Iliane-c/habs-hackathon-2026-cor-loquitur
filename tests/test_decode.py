@@ -1,4 +1,4 @@
-"""Tests of analysis/decode.py (leak-free prediction of rated arousal) on simulated trials only."""
+"""Tests of analysis/measures/decode.py (leak-free prediction of rated arousal) on simulated trials only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from decode import (K, SETS, VIDEO, add_target, available, centre, evaluate, fold_auc, fold_ids, permutation_p,  # noqa: E402
                     predict, run, score, splits)
 

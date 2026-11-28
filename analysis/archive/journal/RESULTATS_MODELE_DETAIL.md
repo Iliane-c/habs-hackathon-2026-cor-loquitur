@@ -1,9 +1,9 @@
 # Le modèle multimodal : le journal complet des 44 tests (13 au 25 novembre 2026)
 
-Section 8 de `docs/RESULTATS.md` avant son résumé du 25 novembre 2026, sans aucun changement. Le résumé
-est resté dans `docs/RESULTATS.md` ; le code de ces tests est dans `analysis/archive/analysis/stack_variants.py`.
+Section 8 de `docs/RESULTS.md` avant son résumé du 25 novembre 2026, sans aucun changement. Le résumé
+est resté dans `docs/RESULTS.md` ; le code de ces tests est dans `analysis/archive/analysis/stack_variants.py`.
 Les résultats écrits avant le 25 novembre qui lisaient la pupille ou le regard sont à lire avec la réserve
-de `docs/RESULTATS.md` (les organisateurs ont demandé de ne plus utiliser ces données).
+de `docs/RESULTS.md` (les organisateurs ont demandé de ne plus utiliser ces données).
 
 ## 8. Le modèle multimodal et le modèle livré (exploratoire)
 
@@ -91,7 +91,7 @@ avant dans `analysis/stack.py`, référence : le modèle combiné). Poids choisi
 −0,004 [−0,011 ; +0,003] sur les graines 1 à 5 et −0,001 [−0,008 ; +0,006] sur 6 à 10. Moyenne des
 logits : −0,001 [−0,002 ; −0,000] et +0,000 [−0,001 ; +0,001]. **Aucune règle n'est remplie** ; la
 moyenne simple reste livrée. Explication probable : avec des modèles faibles et corrélés, les poids
-estimés ajoutent du bruit (`docs/ETAT_DE_L_ART.md`, partie 15).
+estimés ajoutent du bruit (`docs/STATE_OF_THE_ART.md`, partie 15).
 
 **Ordre des notes dans le modèle combiné** (20/11, dix-neuvième test, règle écrite avant dans
 `analysis/stack.py`, référence : le modèle combiné). Les régressions de la fusion, du corps et des mesures
@@ -269,7 +269,7 @@ changent, et leurs groupes ne dépendent pas des graines, donc les deux séries 
 pour ce test. **La règle n'est pas remplie** ; le modèle livré reste inchangé.
 
 **Une architecture prédictive à plongements joints (JEPA)** (24/11, quarante-deuxième test, règle écrite
-avant dans `analysis/stack.py`, réglages tirés de la partie 17 de `docs/ETAT_DE_L_ART.md`). Les mêmes
+avant dans `analysis/stack.py`, réglages tirés de la partie 17 de `docs/STATE_OF_THE_ART.md`). Les mêmes
 encodeurs que l'alignement contrastif, entraînés autrement (`analysis/jepa.py`) : pour chaque signal, un
 prédicteur lit la moyenne des plongements des autres signaux de la même fenêtre et prédit le plongement
 d'un encodeur cible, moyenne glissante du sien (0,99 vers 1) ; pas d'exemples négatifs. Aucun

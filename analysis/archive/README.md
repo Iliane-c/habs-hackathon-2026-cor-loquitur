@@ -2,7 +2,7 @@
 
 Scripts of questions that were answered and that neither the delivered model, `analysis/reproduce/`, the
 article nor `stimulus/` needs any more. They are kept as they ran, with their tests, so that every result of
-[`docs/RESULTATS.md`](../../docs/RESULTATS.md) can still be traced to its code.
+[`docs/RESULTS.md`](../../docs/RESULTS.md) can still be traced to its code.
 
 ```bash
 python analysis/archive/analysis/<file>.py --help      # each docstring states its question and its rule
@@ -10,7 +10,7 @@ python -m pytest analysis/archive/tests                # their tests (not in the
 ```
 
 `journal/` holds the work notes written along the project (in French): the decisions as they were taken,
-before `docs/RESULTATS.md` recorded them, and the full text of two parts that `docs/` now sums up:
+before `docs/RESULTS.md` recorded them, and the full text of two parts that `docs/` now sums up:
 the 44 tests of the model (`RESULTATS_MODELE_DETAIL.md`) and the literature behind them
 (`ETAT_DE_L_ART_MODELE_DETAIL.md`).
 

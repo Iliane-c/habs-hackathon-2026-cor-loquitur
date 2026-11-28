@@ -1,4 +1,4 @@
-"""Tests of analysis/respiration.py (respiration as a confound of H1 and H3) on simulated trials only."""
+"""Tests of analysis/measures/respiration.py (respiration as a confound of H1 and H3) on simulated trials only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from respiration import RESP, add_respiration, load_peripheral, resp_arousal, with_without  # noqa: E402
 from test_confirm import simulate_trials, write_session  # noqa: E402
 

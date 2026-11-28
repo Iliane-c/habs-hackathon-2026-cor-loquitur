@@ -1,4 +1,4 @@
-"""Tests of analysis/jepa.py: simulated windows only."""
+"""Tests of analysis/representation/jepa.py: simulated windows only."""
 import sys
 
 import numpy as np
@@ -7,6 +7,7 @@ import torch
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import jepa  # noqa: E402
 from fusion import MODALITIES  # noqa: E402
 

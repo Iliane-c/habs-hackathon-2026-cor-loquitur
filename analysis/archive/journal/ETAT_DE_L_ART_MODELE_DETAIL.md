@@ -1,7 +1,7 @@
 # État de l'art du modèle multimodal : le texte complet (12 au 24 novembre 2026)
 
-Parties 10 à 17 de `docs/ETAT_DE_L_ART.md` avant leur résumé du 25 novembre 2026, sans aucun changement.
-Le résumé, en un tableau, est resté dans `docs/ETAT_DE_L_ART.md` (partie 10) avec la liste des références.
+Parties 10 à 17 de `docs/STATE_OF_THE_ART.md` avant leur résumé du 25 novembre 2026, sans aucun changement.
+Le résumé, en un tableau, est resté dans `docs/STATE_OF_THE_ART.md` (partie 10) avec la liste des références.
 
 ## 10. Aligner le cerveau et le corps par apprentissage contrastif
 

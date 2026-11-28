@@ -1,4 +1,4 @@
-"""Tests of analysis/heart_encoder.py: simulated data only, a stand-in for the pre-trained encoder (no weights read)."""
+"""Tests of analysis/representation/heart_encoder.py: simulated data only, a stand-in for the pre-trained encoder (no weights read)."""
 import sys
 from types import SimpleNamespace
 
@@ -10,6 +10,7 @@ from conftest import ROOT, synthetic_ecg
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from fusion import MODALITIES, all_windows  # noqa: E402
 from heart_encoder import (FS, OFFSETS, SEGMENT, SIZE, attach, compare, dense_with, embed_trace, heart_windows, prepare,  # noqa: E402

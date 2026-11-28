@@ -1,4 +1,4 @@
-"""Tests of analysis/align.py: contrastive alignment of the EEG and the heart, and its controls."""
+"""Tests of analysis/representation/align.py: contrastive alignment of the EEG and the heart, and its controls."""
 import json
 import sys
 
@@ -10,6 +10,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from align import (BODY_FS, CONFIGS, W, heart_series, main, other_person_auc, pair_auc, residualise,  # noqa: E402
                    resp_regressors, run, summarise)
 

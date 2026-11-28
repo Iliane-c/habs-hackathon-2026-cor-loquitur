@@ -1,12 +1,12 @@
 """The last fallback (heart and skin): each signal centred within its participant, then a logistic regression.
 
-It is the model evaluated by analysis/decode.py under the protocol `personal`, fitted once on all
+It is the model evaluated by analysis/measures/decode.py under the protocol `personal`, fitted once on all
 the training trials: same target (is the video rated above the participant's own median
 arousal?), same z-scoring within each participant (no rating used), same logistic regression
 (C = 1, balanced class weights) after a standard scaling. Physiology only: the video is not used
 (decision of 12 November 2026), so the score says what the body tells, not what the video is.
 
-Rule for the signals, written on 12 November 2026 before the full pass of analysis/decode.py:
+Rule for the signals, written on 12 November 2026 before the full pass of analysis/measures/decode.py:
 among the sets of signals evaluated there, the one with the highest balanced accuracy for the
 logistic model on whole participants left out (split `participants`, the situation of the
 organisers' held-out participants); a set within half a point of the best is preferred when it
@@ -28,6 +28,7 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from decode import centre  # noqa: E402
 
 MODEL_FILE = ROOT / "model" / "arousal_model.json"
@@ -37,7 +38,7 @@ ID = ("participant_id", "day", "start_marker", "video")
 
 
 def choose(decode: dict, scheme: str = SCHEME, tie: float = TIE) -> dict:
-    """The set of signals given by the rule, from the results of analysis/decode.py."""
+    """The set of signals given by the rule, from the results of analysis/measures/decode.py."""
     scores = {name: r[scheme]["logistic"]["balanced_accuracy"] for name, r in decode["own"].items()}
     best = max(scores, key=scores.get)
     close = [name for name, s in scores.items() if scores[best] - s < tie]

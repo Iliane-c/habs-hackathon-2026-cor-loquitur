@@ -1,4 +1,4 @@
-"""Tests of analysis/ranking.py: a regression on the order of the ratings."""
+"""Tests of analysis/representation/ranking.py: a regression on the order of the ratings."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from fusion import _logistic  # noqa: E402
 from ranking import pairs, probe, rank_scores, summarise  # noqa: E402

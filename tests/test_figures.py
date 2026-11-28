@@ -1,4 +1,4 @@
-"""Tests of analysis/figures.py on made-up result files; no data needed."""
+"""Tests of analysis/experiments/figures.py on made-up result files; no data needed."""
 import json
 import sys
 
@@ -7,6 +7,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from figures import MODEL_FILES, _first, effect_rows, main, model_rows, prediction_rows  # noqa: E402
 
 

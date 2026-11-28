@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import readability  # noqa: E402
 
 

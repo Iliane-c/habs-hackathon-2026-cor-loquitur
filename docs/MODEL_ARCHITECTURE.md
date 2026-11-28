@@ -27,7 +27,7 @@ Two kinds of input, both taken from the recordings of the session:
 
 | Input | Content | Code |
 |---|---|---|
-| **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/inputs.py` (`trial_windows`), `model/fusion.py` |
+| **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/representation/inputs.py` (`trial_windows`), `model/fusion.py` |
 | **Per-trial measures** | 19 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, plus the place of the trial in the session | `extraction/extra.py`, `model/combined.py` (`place`) |
 
 All inputs are centred within the person or within the session, from the recording alone. The model uses
@@ -73,7 +73,7 @@ others, with small convolutional encoders instead of Vision Transformers.
    predicted from the mean of the vectors of the others, and the target is a smoothed copy of the encoder
    (exponential moving average). There are no negative examples, and no ratings.
 2. **The lag.** Heart, breathing and skin are read **6 s after** the EEG, in training as in prediction, to
-   follow the slow response of the body (`analysis/inputs.py`, `lagged_windows`).
+   follow the slow response of the body (`analysis/representation/inputs.py`, `lagged_windows`).
 3. **The regression**, weighted the same way, over five copies.
 
 This member was delivered by the author's decision, without meeting the project's rule (see below).
@@ -143,14 +143,14 @@ the rule: alignment on more recordings, the mean of five seeds, and the combined
 of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
 the predictive member, the 6 s lag, the choice of C) were delivered by the author's decision, without showing a
 gain: their intervals contain zero. They are listed with their differences in `model/MODEL_CARD.md`, and
-all tests in section 8 of [`docs/RESULTATS.md`](RESULTATS.md).
+all tests in section 8 of [`docs/RESULTS.md`](RESULTS.md).
 
 ## Where each part lives in the code
 
 | Part | File |
 |---|---|
 | Platform entry point | `process.py` → `model/predict.py` |
-| Windows, lag | `analysis/inputs.py` |
+| Windows, lag | `analysis/representation/inputs.py` |
 | Fusion encoders (prediction in numpy, without torch) | `model/fusion.py` |
 | Pre-trained body encoders | `model/body.py`, `model/third_party/mantis` |
 | Combination, smoothing, recentring | `model/combined.py` |

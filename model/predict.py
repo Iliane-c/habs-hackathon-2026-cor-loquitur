@@ -3,7 +3,7 @@
 For every session of these participants (or of the participants given in COR_PREDICT_PIDS, or
 `predict_pids` in analysis/config/run.json), the signals of the model are measured with the code that
 produced the training tables (extraction.extract and extraction.peripheral, with the rules of
-analysis/multimodal.py), then model/model.py gives each trial the probability of being rated
+analysis/measures/multimodal.py), then model/model.py gives each trial the probability of being rated
 above the participant's own median arousal. When model/fusion_model.npz exists, the multimodal
 model of model/fusion.py (EEG, heart, respiration, skin) answers instead for every trial whose
 window it can use; the two-signal model stays the fallback. When that file also holds a regression
@@ -12,7 +12,7 @@ extraction.extra) are computed too, and a trial that has them all gets the mean 
 session that cannot be read is listed in failed.tsv and its trials get the trivial answer 0.5. A
 session whose extra measures cannot be computed keeps the answer without them. No rating is read.
 
-Since 19 November 2026 (rule of analysis/stack.py), when model/combined_model.npz sits next to the
+Since 19 November 2026 (rule of analysis/representation/stack.py), when model/combined_model.npz sits next to the
 multimodal file, the combined model of model/combined.py answers first: the multimodal model, the
 same alignment over the body read by the pre-trained encoders (model/body.py, weights downloaded
 from Hugging Face at run time), the regression and the trees on the measures, averaged, then shifted
@@ -40,6 +40,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT / "docs" / "starter_kit" / "starting_notebooks"))
 from extraction.extra import extra_session  # noqa: E402
 from extraction.extract import extract_session, log_failure, read_labels  # noqa: E402

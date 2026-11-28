@@ -84,7 +84,7 @@ conductance and breathing follow the clip's part; no signal follows the person's
 the clip's part five times more than the person's. Brain-heart coupling (H3), by contrast, is personal:
 it vanishes when one person's brain is paired with another viewer's heart (figure 2). Yet trials where
 brain and heart move together do not carry a higher person's part: an equivalence test bounds that link
-below r = 0.03, half of what the model reads (exploratory, `analysis/coupling_equivalence.py`).*
+below r = 0.03, half of what the model reads (exploratory, `analysis/hypotheses/coupling_equivalence.py`).*
 
 The same function splits the ratings everywhere (`clip_part`, `stimulus/targets.py`); its two definitions,
 the clip's mean among the exploration viewers or among the other confirmation viewers, agree at
@@ -125,8 +125,9 @@ r = 0.96.
 | The findings, their figures, and the commands that rerun them | [`analysis/reproduce/README.md`](analysis/reproduce/README.md) |
 | The model delivered for the held-out participants | [`model/MODEL_CARD.md`](model/MODEL_CARD.md) |
 | How much of arousal the clip itself sets | [`stimulus/README.md`](stimulus/README.md) |
-| Every result with its rule (in French) | [`docs/RESULTATS.md`](docs/RESULTATS.md) |
-| The project told as one story, for the article and the video (in French) | [`docs/FIL_ROUGE.md`](docs/FIL_ROUGE.md) |
+| Every result with its rule | [`docs/RESULTS.md`](docs/RESULTS.md) |
+| The project told as one story, for the article and the video | [`docs/THREAD.md`](docs/THREAD.md) |
+| How the delivered model is built, with its diagram | [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 
 ## Repository layout
 
@@ -135,12 +136,18 @@ process.py      entry point for the HABS platform (calls model/predict.py)
 model/          the delivered arousal model, its training scripts and its model card
 extraction/     reads the recordings: BDF files, trials, 1/f fits, heart, cardiac cleaning, batches
 analysis/       one file per question, indexed in analysis/README.md
+  representation/  the learned encoders of the model: alignment, predictive member, pre-trained body
+  measures/     per-trial measures, the leak-free decoding and the session shift
+  hypotheses/   H1 to H3, the replication on FACED, the brain-heart coupling
+  readout/      what the model reads: ceiling, clip's part and person's part, crowd
+  experiments/  the last tests of the model (27 November), one file each
   reproduce/    four scripts and four figures for the main findings (H1 to H3, the model, the two parts)
   config/       frozen split, settings and cleaning subset (do not edit)
   archive/      closed questions and the work notes, kept so every result stays traceable
 stimulus/       the stimulus module: what in a clip carries its arousal
 tests/          tests of everything above (python -m pytest)
-docs/           RESULTATS.md (every result), ETAT_DE_L_ART.md (literature), FIL_ROUGE.md (the story), in French
+docs/           RESULTS.md (every result), STATE_OF_THE_ART.md (literature), THREAD.md (the story),
+                MODEL_ARCHITECTURE.md (the delivered model)
   starter_kit/  from the organisers: guidelines, dataset paper and description, platform guide,
                 a sample recording (P001, day 1) and starting notebooks
 ```
@@ -180,7 +187,7 @@ The model's findings and the files they need: [`analysis/reproduce/README.md`](a
 - The per-trial EEG exponent is noisy (split-half reliability about 0.24), which weakens any
   per-trial link; the H1 effect is small enough that a failed replication is not surprising.
 - H3 is not controlled for muscle tension. In an exploratory test of brain-heart coupling, removing
-  the EMG removed most of the coupling (`docs/RESULTATS.md`, section 6).
+  the EMG removed most of the coupling (`docs/RESULTS.md`, section 6).
 - Cardiac cleaning also removes brain activity locked to the heartbeat; it was applied to a subset of
   30 participants.
 - The body's link with the clip may partly come from its light and sound, to which the heart and skin
@@ -198,7 +205,7 @@ A hypothesis, not a result: the person's part likely comes from their own histor
 - **Next**: measure that history (traits, heartbeat detection, each clip's familiarity and memories); the
   data hold only age and gender. About half of the person's part is also rating noise.
 
-Sources and links: [`docs/ETAT_DE_L_ART.md`](docs/ETAT_DE_L_ART.md), section 12.
+Sources and links: [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md), section 12.
 
 ## Data and ethics
 

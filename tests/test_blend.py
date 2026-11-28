@@ -1,4 +1,4 @@
-"""Tests of analysis/blend.py: the delivered ensemble averaged with the model of the per-trial measures."""
+"""Tests of analysis/representation/blend.py: the delivered ensemble averaged with the model of the per-trial measures."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from blend import folds, out_of_fold, scored_measures, summarise  # noqa: E402
 from test_fusion import table  # noqa: E402

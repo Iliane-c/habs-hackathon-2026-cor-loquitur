@@ -1,4 +1,4 @@
-"""Tests of the schedule of the alignment (fusion.train_encoders with `schedule`, analysis/negatives.py)."""
+"""Tests of the schedule of the alignment (fusion.train_encoders with `schedule`, analysis/representation/negatives.py)."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import negatives  # noqa: E402
 import pretrain  # noqa: E402
 from fusion import MODALITIES, WARMUP, train_encoders, warmup_cosine  # noqa: E402

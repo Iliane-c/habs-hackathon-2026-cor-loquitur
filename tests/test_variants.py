@@ -1,4 +1,4 @@
-"""Tests of analysis/variants.py: three more changes of the alignment, simulated data only."""
+"""Tests of analysis/representation/variants.py: three more changes of the alignment, simulated data only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from fusion import MODALITIES, all_windows  # noqa: E402
 from inputs import BODY_FS  # noqa: E402

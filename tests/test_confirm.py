@@ -1,4 +1,4 @@
-"""Tests of analysis/confirm.py (H1 and H2 mixed models) on simulated trials only."""
+"""Tests of analysis/hypotheses/confirm.py (H1 and H2 mixed models) on simulated trials only."""
 import json
 import sys
 import warnings
@@ -12,6 +12,7 @@ from statsmodels.tools.sm_exceptions import ConvergenceWarning
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 from confirm import (add_centred, bayes_factor_bic, coverage, cross_pair_null, donor_sampler,  # noqa: E402
                      fit_h1, fit_h2, fit_h3, h2_rule, h3_rule, hr_plausible, load_trials, session_leak)

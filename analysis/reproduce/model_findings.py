@@ -7,16 +7,16 @@ It needs the per-trial tables and the seed files (see analysis/reproduce/README.
 out/reproduce/ (git-ignored, aggregate values only):
 
   score.json, score_new.json   balanced accuracy of the delivered model and of its five members, on
-                               participants never seen in training (analysis/stack.py), seeds 1-5 and 6-10
+                               participants never seen in training (analysis/representation/stack.py), seeds 1-5 and 6-10
                                (under "jepa_models"; "jepa" is the delivered mean of five)
 
 The three analyses below read the mean of the first four members (0.570 and 0.572; since the eye data
 was withdrawn, the fifth, jepa, lowers the score, see model/MODEL_CARD.md):
   readability.json             is the readability of a participant stable across days?
-                               (analysis/readability.py, with its replication on the exploration participants)
-  ceiling.json                 how much of a rating is predictable at all (analysis/ceiling.py)
+                               (analysis/readout/readability.py, with its replication on the exploration participants)
+  ceiling.json                 how much of a rating is predictable at all (analysis/readout/ceiling.py)
   components.json              does the body read the arousal shared by everyone or the personal deviation?
-                               (analysis/components.py)
+                               (analysis/readout/components.py)
 
 Each analysis states its rule, written before its first run, in its own docstring.
 """
@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT))
 
 import ceiling  # noqa: E402

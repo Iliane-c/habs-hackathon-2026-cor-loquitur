@@ -1,4 +1,4 @@
-"""Tests of analysis/fusion.py: the multimodal model and its paired comparison with the delivered one."""
+"""Tests of analysis/representation/fusion.py: the multimodal model and its paired comparison with the delivered one."""
 import sys
 
 import numpy as np
@@ -9,6 +9,7 @@ from conftest import ROOT
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from fusion import (BODY_FS, DIM, MODALITIES, POST, PRE, centre_rows, loo_loss, paired_difference, run,  # noqa: E402
                     trial_windows)
 

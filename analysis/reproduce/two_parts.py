@@ -9,7 +9,7 @@ This script, written on 25 November 2026 before its run, puts three things side 
 
   agreement  the two definitions of the clip's part the project uses (stimulus/targets.py): EXPLORATION,
              the clip's mean among the exploration raters (Q3), and OTHERS, among the other confirmation
-             participants (analysis/components.py). Pearson correlation of the two, each centred within
+             participants (analysis/readout/components.py). Pearson correlation of the two, each centred within
              the participant, on the scored confirmation trials. Descriptive.
   q3         Q3 itself, rerun as registered: the steps of `python -m stimulus personal --sessions ...`
              (stimulus/cli.run_personal, default settings of analysis/config/stimulus_v1.json), called directly
@@ -33,6 +33,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT))
 
 from stimulus import personal, targets  # noqa: E402

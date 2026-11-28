@@ -1,4 +1,4 @@
-"""Tests of analysis/multiplicity.py (inventory of tests, Holm, type S and M errors); no data needed."""
+"""Tests of analysis/hypotheses/multiplicity.py (inventory of tests, Holm, type S and M errors); no data needed."""
 import sys
 
 import numpy as np
@@ -7,6 +7,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from multiplicity import FILES, collect, design, holm, load, table, type_sm  # noqa: E402
 
 

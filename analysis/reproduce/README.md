@@ -4,7 +4,7 @@
 (EEG, heart, breathing, skin; never the eyes, never the video)? And if it stops at a modest score, why?
 
 **Answer, in four findings** (every rule written before its first run; details in
-[`docs/RESULTATS.md`](../../docs/RESULTATS.md), the model in [`model/MODEL_CARD.md`](../../model/MODEL_CARD.md)):
+[`docs/RESULTS.md`](../../docs/RESULTS.md), the model in [`model/MODEL_CARD.md`](../../model/MODEL_CARD.md)):
 
 1. **Score.** The delivered model reaches a balanced accuracy of **0.567** (seeds 1–5) and **0.565**
    (seeds 6–10) on participants never seen in training; chance is 0.5. This is in line with
@@ -39,7 +39,7 @@ rating after the fact; it is never a model input.*
 ## The hypotheses H1 to H3
 
 Frozen on 11 November 2026 and tested once on the 253 confirmation participants
-(`analysis/confirm.py`); H1 then tested again, exploratory, on FACED (`analysis/faced.py`; Chen et al.
+(`analysis/hypotheses/confirm.py`); H1 then tested again, exploratory, on FACED (`analysis/hypotheses/faced.py`; Chen et al.
 2023, *Scientific Data* 10, 740).
 
 ![H1 and its cardiac controls, the replication on FACED, and H3 against its null](figures/hypotheses.png)
@@ -76,7 +76,7 @@ python analysis/reproduce/figures.py            # the four figures, from out/rep
 ```
 
 `hypotheses.py` reruns the confirmatory models with the frozen settings and 200 permutations (seed 0);
-the replication needs the FACED tables of `python analysis/faced.py extract --data <BIDS copy of FACED>
+the replication needs the FACED tables of `python analysis/hypotheses/faced.py extract --data <BIDS copy of FACED>
 --out out/faced`, and is skipped without them.
 
 `model_findings.py` runs four analyses, each a documented file of `analysis/`:
@@ -101,30 +101,30 @@ python -m extraction.batch --split analysis/config/split_v1.json --subset explor
 # 2. the frozen pre-trained encoders: HuBERT-ECG (CC BY-NC 4.0) and Mantis (Apache-2.0)
 hf download Edoardo-BS/hubert-ecg-base --local-dir out/hubert_ecg
 hf download paris-noah/Mantis-8M --local-dir out/mantis
-python analysis/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
-python analysis/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
+python analysis/representation/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
+python analysis/representation/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
 
 # 3. the seed files: the model trained five times on groups of participants, keeping its out-of-fold
 #    probabilities and embeddings (seeds 1-5, then 6-10 for the replication)
 C="--sessions out/confirmation --extra out/exploration_v2 --split analysis/config/split_v1.json"
 B="--heart-encoder out/ecg_emb --body-encoder out/mantis --cross-session"
-python analysis/pretrain_seeds.py $C --embeddings --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_gpu.json
-python analysis/pretrain_seeds.py $C --embeddings --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_gpu_new.json
-python analysis/pretrain_seeds.py $C $B --embeddings --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_combined_emb.json
-python analysis/pretrain_seeds.py $C $B --embeddings --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_combined_emb_new.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_gpu.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_gpu_new.json
+python analysis/representation/pretrain_seeds.py $C $B --embeddings --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_combined_emb.json
+python analysis/representation/pretrain_seeds.py $C $B --embeddings --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_combined_emb_new.json
 # the fifth member: encoders trained by joint-embedding prediction, 160 epochs
-python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160.json
-python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_new.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_new.json
 # the fifth member as delivered since 27 November, the body read 6 s after the brain; the findings above
 # were computed on 25 November with the JEPA without lag (model_findings.py --jepa/--jepa-new take either)
-python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160_lag6.json
-python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_lag6_new.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160_lag6.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_lag6_new.json
 # the same, also embedding the exploration participants (replication of finding 4)
-python analysis/pretrain_seeds.py $C --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_fusion.json
-python analysis/pretrain_seeds.py $C $B --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_body.json
+python analysis/representation/pretrain_seeds.py $C --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_fusion.json
+python analysis/representation/pretrain_seeds.py $C $B --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_body.json
 ```
 
-The figure's video reference is read from `out/confirmation/decode.json` (`python analysis/decode.py
+The figure's video reference is read from `out/confirmation/decode.json` (`python analysis/measures/decode.py
 --sessions out/confirmation --split analysis/config/split_v1.json --out out/confirmation/decode.json`); without
 that file, the documented value 0.697 is drawn.
 

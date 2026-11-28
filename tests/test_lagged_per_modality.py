@@ -7,6 +7,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain_seeds  # noqa: E402
 import variants  # noqa: E402
 from inputs import BODY_FS  # noqa: E402

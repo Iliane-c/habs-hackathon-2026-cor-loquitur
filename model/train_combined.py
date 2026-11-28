@@ -4,20 +4,20 @@
         --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg
         --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
 
-Decision of 19 November 2026: the combined candidate of analysis/stack.py met its rule, written before
+Decision of 19 November 2026: the combined candidate of analysis/representation/stack.py met its rule, written before
 its run (combined minus the delivered blend positive with an interval excluding zero on seeds 1 to 5 AND
 on seeds 6 to 10). The script refuses to run unless both result files say so.
 
 It is trained as it was tested, now on every training participant of the confirmation set:
   fusion   five members (seeds 1 to 5), aligned on the windows taken every 5 s through the recordings
            of the training participants and of the exploration participants (no rating read), then the
-           two-class regression on the embeddings of the rated trials (fusion_pre of analysis/pretrain.py);
+           two-class regression on the embeddings of the rated trials (fusion_pre of analysis/representation/pretrain.py);
   body     the same with the heart read by HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328,
            CC BY-NC 4.0) and the respiration and the skin by Mantis (Feofanov et al. 2025, arXiv:2502.15637,
            Apache-2.0), both frozen, and the negatives from every session except the same video;
   logistic the regression on the 24 per-trial measures (model/model.fit), as `blend` of the delivered file;
-  boosting gradient-boosted trees on the same measures, centred within the participant (analysis/decode.py).
-The expected performance stored is that of analysis/stack.py on seeds 1 to 5 (cross-validated). No
+  boosting gradient-boosted trees on the same measures, centred within the participant (analysis/measures/decode.py).
+The expected performance stored is that of analysis/representation/stack.py on seeds 1 to 5 (cross-validated). No
 dress rehearsal is run: the combined model was scored on participants left out of training only by
 that cross-validation. The weights of the pre-trained encoders are not in the files.
 """
@@ -31,6 +31,7 @@ from typing import Sequence
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 import decode  # noqa: E402
 from align import DEVICE, load_session  # noqa: E402
@@ -53,10 +54,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--sessions", required=True)
     p.add_argument("--split", required=True)
     p.add_argument("--extra", required=True)
-    p.add_argument("--heart-encoder", required=True, help="folder of the embeddings of analysis/heart_encoder.py")
+    p.add_argument("--heart-encoder", required=True, help="folder of the embeddings of analysis/representation/heart_encoder.py")
     p.add_argument("--heart-weights", help="folder of the HuBERT-ECG weights (only recorded in meta)")
     p.add_argument("--body-encoder", required=True, help="folder of the Mantis weights")
-    p.add_argument("--rule", nargs=2, required=True, help="the two result files of analysis/stack.py --session-shift")
+    p.add_argument("--rule", nargs=2, required=True, help="the two result files of analysis/representation/stack.py --session-shift")
     p.add_argument("--out", default=str(combined.MODEL_FILE))
     p.add_argument("--boosting-out", default=str(combined.BOOSTING_FILE))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
@@ -64,7 +65,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     rule = [json.loads(Path(f).read_text(encoding="utf-8")) for f in a.rule]
     if not all(r.get("status") == "complete" and r.get("candidate") == "combined" and r["rule"]["passes_on_these_seeds"]
                for r in rule):
-        raise SystemExit("the rule of analysis/stack.py does not ask for the combined model")
+        raise SystemExit("the rule of analysis/representation/stack.py does not ask for the combined model")
     import body_encoders
     import heart_encoder
     folder = Path(a.sessions) / "sessions"
@@ -101,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     r = rule[0]
     lg = fusion_members[0][1]
     meta = {"model": "combined", "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
-            "decision": "delivered on 19 November 2026 by the rule of analysis/stack.py (--session-shift)",
+            "decision": "delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift)",
             "member_seeds": list(SEEDS), "uses_video": False,
             "target": "video rated above the participant's own median arousal",
             "models": ["fusion", "body", "logistic", "boosting"], "then": "shift by the median of the session",

@@ -7,14 +7,14 @@ Figure 4 passes each reader of arousal, the six signals of Q3 and the delivered 
 regression on the clip's part and the person's part (analysis/reproduce/two_parts.py, stimulus/personal.py).
 
 Figure 3 shows H1 and its two cardiac controls, the replication of H1 on FACED in standardised units,
-and the H3 slope against its 200 "same video, other person" permutations (analysis/confirm.py,
-analysis/faced.py).
+and the H3 slope against its 200 "same video, other person" permutations (analysis/hypotheses/confirm.py,
+analysis/hypotheses/faced.py).
 
 Figure 1 places the delivered model and its five members between chance and the two references:
-the video identity (out/confirmation/decode.json, analysis/decode.py; never a model input) and the
-ceiling of a perfect predictor of the reliable part of a rating (analysis/ceiling.py). Figure 2 shows
+the video identity (out/confirmation/decode.json, analysis/measures/decode.py; never a model input) and the
+ceiling of a perfect predictor of the reliable part of a rating (analysis/readout/ceiling.py). Figure 2 shows
 how the model's prediction correlates with the clip's part and with the person's part of arousal
-(analysis/components.py). Both draw the first five training seeds only, without naming them, to keep the
+(analysis/readout/components.py). Both draw the first five training seeds only, without naming them, to keep the
 figures simple; seeds 6 to 10, used to check every change, stay in the result files. Only aggregate
 values are drawn.
 """
@@ -29,7 +29,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-VIDEO_DOCUMENTED = {"balanced_accuracy": 0.697, "ci": [0.683, 0.710]}   # docs/RESULTATS.md, section 7
+VIDEO_DOCUMENTED = {"balanced_accuracy": 0.697, "ci": [0.683, 0.710]}   # docs/RESULTS.md, section 7
 
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 BLUE, ORANGE = "#2a78d6", "#eb6834"      # categorical slots 1 and 2 of the validated reference palette
