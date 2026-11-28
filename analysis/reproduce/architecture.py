@@ -1,4 +1,4 @@
-"""Draw the architecture of the delivered arousal model (docs/ARCHITECTURE_DU_MODELE.md).
+"""Draw the architecture of the delivered arousal model (docs/MODEL_ARCHITECTURE.md).
 
     python analysis/reproduce/architecture.py      # writes figures/architecture.png and architecture_compact.png
 
