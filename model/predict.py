@@ -163,10 +163,12 @@ def body_session(encoders: dict, data_dir: Path, pid: str, day: int, s: dict, wi
 
 
 def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windows: dict,
-                     moved: Sequence[dict] = (), body_moved: Sequence[dict] = ()) -> np.ndarray:
+                     moved: Sequence[dict] = (), body_moved: Sequence[dict] = (),
+                     jepa_windows: dict | None = None) -> np.ndarray:
     """Probability of the combined model for every row of `table`; NaN for the rows of a session without
     its windows (model/combined.py; `body_windows` as `windows`, with the body read by model/body.py).
-    `moved`, `body_moved`: one dict like `windows` per shift of fusion.PEAK_END_SHIFTS (empty: no peak-end)."""
+    `moved`, `body_moved`: one dict like `windows` per shift of fusion.PEAK_END_SHIFTS (empty: no peak-end).
+    `jepa_windows`: like `windows`, with the body read after the brain, for a `jepa` with a lag."""
     win, usable = assemble(table, windows)
     body_win, _ = assemble(table, body_windows)
     key = list(zip(table.participant_id, table.day))
@@ -176,7 +178,8 @@ def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windo
     t = table.assign(session=[f"{p}_day-{d}" for p, d in key])
     mv = [assemble(table, w)[0] for w in moved] if moved and body_moved else None
     bmv = [assemble(table, w)[0] for w in body_moved] if mv else None
-    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine, mv, bmv)
+    jw = assemble(table, jepa_windows)[0] if jepa_windows else None
+    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine, mv, bmv, jw)
     return np.where(mine, p, np.nan)
 
 
@@ -199,7 +202,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     blend = multimodal["meta"].get("blend") if multimodal else None
     features = list(dict.fromkeys([*m["features"], *(blend["features"] if blend else [])]))
     windows, fusion_failed, measures_failed = {}, [], []
-    body_windows, combined_failed = {}, []
+    body_windows, combined_failed, jepa_windows = {}, [], {}
     moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     body_moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     settings_file = ROOT / "analysis" / "config" / "settings_v1.json"
@@ -259,6 +262,9 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                                   onsets + d))
             got = body_session(encoders, data_dir, pid, day, s, w, onsets, pairs)
             body_windows[(pid, day)] = (markers, got[0], ok)
+            lag = stack["meta"].get("jepa", {}).get("lag_s", 0)
+            if lag:                                   # the jepa reads the body lag s after the brain
+                jepa_windows[(pid, day)] = (markers, fusion.lagged_windows(s, onsets, lag)[0], ok)
             for d, (wd, _), bd in zip(fusion.PEAK_END_SHIFTS, pairs, got[2] if pairs else []):
                 moved[d][(pid, day)] = (markers, wd, ok)
                 body_moved[d][(pid, day)] = (markers, bd, ok)
@@ -295,7 +301,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
         if stack is not None and body_windows:
             q = combined_answers(stack, table.assign(onset=onset), windows, body_windows,
                                  [moved[d] for d in fusion.PEAK_END_SHIFTS if moved[d]],
-                                 [body_moved[d] for d in fusion.PEAK_END_SHIFTS if body_moved[d]])
+                                 [body_moved[d] for d in fusion.PEAK_END_SHIFTS if body_moved[d]], jepa_windows)
             done = np.isfinite(q)
             pred["p_high_arousal"] = np.where(done, q, pred.p_high_arousal.to_numpy(float))
             pred["model"] = np.where(done, "combined", pred.model.to_numpy())

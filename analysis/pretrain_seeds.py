@@ -42,6 +42,12 @@ are trained in those layers instead.
 negatives; --schedule trains it with a warmup, a cosine and a stronger weight decay. analysis/negatives.py
 compares both, with the choice made in an inner loop.
 
+--jepa --jepa-lag N trains the JEPA with the body windows N s after the brain window (analysis/variants.py,
+`lagged`), in the training and at prediction; analysis/jepa_lag.py compares.
+
+--jepa --jepa-regulariser vicreg|sigreg trains the JEPA with a term against collapse at every step
+(analysis/jepa.py); analysis/jepa_reg.py compares.
+
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
 """
@@ -135,12 +141,27 @@ def main(argv: Sequence[str] | None = None) -> None:
                                                         "predictive objective of analysis/jepa.py (forty-second test)")
     p.add_argument("--jepa-variance", action="store_true", help="with --jepa: VICReg's variance term added (the fallback)")
     p.add_argument("--hybrid", action="store_true", help="with --jepa: the contrastive loss of fusion added (forty-fourth test)")
+    p.add_argument("--jepa-regulariser", choices=("vicreg", "sigreg"), help="with --jepa: a term against collapse at "
+                                                                            "every step (forty-sixth test, analysis/jepa_reg.py)")
+    p.add_argument("--fusion-lag", type=int, default=0, help="with --variant lag: this lag in s instead of "
+                                                             "analysis/variants.py LAG (fiftieth test, 6 s)")
+    p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa: the body read this many seconds after the brain, "
+                                                           "in the JEPA and at prediction (forty-fifth test, analysis/jepa_lag.py)")
+    p.add_argument("--jepa-lags", nargs=3, metavar="MODALITY=S", help="with --jepa: one lag per body modality, "
+                   "heart=S resp=S eda=S (forty-ninth test, analysis/jepa_lag_body.py)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
+    assert not a.fusion_lag or a.variant == "lag", "--fusion-lag goes with --variant lag"
+    if a.jepa_lags:
+        lags = {k: int(v) for k, v in (item.split("=", 1) for item in a.jepa_lags)}
+        assert set(lags) == {"heart", "resp", "eda"} and not a.jepa_lag, "--jepa-lags: heart=S resp=S eda=S, without --jepa-lag"
+        a.jepa_lag = lags
     assert not a.jepa or (a.embeddings and not (a.variant or a.heart_encoder or a.body_encoder or a.isc or a.sigmoid
                                                  or a.cross_session or a.schedule or a.exclude_overlap or a.pre_external)),         "--jepa goes with --embeddings alone"
     assert not a.jepa_variance or a.jepa, "--jepa-variance needs --jepa"
     assert not a.hybrid or a.jepa, "--hybrid needs --jepa"
+    assert not a.jepa_lag or (a.jepa and not a.hybrid and not a.jepa_variance), "--jepa-lag goes with --jepa alone"
+    assert not a.jepa_regulariser or (a.jepa and not (a.hybrid or a.jepa_variance or a.jepa_lag)),         "--jepa-regulariser goes with --jepa alone"
     assert not a.body_encoder or not a.variant, "--body-encoder does not go with --variant"
     assert not a.heart_tuned or (a.heart_encoder and a.weights and not a.variant), "--heart-tuned needs --heart-encoder and --weights"
     assert not a.lora or (a.heart_tuned and a.body_encoder), "--lora needs --heart-tuned and --body-encoder"
@@ -162,7 +183,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             return variants.train_variant(data, epochs, rng, a.variant)
     if a.jepa:
         import jepa
-        trainer = jepa.trainer(variance=a.jepa_variance, hybrid=a.hybrid)
+        trainer = jepa.trainer(variance=a.jepa_variance, hybrid=a.hybrid, regulariser=a.jepa_regulariser)
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
@@ -216,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          exclude_overlap=a.exclude_overlap, schedule=a.schedule,
                          cross_session=a.cross_session, sigmoid=a.sigmoid,
                          pre_external=pre_external, keep_views=a.peak_views, tta=(-2, 2, 4, 6) if a.peak_views else (2, 4) if a.peak_end else (-2, -1, 1, 2) if a.tta else (), peak_end=a.peak_end, transductive=a.transductive, labelled=labelled,
-                         lag=variants.LAG if a.variant == "lag" else 0, pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
+                         lag=a.jepa_lag or ((a.fusion_lag or variants.LAG) if a.variant == "lag" else 0), pretrained_heart=("body_tuned" if a.heart_tuned and a.body_encoder else "tuned" if a.heart_tuned else
                                            "body" if a.body_encoder and a.heart_encoder else
                                            "general" if a.body_encoder else bool(a.heart_encoder)))
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:

@@ -62,15 +62,37 @@ def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
     return w / w.mean() if w.mean() > 0 else np.ones(len(rating))
 
 
-def head(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> dict:
+C_GRID = (0.1, 0.3, 1.0, 3.0, 10.0)     # analysis/fusion_c.py MULTIPLIERS
+C_INNER = 3
+
+
+def head(x: np.ndarray, y: np.ndarray, w: np.ndarray, c: float = 1.0) -> dict:
     scaler = StandardScaler().fit(x)
-    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
+    lr = LogisticRegression(C=c, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
     return {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
             "intercept": float(lr.intercept_[0])}
 
 
+def choose_c(x: np.ndarray, y: np.ndarray, rating: np.ndarray, who: np.ndarray, seed: int = 0) -> float:
+    """The C of C_GRID with the best balanced accuracy over C_INNER folds of whole participants, the weights
+    recomputed on each inner training part; 1 on a tie (analysis/fusion_c.py, head `weighted`)."""
+    people = np.unique(who)
+    group = dict(zip(people, np.random.default_rng(seed).permutation(len(people)) % C_INNER))
+    g = np.array([group[p] for p in who])
+    acc = {}
+    for c in C_GRID:
+        hit = np.zeros(len(y), bool)
+        for k in range(C_INNER):
+            tr, te = g != k, g == k
+            h = head(x[tr], y[tr], weights_of(rating[tr], who[tr]), c)
+            z = (x[te] - h["scaler_mean"]) / h["scaler_scale"] @ h["coef"] + h["intercept"]
+            hit[te] = (z > 0) == (y[te] == 1)
+        acc[c] = 0.5 * (hit[y == 1].mean() + hit[y == 0].mean())
+    return 1.0 if acc[1.0] == max(acc.values()) else max(acc, key=acc.get)
+
+
 def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray,
-                 moved: list[dict] | None = None) -> tuple[dict, dict]:
+                 moved: list[dict] | None = None, tune_c: bool = False) -> tuple[dict, dict]:
     """The encoder of a member unchanged, its regression refitted on the weighted rated trials; with `moved`,
     on the peak-end summary of the trial's window and of these (model/fusion.peak_end)."""
     enc = {k: v for k, v in member.items() if k not in HEAD}
@@ -82,8 +104,12 @@ def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarr
     rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
     x = decode.centre(e, cols)[cols].to_numpy(float)[rated]
     y = trials.y.to_numpy(float)[usable][rated]
-    w = weights_of(trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated])
-    return enc, head(x, y, w)
+    rating, who = trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated]
+    w = weights_of(rating, who)
+    if not tune_c:
+        return enc, head(x, y, w)
+    c = choose_c(x, y, rating, who)
+    return enc, {**head(x, y, w, c), "c": c}
 
 
 def measures_data(trials: pd.DataFrame, features: Sequence[str]) -> tuple[pd.DataFrame, np.ndarray]:
@@ -221,6 +247,82 @@ def add_jepa(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with jepa")
 
 
+def lag_jepa(a) -> None:
+    """Replace the five `jepa` members of the delivered model by members whose JEPA reads the heart, the
+    breathing and the skin `a.jepa_lag` s after the brain (inputs.lagged), in the training windows, in the
+    refit and at prediction (model/combined.predict, `jepa_win`); everything else kept. Forty-seventh test
+    (analysis/jepa_lag_long.py): delivered only if the author decides it after seeds 6 to 10."""
+    import torch
+    import jepa
+    from inputs import lagged, lagged_windows
+    from pretrain import dense_windows, load_extra
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "jepa" in meta and not meta["jepa"].get("lag_s"), "not the delivered five-model file, or already lagged"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    by_session = {s["session"]: s for s in sessions}
+    for name, tr in trials.groupby("session", sort=False):
+        w, _ = lagged_windows(by_session[name], tr.onset.to_numpy(float), a.jepa_lag)
+        for m in win:
+            win[m][tr.index.to_numpy()] = w[m]
+    allowed = set(json.loads(Path(a.split).read_text())["exploration"])
+    extra = [s for s in load_extra(Path(a.extra) / "sessions") if s["pid"] in allowed]
+    assert not {s["pid"] for s in extra} & set(trials.participant_id), "an exploration participant is trained on"
+    align = [dense_windows(lagged(s, a.jepa_lag)) for s in [*sessions, *extra]]
+    members = []
+    for k in JEPA_SEEDS:
+        torch.manual_seed(k)
+        enc = jepa.train_jepa(align, JEPA_EPOCHS, np.random.default_rng(k))
+        weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
+        members.append(refit_member({**weights, **{h: None for h in HEAD}}, trials, win, usable))
+        print(f"lagged jepa member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+    assert not jepa.collapsed(jepa.COLLAPSE[-len(JEPA_SEEDS):]), "a jepa member collapsed"
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "jepa": {**meta["jepa"], "lag_s": a.jepa_lag, "spread": jepa.COLLAPSE[-len(JEPA_SEEDS):],
+                     "input": f"embeddings of the trial's window, the body read {a.jepa_lag} s after the brain "
+                              "(inputs.lagged_windows), by encoders trained by analysis/jepa.py on lagged windows",
+                     "test": "analysis/jepa_lag_long.py, forty-seventh test"}}
+    combined.save(split(model, "fusion"), split(model, "body"), model["boosting"], meta, Path(a.model),
+                  Path(a.boosting), members)
+    print(f"wrote {a.model} and {a.boosting} with the jepa lagged by {a.jepa_lag} s")
+
+
+def tune_fusion_c(a) -> None:
+    """Refit the regression of every fusion member on its peak-end summary as before, with its C chosen by
+    choose_c on the training participants; encoders and every other model kept. Fifty-first test
+    (analysis/fusion_c.py --head weighted): +0.0017 [-0.0001 ; +0.0037] on seeds 1 to 5, -0.0006 [-0.0026 ;
+    +0.0012] on seeds 6 to 10; delivered on 27 November 2026 by the author, without a rule asking for it."""
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert "peak_end" in meta and "fusion_c" not in meta, "not the peak-end model, or C already chosen"
+    folder = Path(a.sessions) / "sessions"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    sessions = [s for s in sessions if s is not None]
+    trials, win, usable = all_windows(trials, sessions)
+    moved = moved_windows(trials, sessions, win)
+    members, chosen = [], []
+    for m in model["fusion"]["members"]:
+        enc, h = refit_member(m, trials, win, usable, moved, tune_c=True)
+        chosen.append(h.pop("c"))
+        members.append((enc, h))
+        print(f"fusion member refitted, C = {chosen[-1]}", flush=True)
+    meta = {**meta, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "fusion_c": {"grid": list(C_GRID), "inner_folds": C_INNER, "chosen": chosen,
+                         "decision": "delivered on 27 November 2026 by the author, without a rule asking for it",
+                         "test": "analysis/fusion_c.py --head weighted: +0.0017 [-0.0001 ; +0.0037] (seeds 1-5), "
+                                 "-0.0006 [-0.0026 ; +0.0012] (seeds 6-10)"}}
+    combined.save(members, split(model, "body"), model["boosting"], meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
+    print(f"wrote {a.model} and {a.boosting} with the C of the fusion chosen")
+
+
 def drop_eyes(a) -> None:
     """Refit `logistic` and `boosting` of the combined model, and the regression on the measures (`blend`) of
     the fallback model/fusion_model.npz, without the eye data (decode.EYE_DATA: pupil, blinks, saccades,
@@ -286,15 +388,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--place", action="store_true", help="only add the place in the session (see refit_place)")
     p.add_argument("--peak-end", action="store_true", help="only refit the members on the peak-end summary")
     p.add_argument("--jepa", action="store_true", help="only add the fifth model jepa (see add_jepa)")
-    p.add_argument("--extra", help="with --jepa: the exploration sessions, as model/train_combined.py")
+    p.add_argument("--extra", help="with --jepa or --jepa-lag: the exploration sessions, as model/train_combined.py")
+    p.add_argument("--jepa-lag", type=int, help="only replace the jepa members by lagged ones (see lag_jepa)")
     p.add_argument("--no-eyes", nargs=2, dest="results", metavar="RESULT",
                    help="remove the eye data (see drop_eyes): the two result files of stack.py without eyes")
+    p.add_argument("--fusion-c", action="store_true", help="only choose the C of the fusion regressions (see tune_fusion_c)")
     a = p.parse_args(argv)
+    if a.fusion_c:
+        return tune_fusion_c(a)
     if a.results:
         return drop_eyes(a)
     if a.jepa:
         assert a.extra, "--jepa needs --extra"
         return add_jepa(a)
+    if a.jepa_lag:
+        return lag_jepa(a)
     if a.peak_end:
         return refit_peak_end(a)
     if a.place:

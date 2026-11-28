@@ -50,7 +50,8 @@ sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402
 from align import DEVICE, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder  # noqa: E402
 from fusion import MODALITIES, loo_loss  # noqa: E402
-from inputs import BODY_FS, SOURCE  # noqa: E402
+import inputs  # noqa: E402
+from inputs import BODY_FS, SOURCE  # noqa: E402,F401
 
 NAMES = ("own", "robust", "lag")
 MASK = 0.2                      # share of the time of a window that is hidden (one stretch)
@@ -118,18 +119,9 @@ def train_variant(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.rand
     return {m: e.cpu().eval() for m, e in enc.items()}
 
 
-def lagged(s: dict, lag: int = LAG) -> dict:
-    """The session with its body signals read `lag` s later: sample i of the body is the one of i + lag s.
-
-    The last `lag` s of the body do not exist and are marked unusable. The brain does not move.
-    """
-    k = lag * BODY_FS
-    out = dict(s)
-    for key in SOURCE.values():
-        out[key] = np.r_[s[key][k:], np.zeros(k, s[key].dtype)]
-    for key in ("bad", "eda_bad"):
-        out[key] = np.r_[s[key][k:], np.ones(k, bool)]
-    return out
+def lagged(s: dict, lag: int | dict[str, int] = LAG) -> dict:
+    """The session with its body signals read `lag` s later (inputs.lagged, shared with the delivered model)."""
+    return inputs.lagged(s, lag)
 
 
 def compare(base: dict[int, dict], changed: dict[int, dict], name: str, n_boot: int = 2000, seed: int = 0) -> dict:
@@ -150,9 +142,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--with", dest="changed", required=True, help="folder of the seed files with the change")
     p.add_argument("--name", required=True, choices=NAMES)
     p.add_argument("--out", required=True)
+    p.add_argument("--lag", type=int, default=LAG, help="with --name lag: the lag the seed files were trained with "
+                                                        "(--fusion-lag of analysis/pretrain_seeds.py)")
     a = p.parse_args(argv)
     settings = {"own": {"mask": MASK, "drop_channels": DROP_CHANNELS},
-                "robust": {"mask": MASK, "drop_channels": DROP_CHANNELS, "p_drop": P_DROP}, "lag": {"lag_s": LAG}}
+                "robust": {"mask": MASK, "drop_channels": DROP_CHANNELS, "p_drop": P_DROP}, "lag": {"lag_s": a.lag}}
     results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
                "settings": settings[a.name], **compare(load(a.base), load(a.changed), a.name)}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")

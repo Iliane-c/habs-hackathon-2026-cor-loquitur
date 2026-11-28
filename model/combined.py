@@ -170,12 +170,13 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
 
 
 def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, body_win: dict,
-            body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None
-            ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+            body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None,
+            jepa_win: dict | None = None) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The probability of the combined model for every row of `table` (one row per trial, with
     `participant_id`, `session` and the measures), and that of each of its models (four, five with
     `jepa`). `moved`, `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds
-    `peak_end` (never by `jepa`, which reads the trial's own window)."""
+    `peak_end` (never by `jepa`, which reads the trial's own window). `jepa_win`: the windows of `jepa` when
+    its meta holds `lag_s` (inputs.lagged_windows: the body read lag_s s after the brain), required then."""
     if "peak_end" not in model["meta"]:
         moved = body_moved = None
     who = table.participant_id.to_numpy()
@@ -185,6 +186,8 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
     if model.get("jepa", {}).get("members"):
-        members["jepa"] = fusion.predict_windows(model["jepa"], win, usable, who)
+        lag = model["meta"].get("jepa", {}).get("lag_s", 0)
+        assert not lag or jepa_win is not None, "this jepa reads the body lag_s s after the brain: give jepa_win"
+        members["jepa"] = fusion.predict_windows(model["jepa"], jepa_win if lag else win, usable, who)
     onset = table.onset.to_numpy(float) if "onset" in table else None
     return stacked(members, table.session.to_numpy(), who, onset), members
