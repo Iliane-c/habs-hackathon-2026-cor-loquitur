@@ -196,16 +196,13 @@ def test_a_pairwise_member_is_stored_like_a_two_class_one_and_gives_the_scores_o
 
 
 def test_the_measures_are_blended_only_where_a_trial_has_them_all():
-    sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))    # holdout.py, archived on 24 November 2026
-    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-    from holdout import measures_model
     trials, _, _ = rated(12, 5)
     new = trials.participant_id.isin(["P010", "P011"]).to_numpy()
     rest, test = trials[~new].reset_index(drop=True), trials[new].reset_index(drop=True)
     test.loc[2, "s3"] = np.nan
     blend = model.fit(rest, ["dhr", "eda", "s3"])
     q = fusion.measures_proba(blend, test)
-    assert np.isnan(q[2]) and np.allclose(q, measures_model(rest, test, columns=("dhr", "eda", "s3")), equal_nan=True)
+    assert np.isnan(q[2]) and np.isfinite(np.delete(q, 2)).all() and ((q[~np.isnan(q)] > 0) & (q[~np.isnan(q)] < 1)).all()
     assert np.isnan(fusion.measures_proba(blend, test.assign(s3=np.nan))).all()
     p = np.full(len(test), 0.8)
     p[5] = np.nan

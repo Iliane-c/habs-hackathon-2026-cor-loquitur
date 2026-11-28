@@ -140,10 +140,9 @@ analysis/       one file per question, indexed in analysis/README.md
   measures/     per-trial measures, the leak-free decoding and the session shift
   hypotheses/   H1 to H3, the replication on FACED, the brain-heart coupling
   readout/      what the model reads: ceiling, clip's part and person's part, crowd
-  experiments/  the last tests of the model (27 November), one file each
   reproduce/    four scripts and four figures for the main findings (H1 to H3, the model, the two parts)
   config/       frozen split, settings and cleaning subset (do not edit)
-  archive/      closed questions and the work notes, kept so every result stays traceable
+                (closed questions and work notes: git tag archive-2026-11-28)
 stimulus/       the stimulus module: what in a clip carries its arousal
 tests/          tests of everything above (python -m pytest)
 docs/           RESULTS.md (every result), STATE_OF_THE_ART.md (literature), THREAD.md (the story),

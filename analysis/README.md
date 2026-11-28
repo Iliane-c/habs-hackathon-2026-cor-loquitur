@@ -15,12 +15,15 @@ person's part of arousal, the thread of the project.
 | `measures/` | per-trial measures, the leak-free decoding and the session shift |
 | `hypotheses/` | H1 to H3, their replication and the brain-heart coupling |
 | `readout/` | what the model reads |
-| `experiments/` | the last tests of the model, one file each |
 | `config/` | the frozen split, settings and cleaning subset, fixed before any result (do not edit) |
-| [`archive/`](archive/README.md) | closed questions that nothing needs any more, and the work notes |
 
 The modules import each other by their bare name (`import stack`): a script puts `analysis/` on
 `sys.path`, then `import analysis_paths` adds every role folder ([`analysis_paths.py`](analysis_paths.py)).
+
+The closed questions, the work notes and the scripts of the last tests (lags of the predictive member,
+the C of the fusion, each member removed) were removed on 28 November 2026 to keep the code small. They
+are kept at the git tag `archive-2026-11-28`, where every `analysis/archive/...` or `analysis/experiments/...`
+path cited in a docstring or in `docs/RESULTS.md` still exists: `git checkout archive-2026-11-28 -- analysis/archive`.
 
 ## `representation/`: the learned encoders of the delivered model
 
@@ -32,7 +35,7 @@ The modules import each other by their bare name (`import stack`): a script puts
 | `jepa.py` | The predictive member (inspired by JEPA): each signal predicted from the others |
 | `heart_raw.py`, `heart_encoder.py`, `body_encoders.py` | The frozen pre-trained encoders: HuBERT-ECG for the heart, Mantis for breathing and skin |
 | `stack.py` | The score of the delivered model, a mean of five members, and of each member |
-| `blend.py`, `negatives.py`, `ranking.py`, `variants.py` | Helpers of the training (pairwise regression, negatives, input variants), with changes tested and not kept |
+| `blend.py`, `negatives.py`, `ranking.py`, `variants.py`, `longer.py` | Helpers of the training (pairwise regression, negatives, input variants), with changes tested and not kept |
 
 ## `measures/`: per-trial measures
 
@@ -62,13 +65,3 @@ The modules import each other by their bare name (`import stack`): a script puts
 | `readability.py` | Is how well a person can be read a stable trait across days? |
 | `crowd.py` | How many viewers' bodies does it take to rate a clip? (exploratory) |
 | `levels.py` | At which level do the signals follow arousal: the video, or the person? |
-
-## `experiments/`: the last tests of the model
-
-| File | Test (`docs/RESULTS.md`, section 8.2) |
-|---|---|
-| `jepa_lag.py`, `jepa_lag_long.py` | The predictive member with the body read 2 to 8 s after the brain (tests 45 to 49) |
-| `fusion_c.py` | The regularisation C of the fusion chosen by inner validation (test 51) |
-| `members_loo.py` | Each member removed in turn (test 53) |
-| `longer.py` | A longer alignment |
-| `article_figures.py` | Earlier figures of the article, drawn from the result files only |

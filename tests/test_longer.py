@@ -1,4 +1,4 @@
-"""Tests of analysis/experiments/longer.py: the ensemble of a longer alignment against the delivered one."""
+"""Tests of analysis/representation/longer.py: the ensemble of a longer alignment against the delivered one."""
 import sys
 
 import numpy as np

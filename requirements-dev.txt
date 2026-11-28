@@ -1,5 +1,5 @@
 pytest==9.0.2
-# the figures: analysis/reproduce/figures.py and analysis/experiments/article_figures.py
+# the figures: analysis/reproduce/figures.py
 matplotlib==3.10.8
 # the alignment scripts of analysis/ only (exploratory). CPU build: --index-url https://download.pytorch.org/whl/cpu
 # CUDA build (the encoders then train on the graphics card): --index-url https://download.pytorch.org/whl/cu132

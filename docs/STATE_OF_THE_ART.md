@@ -229,7 +229,7 @@ The four metrics chosen are coded and run (12 November 2026). Their results are 
 
 From 12 to 24 November, each lead of the multimodal model was searched in the literature before being
 tested. The full text of these searches (the former parts 10 to 17, with their sources and reading level)
-is in `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` (in French); the test results are in
+is in `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` (in French, at the git tag `archive-2026-11-28`); the test results are in
 `docs/RESULTS.md`, section 8.
 
 | Lead | What the literature says | Result for us |

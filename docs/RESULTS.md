@@ -203,7 +203,7 @@ permutation null.
 Balanced accuracy on the same 10,247 trials (215 people), folds of whole people; two values separated by
 "/": seeds 1 to 5, then seeds 6 to 10. The details of the first 44 changes tested, each with its rule
 written before the computation, are in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (in French);
-their code in `analysis/archive/analysis/stack_variants.py`.
+their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag `archive-2026-11-28`).
 
 ### 8.1 How the delivered model was built
 

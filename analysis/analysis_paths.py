@@ -8,7 +8,7 @@
 import sys
 from pathlib import Path
 
-SUBFOLDERS = ('representation', 'measures', 'hypotheses', 'readout', 'experiments')
+SUBFOLDERS = ('representation', 'measures', 'hypotheses', 'readout')
 HERE = Path(__file__).resolve().parent
 
 for _name in reversed(SUBFOLDERS):

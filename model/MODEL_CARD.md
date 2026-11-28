@@ -81,7 +81,7 @@ groups, and each group is predicted by models trained on the others.
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
 +0.010 over the previous model). Fifty-three changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
-with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md`.
+with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (git tag `archive-2026-11-28`).
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
 includes zero; the expected performance stays that of the combined model):
@@ -129,7 +129,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
   nor any other member is shown to help: left out one at a time, no member changes the score with an
-  interval excluding zero (`analysis/experiments/members_loo.py`); the body is the most useful (+0.006 on both series).
+  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).

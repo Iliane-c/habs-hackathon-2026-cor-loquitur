@@ -1,7 +1,7 @@
 """Does a longer alignment improve the delivered ensemble? EXPLORATORY.
 
     python analysis/representation/pretrain_seeds.py ... --epochs 120 --out out/confirmation/pretrain_seeds_e120.json
-    python analysis/experiments/longer.py --short out/confirmation/pretrain_seeds --long out/confirmation/pretrain_seeds_e120
+    python analysis/representation/longer.py --short out/confirmation/pretrain_seeds --long out/confirmation/pretrain_seeds_e120
         --out out/confirmation/longer.json
 
 Run after the one-shot confirmatory analysis: every number here is exploratory. The alignment of

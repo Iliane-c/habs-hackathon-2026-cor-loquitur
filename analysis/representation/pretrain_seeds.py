@@ -49,7 +49,7 @@ compares both, with the choice made in an inner loop.
 (analysis/representation/jepa.py); analysis/archive/analysis/jepa_reg.py compares.
 
 --epochs trains the alignment for another number of epochs than analysis/representation/align.py (40); the seed
-files then go next to another output file, and analysis/experiments/longer.py compares the two sets.
+files then go next to another output file, and analysis/representation/longer.py compares the two sets.
 """
 import argparse
 import json
@@ -202,8 +202,10 @@ def main(argv: Sequence[str] | None = None) -> None:
             print(f"{len(pre_external)} external sessions", flush=True)
         if a.heart_tuned:
             sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))   # fine-tuned encoders, tested, not kept
-            import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-            import heart_tune
+            try:                                   # analysis/archive/ is kept at the git tag archive-2026-11-28
+                import heart_tune
+            except ImportError:
+                raise SystemExit("--heart-tuned needs analysis/archive/: git checkout archive-2026-11-28 -- analysis/archive")
             from heart_encoder import load_model
             n = [heart_tune.attach(group, a.heart_encoder, a.heart_tuned) for group in (sessions, extra)]
             print(f"{n[0]} and {n[1]} of them have a trace", flush=True)
