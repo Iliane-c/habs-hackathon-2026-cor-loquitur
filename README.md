@@ -47,6 +47,11 @@ Each notebook runs in seconds, without the data: it reads the aggregate results 
 *Figure 1. Our model and its five members on people never seen in training, each averaged over five
 training seeds. The video identity is a reference, never an input of the model.*
 
+![The delivered model: inputs of a trial, five members, combination](analysis/reproduce/figures/architecture_compact.png)
+
+*The delivered model at a glance. Full diagram and explanation:
+[`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md).*
+
 ## The hypotheses, tested once
 
 Written and frozen before any result, then tested once on 253 people never looked at before.
