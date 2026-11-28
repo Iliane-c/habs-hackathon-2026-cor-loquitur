@@ -218,12 +218,13 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 | Fifth member, predictive (JEPA-inspired) | 24/11 | difference +0.001 / +0.000 | author's decision |
 | Without eye data, four members | 25/11 | 0.570 / 0.572 | organisers' request |
 | Five members, without the eyes | 25/11 | 0.567 / 0.565 | without the eyes, the predictive member lowers the score: −0.003 [−0.008 ; +0.002] / −0.007 [−0.012 ; −0.002] |
-| **Delivered: the predictive member reads the body 6 s after the brain, fusion C chosen** | 27/11 | **0.571 / 0.569** (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
+| The predictive member reads the body 6 s after the brain, fusion C chosen | 27/11 | 0.571 / 0.569 (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
+| **Delivered: the muscle seen in the EEG among the measures** | 28/11 | **0.572 / 0.572** | author's decision, no rule met (8.2, test 54) |
 
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.
 
-### 8.2 The 53 changes tested
+### 8.2 The 55 changes tested
 
 Three meet their rule: alignment on more recordings (+0.012 [+0.001 ; +0.023]), the mean of five seeds
 (+0.009 [+0.004 ; +0.014]) and the combined model. The pre-trained body alone met it once against a
@@ -240,6 +241,8 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
 | Predictive, 27/11 (tests 45 to 49) | body read 2, 4, 5, 6 or 8 s after the brain; VICReg and SIGReg regularisers; one lag per modality (withdrawn before any result) | nothing; at 6 s, the predictive member gains +0.007 / +0.008 but the model does not: five minus four +0.001 [−0.005 ; +0.007] / −0.003 [−0.008 ; +0.002]; delivered by decision |
 | Fusion, 27/11 (tests 50 to 52) | body read 6 s later; regression C chosen by inner validation; regression without the brain | nothing: 6 s +0.003 / −0.002; C chosen +0.002 [−0.000 ; +0.004] / −0.001 [−0.003 ; +0.001], delivered by decision; without the brain −0.006 / **−0.009 [−0.017 ; −0.002]**: the brain helps in the fusion |
 | Members, 27/11 (test 53) | each member removed in turn (99 % intervals) | none shown useful or harmful; the body helps most (+0.006 / +0.007), logistic and boosting slightly negative, each redundant with the other |
+| Muscle, 28/11 (test 54, `analysis/experiments/emg_member.py`) | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, three regions) among the measures of `logistic` and `boosting` | rule not met: +0.001 [−0.003 ; +0.005] / +0.003 [−0.001 ; +0.008]; it adds neither to the clip's part (−0.001 [−0.023 ; +0.023]) nor to the person's part (+0.005 [−0.014 ; +0.024]); delivered by decision |
+| Coupling, 28/11 (test 55, `analysis/experiments/coupling_member.py`) | the brain–body agreement of each trial in the alignment (cosine of each signal's embedding with the sum of the three others) among the measures of `logistic` and `boosting` | rule not met, sign unstable: −0.002 [−0.006 ; +0.003] / +0.002 [−0.003 ; +0.006]; neither part of the rating (clip −0.001 [−0.026 ; +0.024], person −0.004 [−0.022 ; +0.016]); not delivered |
 
 ### 8.3 What these tests teach
 

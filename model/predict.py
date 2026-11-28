@@ -75,7 +75,7 @@ def session_features(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, f
 def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features: Sequence[str],
              settings: list[dict]) -> tuple[pd.DataFrame, np.ndarray]:
     """session_features with the onset of each trial (s), and the R-peak times of the session."""
-    eeg = [f for f in features if f.startswith(("exp_", "off_"))]
+    eeg = [f for f in features if f.startswith(("exp_", "off_", "emg_"))]
     more = [f for f in features if f in EYES or f.startswith(("osc_", "pow_"))]     # measures of extraction.extra
     if unsupported := [f for f in features if f not in BODY and f not in eeg and f not in more]:
         raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
@@ -88,8 +88,9 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
     rows = rows.assign(session=session, ecg_ok=bool(summary["ecg_ok"]),
                        rr_rejected_fraction=summary["rr_rejected_fraction"] if summary["rr_rejected_fraction"]
                        is not None else np.nan)
-    if "exp_0_all_video" not in rows:
-        rows["exp_0_all_video"] = np.nan
+    for c in ("exp_0_all_video", *(f for f in eeg if f.startswith("emg_"))):
+        if c not in rows:                             # no trial kept its EEG
+            rows[c] = np.nan
     periph = peripheral_session(Path(data_dir), pid, day, own)
     periph = periph.assign(session=session, trial_ix=np.arange(len(periph)))
     t, _ = add_signals(rows, periph)
@@ -213,8 +214,8 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     print(f"{len(sessions)} session(s) to predict", flush=True)
     stack, encoders = (None, None) if multimodal is None or not sessions else load_combined(
         out_dir, fusion_file.with_name(combined.MODEL_FILE.name) if combined_file is None else Path(combined_file))
-    if stack is not None and (lack := set(stack["meta"]["blend"]["features"]) - set(features) - {combined.PLACE}):
-        raise ValueError(f"the combined model needs measures the delivered one does not measure: {sorted(lack)}")
+    if stack is not None:                             # measures of the combined model only (the EMG since 28 Nov)
+        features += [f for f in stack["meta"]["blend"]["features"] if f not in features and f != combined.PLACE]
     found, failed = [], []
     sources: dict[str, int] = {}
     for pid, day in sessions:

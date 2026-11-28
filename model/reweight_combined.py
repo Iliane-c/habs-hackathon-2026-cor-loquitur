@@ -151,6 +151,41 @@ def refit_place(a) -> None:
     print(f"wrote {a.model} and {a.boosting} with {combined.PLACE}")
 
 
+EMG = ("emg_frontal_video", "emg_central_video", "emg_posterior_video")
+
+
+def refit_emg(a) -> None:
+    """Add the muscle seen in the EEG (EMG) to the measures of `logistic` and `boosting` of the delivered
+    model; the members are kept. Decision of 28 November 2026 by the author, without a rule asking for it:
+    test 54 (mean log10 power 30-45 Hz during the video, three regions, extraction/aperiodic.emg_proxy)
+    gave +0.001 [-0.003 ; +0.005] (seeds 1 to 5) and +0.003 [-0.001 ; +0.008] (seeds 6 to 10)."""
+    model = combined.load(Path(a.model), Path(a.boosting))
+    meta = model["meta"]
+    assert combined.PLACE in meta["blend"]["features"] and not set(EMG) & set(meta["blend"]["features"]), \
+        "not the delivered model, or the EMG is already in"
+    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
+    folder = Path(a.sessions) / "sessions"
+    ecg_ok = confirm.session_ecg_ok(folder)
+    sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
+    trials, _, _ = all_windows(trials, [s for s in sessions if s is not None])
+    trials[combined.PLACE] = combined.place(trials.onset.to_numpy(float), trials.session.to_numpy())
+    features = [*meta["blend"]["features"], *EMG]
+    data, w = measures_data(trials, features)
+    blend = {**meta["blend"], "features": features,
+             **{k: (v.tolist() if hasattr(v, "tolist") else v)
+                for k, v in head(data[features].to_numpy(float), data.y.to_numpy(float), w).items()}}
+    boosting = decode._model("boosting").fit(data[features].to_numpy(float), data.y.to_numpy(float), sample_weight=w)
+    meta = {**meta, "blend": blend, "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
+            "emg": {"input": "mean log10 EEG power 30-45 Hz during the video, frontal, central and posterior regions, "
+                             "centred within the participant",
+                    "decision": "delivered on 28 November 2026 by the author, without a rule asking for it",
+                    "test": "test 54 (analysis/experiments/emg_member.py): +0.001 [-0.003 ; +0.005] (seeds 1-5), "
+                            "+0.003 [-0.001 ; +0.008] (seeds 6-10)"}}
+    combined.save(split(model, "fusion"), split(model, "body"), boosting, meta, Path(a.model), Path(a.boosting),
+                  split(model, "jepa"))
+    print(f"wrote {a.model} and {a.boosting} with {', '.join(EMG)} ({len(data)} trials)")
+
+
 def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of=None) -> list[dict]:
     """The windows of the trials moved by fusion.PEAK_END_SHIFTS, an unusable one replaced by the trial's own
     (`win`); with `body_of` (body_encoders.trial_body), the body windows of the moved trials too."""
@@ -397,7 +432,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--no-eyes", nargs=2, dest="results", metavar="RESULT",
                    help="remove the eye data (see drop_eyes): the two result files of stack.py without eyes")
     p.add_argument("--fusion-c", action="store_true", help="only choose the C of the fusion regressions (see tune_fusion_c)")
+    p.add_argument("--emg", action="store_true", help="only add the muscle seen in the EEG to the measures (see refit_emg)")
     a = p.parse_args(argv)
+    if a.emg:
+        return refit_emg(a)
     if a.fusion_c:
         return tune_fusion_c(a)
     if a.results:
