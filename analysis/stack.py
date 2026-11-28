@@ -155,6 +155,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             parts = [refit(runs, emb, kind, xm, weighted, y, who, rating) for runs, emb, kind in members]
             if name == "jepa":
                 proba["jepa_member"], proba["fusion_member"] = parts[4], parts[0]
+                if keep is not None:      # the five members before the shift (analysis/members_loo.py)
+                    keep["parts"] = dict(zip(("fusion", "body", "logistic", "boosting", "jepa"), parts))
             proba[name] = shift(np.mean(parts, axis=0), session)
     ids, codes = np.unique(who, return_inverse=True)
     draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))
