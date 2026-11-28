@@ -13,6 +13,7 @@ import process as entry  # noqa: E402
 from model import model, predict  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from decode import add_target, score  # noqa: E402
 
 

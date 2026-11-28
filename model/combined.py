@@ -1,7 +1,7 @@
-"""The combined model, delivered by the rule of analysis/stack.py (decision of 19 November 2026).
+"""The combined model, delivered by the rule of analysis/representation/stack.py (decision of 19 November 2026).
 
-On the training participants, the combined candidate of analysis/stack.py beat the delivered blend
-on seeds 1 to 5 and again on seeds 6 to 10, each interval excluding zero (docs/RESULTATS.md). It is
+On the training participants, the combined candidate of analysis/representation/stack.py beat the delivered blend
+on seeds 1 to 5 and again on seeds 6 to 10, each interval excluding zero (docs/RESULTS.md). It is
 the mean of four models, then a shift by the median of the session:
   fusion    the alignment of the four signals (model/fusion.py), five members, two-class regression;
   body      the same alignment where the heart, the respiration and the skin are read first by the
@@ -11,9 +11,9 @@ the mean of four models, then a shift by the median of the session:
             data was withdrawn on 25 November 2026, model/reweight_combined.py --no-eyes);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      p - median of the session + 0.5 (analysis/threshold.shift), no rating used.
-The tests of the changes below that are not in analysis/stack.py any more are in
+The tests of the changes below that are not in analysis/representation/stack.py any more are in
 analysis/archive/analysis/stack_variants.py (named `variants` below).
-Since 21 November 2026 (decision of the author, no rule met: analysis/stack.py --position), the
+Since 21 November 2026 (decision of the author, no rule met: analysis/representation/stack.py --position), the
 measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
 divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.
 Since 21 November 2026 (decision of the author, no rule met: `variants` --shrink), the shift is
@@ -37,7 +37,7 @@ moved window replaced by the trial's own): the mean of their maximum and of the 
 windows, the trial's own alone (a model without `peak_end` in `meta` never uses them).
 Since 24 November 2026 (decision of the author, no rule met: `variants`, forty-third test), a
 fifth model `jepa`: five members (seeds 1 to 5) whose encoders are trained, on the same recordings as
-those of `fusion`, by the joint-embedding predictive objective of analysis/jepa.py for 160 epochs (each
+those of `fusion`, by the joint-embedding predictive objective of analysis/representation/jepa.py for 160 epochs (each
 modality's target embedding predicted from the others, no negatives), then the weighted two-class
 regression on the embeddings of the trial's own window (no peak-end, as in the test). Test: +0.001
 [-0.004 ; +0.006] (seeds 1 to 5) and +0.000 [-0.005 ; +0.006] (seeds 6 to 10). A file without `j<k>.`
@@ -59,6 +59,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from decode import centre  # noqa: E402
 from model import fusion  # noqa: E402
 
@@ -170,12 +171,13 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
 
 
 def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, body_win: dict,
-            body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None
-            ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+            body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None,
+            jepa_win: dict | None = None) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The probability of the combined model for every row of `table` (one row per trial, with
     `participant_id`, `session` and the measures), and that of each of its models (four, five with
     `jepa`). `moved`, `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds
-    `peak_end` (never by `jepa`, which reads the trial's own window)."""
+    `peak_end` (never by `jepa`, which reads the trial's own window). `jepa_win`: the windows of `jepa` when
+    its meta holds `lag_s` (inputs.lagged_windows: the body read lag_s s after the brain), required then."""
     if "peak_end" not in model["meta"]:
         moved = body_moved = None
     who = table.participant_id.to_numpy()
@@ -185,6 +187,8 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
                "logistic": fusion.measures_proba(blend, table),
                "boosting": boosting_proba(model["boosting"], list(blend["features"]), table)}
     if model.get("jepa", {}).get("members"):
-        members["jepa"] = fusion.predict_windows(model["jepa"], win, usable, who)
+        lag = model["meta"].get("jepa", {}).get("lag_s", 0)
+        assert not lag or jepa_win is not None, "this jepa reads the body lag_s s after the brain: give jepa_win"
+        members["jepa"] = fusion.predict_windows(model["jepa"], jepa_win if lag else win, usable, who)
     onset = table.onset.to_numpy(float) if "onset" in table else None
     return stacked(members, table.session.to_numpy(), who, onset), members

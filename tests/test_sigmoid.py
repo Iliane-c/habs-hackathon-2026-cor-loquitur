@@ -8,6 +8,7 @@ from conftest import ROOT
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import negatives  # noqa: E402
 import pretrain  # noqa: E402
 from fusion import MODALITIES, SIGMOID_BIAS, loo_loss, train_encoders  # noqa: E402

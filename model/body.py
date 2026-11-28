@@ -7,9 +7,9 @@ model/third_party/mantis). Both are frozen. Their weights are downloaded from Hu
 time they are needed (never committed); when the download fails, the caller falls back to the delivered
 model.
 
-The windows are those of analysis/body_encoders.py, as in the training of the combined model:
+The windows are those of analysis/representation/body_encoders.py, as in the training of the combined model:
   heart   for each second t of the recording, the mean over time of the last layer of HuBERT-ECG for
-          the trace of t .. t + 5 s (analysis/heart_encoder.py), each value z-scored within the
+          the trace of t .. t + 5 s (analysis/representation/heart_encoder.py), each value z-scored within the
           session; the window of a trial is the three segments that cover -5 s .. +10 s;
   resp, eda  the window of the trial (60 samples at 4 Hz) stretched to 512 samples and read by
           Mantis, z-scored with the mean and deviation of the windows taken every 5 s through the session.
@@ -23,6 +23,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT / "model" / "third_party"))
 
 HEART_REPO = "Edoardo-BS/hubert-ecg-base"

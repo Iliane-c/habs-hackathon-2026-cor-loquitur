@@ -1,4 +1,4 @@
-"""Tests of analysis/body_encoders.py: simulated data only, a stand-in for the pre-trained encoders (no weights read)."""
+"""Tests of analysis/representation/body_encoders.py: simulated data only, a stand-in for the pre-trained encoders (no weights read)."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from body_encoders import (GENERAL, LENGTH, SIZE, attach, compare, dense_general, dense_with, embedder,  # noqa: E402
                            trial_body, trial_general)

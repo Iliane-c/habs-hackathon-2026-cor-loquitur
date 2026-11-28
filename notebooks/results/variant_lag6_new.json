@@ -1,0 +1,38 @@
+{
+ "code_version": "7271332-dirty",
+ "status": "complete",
+ "exploratory": true,
+ "settings": {
+  "lag_s": 6
+ },
+ "variant": "lag",
+ "seeds": [
+  6,
+  7,
+  8,
+  9,
+  10
+ ],
+ "n_trials": 10247,
+ "n_participants": 215,
+ "model": "fusion_pre",
+ "without": {
+  "ensemble": 0.5511486571058158,
+  "single": 0.5437779063887903
+ },
+ "with": {
+  "ensemble": 0.5495021682055969,
+  "single": 0.5463646413111587
+ },
+ "with_minus_without": {
+  "difference": -0.001646488900218901,
+  "ci": [
+   -0.011248810194964348,
+   0.007848044724566449
+  ]
+ },
+ "rule": {
+  "text": "deliver the change only if the ensemble with it minus the ensemble without it is positive and its interval excludes zero",
+  "deliver_the_change": false
+ }
+}

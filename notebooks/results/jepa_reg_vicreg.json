@@ -1,0 +1,128 @@
+{
+ "code_version": "20594bd-dirty",
+ "status": "complete",
+ "exploratory": true,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "n_trials": 10247,
+ "n_participants": 215,
+ "terms": [
+  "vicreg"
+ ],
+ "min_spread": {
+  "0": 0.04808073490858078,
+  "vicreg": 0.17408105731010437
+ },
+ "spread_before": 0.048,
+ "spread_raised": {
+  "vicreg": true
+ },
+ "collapse_level": 0.017677669529663688,
+ "models": {
+  "0": {
+   "jepa_member": {
+    "balanced_accuracy": 0.5503203600802135,
+    "ci": [
+     0.5395716257187714,
+     0.5607866178986571
+    ]
+   },
+   "fusion_member": {
+    "balanced_accuracy": 0.5542122977390873,
+    "ci": [
+     0.5443900287909239,
+     0.5643258558651892
+    ]
+   },
+   "position": {
+    "balanced_accuracy": 0.5695707492624962,
+    "ci": [
+     0.5597563632770038,
+     0.5792445613766323
+    ]
+   },
+   "jepa": {
+    "balanced_accuracy": 0.5666290594286226,
+    "ci": [
+     0.5564300732309063,
+     0.5765904630397706
+    ]
+   }
+  },
+  "vicreg": {
+   "jepa_member": {
+    "balanced_accuracy": 0.5491512247328163,
+    "ci": [
+     0.5391142759485953,
+     0.559351691121631
+    ]
+   },
+   "fusion_member": {
+    "balanced_accuracy": 0.5542122977390873,
+    "ci": [
+     0.5443900287909239,
+     0.5643258558651892
+    ]
+   },
+   "position": {
+    "balanced_accuracy": 0.5695707492624962,
+    "ci": [
+     0.5597563632770038,
+     0.5792445613766323
+    ]
+   },
+   "jepa": {
+    "balanced_accuracy": 0.5638834822503406,
+    "ci": [
+     0.5539064079750681,
+     0.5739200303669592
+    ]
+   }
+  }
+ },
+ "comparisons": {
+  "vicreg": {
+   "regularised_minus_plain_member": {
+    "difference": -0.0011691353473971544,
+    "ci": [
+     -0.010956596891482782,
+     0.008396883714297702
+    ],
+    "level": 0.95
+   },
+   "regularised_minus_fusion_member": {
+    "difference": -0.005061073006271011,
+    "ci": [
+     -0.01338344686512349,
+     0.003124107827405178
+    ],
+    "level": 0.95
+   },
+   "five_regularised_minus_four": {
+    "difference": -0.005687267012155606,
+    "ci": [
+     -0.010235215754865789,
+     -0.0013848724358005522
+    ],
+    "level": 0.95
+   },
+   "five_regularised_minus_five": {
+    "difference": -0.002745577178282055,
+    "ci": [
+     -0.007333294003545509,
+     0.0023605875698672627
+    ],
+    "level": 0.95
+   },
+   "the_term_helps_on_these_seeds": false
+  }
+ },
+ "rule": {
+  "text": "a term helps the JEPA only if the regularised member minus the member without it is positive with an interval excluding zero (98.75 % for two terms) on seeds 1 to 5, then on seeds 6 to 10 for the terms that passed"
+ }
+}

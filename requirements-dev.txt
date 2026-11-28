@@ -1,15 +1,18 @@
 pytest==9.0.2
-# the figures: analysis/reproduce/figures.py and analysis/figures.py
+# the figures: analysis/reproduce/figures.py and analysis/experiments/article_figures.py
 matplotlib==3.10.8
 # the alignment scripts of analysis/ only (exploratory). CPU build: --index-url https://download.pytorch.org/whl/cpu
 # CUDA build (the encoders then train on the graphics card): --index-url https://download.pytorch.org/whl/cu132
 torch==2.15.0
-# analysis/heart_encoder.py only: reads the weights of the pre-trained heart encoder
+# analysis/representation/heart_encoder.py only: reads the weights of the pre-trained heart encoder
 transformers==5.23.0
 safetensors==0.8.0
-# analysis/body_encoders.py (and analysis/archive/analysis/body_tune.py) also need requirements-mantis.txt, installed apart
+# analysis/representation/body_encoders.py (and analysis/archive/analysis/body_tune.py) also need requirements-mantis.txt, installed apart
 # the stimulus module (clip features, stimulus/features.py) and its tests (tests/stimulus); its
 # sound features (stimulus/audio.py) also need the ffmpeg executable, installed apart
 opencv-python
 # analysis/archive/analysis/pavlov.py only: reads the EEGLAB sets saved as MATLAB 7.3
 h5py==3.16.0
+# the notebooks of notebooks/ (python -m nbconvert --execute --inplace notebooks/*.ipynb)
+nbconvert==7.17.2
+ipykernel==7.2.0

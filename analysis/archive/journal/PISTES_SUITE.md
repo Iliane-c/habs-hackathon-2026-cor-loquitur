@@ -199,7 +199,7 @@ Par ordre de priorité proposé :
 2. Le socle de robustesse manquant (section 3) : seuil d'équivalence, TOST, courbe de spécification.
 3. La figure 3, l'article et la présentation.
 4. Prévenir l'équipe que le modèle livré a changé le 14/11 et que la prédiction dure plus longtemps.
-5. Corriger la ligne périmée sur FACED dans la partie 9 de `docs/ETAT_DE_L_ART.md`.
+5. Corriger la ligne périmée sur FACED dans la partie 9 de `docs/STATE_OF_THE_ART.md`.
 6. Fusionner la branche `confirmation` dans `main`, sur accord de l'équipe.
 7. À la fin du projet, supprimer toutes les données locales (HABS, FACED, BBBD, et les dossiers `out/`,
    dont les tracés et les représentations du cœur et les poids des encodeurs).

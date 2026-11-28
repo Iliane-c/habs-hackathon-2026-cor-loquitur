@@ -1,4 +1,4 @@
-"""Tests of analysis/extras.py (oscillations and eye movements as competing explanations), simulated only."""
+"""Tests of analysis/measures/extras.py (oscillations and eye movements as competing explanations), simulated only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from extras import EYES, FOOOF, OSC, RAW, add_extra, follow, load_extra, method, with_without  # noqa: E402
 from multimodal import SIGNALS  # noqa: E402
 from test_confirm import simulate_trials  # noqa: E402

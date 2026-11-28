@@ -2,7 +2,7 @@
 
 Scripts of questions that were answered and that neither the delivered model, `analysis/reproduce/`, the
 article nor `stimulus/` needs any more. They are kept as they ran, with their tests, so that every result of
-[`docs/RESULTATS.md`](../../docs/RESULTATS.md) can still be traced to its code.
+[`docs/RESULTS.md`](../../docs/RESULTS.md) can still be traced to its code.
 
 ```bash
 python analysis/archive/analysis/<file>.py --help      # each docstring states its question and its rule
@@ -10,7 +10,7 @@ python -m pytest analysis/archive/tests                # their tests (not in the
 ```
 
 `journal/` holds the work notes written along the project (in French): the decisions as they were taken,
-before `docs/RESULTATS.md` recorded them, and the full text of two parts that `docs/` now sums up:
+before `docs/RESULTS.md` recorded them, and the full text of two parts that `docs/` now sums up:
 the 44 tests of the model (`RESULTATS_MODELE_DETAIL.md`) and the literature behind them
 (`ETAT_DE_L_ART_MODELE_DETAIL.md`).
 
@@ -23,3 +23,4 @@ the 44 tests of the model (`RESULTATS_MODELE_DETAIL.md`) and the literature behi
 | `video_features.py` | Low-level features of the clips (luminance, motion, colour) |
 | `heart_tune.py`, `body_tune.py`, `lora.py` | The pre-trained encoders fine-tuned with the alignment (whole, or with LoRA): tested, not kept (`pretrain_seeds.py --heart-tuned` still reaches them here) |
 | `stack_variants.py` | The fifteenth to the forty-fourth changes tested against the delivered model, each with its rule (`analysis/stack.py` before 25 November 2026; `analysis/stack.py` now keeps only the delivered model) |
+| `jepa_reg.py`, `jepa_lag_body.py`, `fusion_nobrain.py` | Forty-sixth, forty-ninth and fifty-second tests (27 November 2026): regularisers against the collapse of the JEPA, one lag per body signal (withdrawn before any result), the fusion regression without the brain: none kept |

@@ -1,0 +1,58 @@
+{
+ "exploratory": true,
+ "n_trials_without_shared_part": 0,
+ "seeds_1_5": {
+  "r_shared": {
+   "r": 0.25809509838308853,
+   "ci": [
+    0.23716702087432406,
+    0.2795103680009634
+   ]
+  },
+  "r_personal": {
+   "r": 0.05807594515758578,
+   "ci": [
+    0.03597399547248384,
+    0.0804091416585935
+   ]
+  },
+  "shared_minus_personal": {
+   "difference": 0.20001915322550273,
+   "ci": [
+    0.16990766155781462,
+    0.23088432300131292
+   ]
+  },
+  "n_trials": 10247,
+  "n_participants": 215
+ },
+ "seeds_6_10": {
+  "r_shared": {
+   "r": 0.25432706039031844,
+   "ci": [
+    0.23395850173167668,
+    0.2770531500155425
+   ]
+  },
+  "r_personal": {
+   "r": 0.06808099039956293,
+   "ci": [
+    0.04536030261789764,
+    0.0903082692958755
+   ]
+  },
+  "shared_minus_personal": {
+   "difference": 0.1862460699907555,
+   "ci": [
+    0.15667989504253949,
+    0.21734626593632497
+   ]
+  },
+  "n_trials": 10247,
+  "n_participants": 215
+ },
+ "rule": {
+  "text": "shared (or personal) only if shared minus personal excludes zero on the same side on seeds 1 to 5 and on seeds 6 to 10",
+  "verdict": "shared"
+ }
+}

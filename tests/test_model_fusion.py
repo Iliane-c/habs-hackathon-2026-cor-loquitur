@@ -11,6 +11,7 @@ from conftest import ROOT
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from align import Encoder  # noqa: E402
 from model import fusion, model, predict  # noqa: E402
 from model.train_fusion import answers, fit, rehearse  # noqa: E402
@@ -196,6 +197,7 @@ def test_a_pairwise_member_is_stored_like_a_two_class_one_and_gives_the_scores_o
 
 def test_the_measures_are_blended_only_where_a_trial_has_them_all():
     sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))    # holdout.py, archived on 24 November 2026
+    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
     from holdout import measures_model
     trials, _, _ = rated(12, 5)
     new = trials.participant_id.isin(["P010", "P011"]).to_numpy()

@@ -1,4 +1,4 @@
-"""Tests of analysis/heart_raw.py: no network (the download is faked), simulated traces only."""
+"""Tests of analysis/representation/heart_raw.py: no network (the download is faked), simulated traces only."""
 import json
 import sys
 
@@ -9,6 +9,7 @@ from scipy.signal import find_peaks
 from conftest import ROOT, synthetic_ecg
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import heart_raw  # noqa: E402
 from heart_raw import ECG_FS, main, to_rate  # noqa: E402
 from test_batch import fake_download  # noqa: E402

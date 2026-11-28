@@ -9,6 +9,7 @@ from conftest import ROOT
 
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from stimulus import targets  # noqa: E402
 
 PEOPLE = [f"P{i:03d}" for i in range(30)]

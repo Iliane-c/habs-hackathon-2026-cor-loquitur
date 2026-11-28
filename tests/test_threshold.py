@@ -1,4 +1,4 @@
-"""Tests of analysis/threshold.py: a threshold at the participant's own median probability."""
+"""Tests of analysis/measures/threshold.py: a threshold at the participant's own median probability."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from threshold import shift, summarise  # noqa: E402
 
 

@@ -3,14 +3,14 @@
     python -m model.train --sessions out/confirmation --split analysis/config/split_v1.json
         --decode out/confirmation/decode.json --out model/arousal_model.json
 
-1. The signals are chosen by the rule of model/model.py from the results of analysis/decode.py
+1. The signals are chosen by the rule of model/model.py from the results of analysis/measures/decode.py
    (--decode: the full pass once it exists).
 2. Dress rehearsal: N training participants (drawn at random, seed 0) are set aside, the model is
    fitted on the others, and their trials are predicted exactly as the organisers' held-out
    participants will be (all their trials, missing signals filled, no rating used). Their
    balanced accuracy, with an interval from resampling participants, is stored. It checks the
    delivered code on people the model has not seen; it is smaller and noisier than the
-   cross-validation of analysis/decode.py, which gives the expected performance.
+   cross-validation of analysis/measures/decode.py, which gives the expected performance.
 3. The model is fitted on every training participant and written with the chosen set, its
    cross-validated balanced accuracy (the expected performance) and how it was made.
 The file holds coefficients over all the training participants: no participant data.
@@ -28,6 +28,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 from decode import BAND, BAND_CORRECTED, prepare, score  # noqa: E402
 from model.model import MODEL_FILE, choose, fit, predict, save  # noqa: E402
@@ -59,7 +60,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True, help="folder holding sessions/ (the training tables)")
     p.add_argument("--split", required=True)
-    p.add_argument("--decode", required=True, help="result file of analysis/decode.py")
+    p.add_argument("--decode", required=True, help="result file of analysis/measures/decode.py")
     p.add_argument("--out", default=str(MODEL_FILE))
     p.add_argument("--rehearse", type=int, default=N_REHEARSAL, help="participants set aside for the rehearsal")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))

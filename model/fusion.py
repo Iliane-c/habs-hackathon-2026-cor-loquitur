@@ -1,6 +1,6 @@
 """The first fallback, the earlier multimodal model: four encoders (EEG, heart, respiration, skin), a regression.
 
-It is the model `fusion` of analysis/fusion.py, fitted once on all the training participants by
+It is the model `fusion` of analysis/representation/fusion.py, fitted once on all the training participants by
 model/train_fusion.py. Prediction needs numpy and scipy only (no torch): the convolutions of the
 encoders are written out here, and tests/test_model_fusion.py checks them against torch.
 
@@ -15,12 +15,12 @@ participants: the probability delivered is the mean of theirs (analysis/archive/
 
 Since 14 November 2026 (decision of the team, see model/train_fusion.py) two more things:
   - the regression of every member learns the order of the ratings instead of two classes
-    (analysis/ranking.py). It is stored like the two-class one, with an intercept of zero, so the
+    (analysis/representation/ranking.py). It is stored like the two-class one, with an intercept of zero, so the
     prediction code is the same;
   - when the file holds a regression on the per-trial measures (`blend` in `meta`: body, eyes,
     aperiodic exponent, band power above the 1/f background), the probability of a trial that has
     a usable window and every measure is the mean of the two models, with equal weights
-    (analysis/blend.py). A trial without every measure keeps the answer of the encoders alone.
+    (analysis/representation/blend.py). A trial without every measure keeps the answer of the encoders alone.
 
 The file (model/fusion_model.npz) holds the weights of the encoders and of the regression of
 every member (`m<k>.<name>`; a file without prefix is a single model), and a description (`meta`):
@@ -37,14 +37,15 @@ from scipy.special import erf, expit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from extraction.peripheral import read_peripheral  # noqa: E402
 from extraction.series import body_table, series_table  # noqa: E402
 from extraction.signals import read_bdf, to_fs  # noqa: E402
 from decode import centre  # noqa: E402
-from inputs import MODALITIES, session_inputs, trial_windows  # noqa: E402
+from inputs import MODALITIES, lagged_windows, session_inputs, trial_windows  # noqa: E402,F401
 
 MODEL_FILE = ROOT / "model" / "fusion_model.npz"
-STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/align.py)
+STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/representation/align.py)
 LAYERS = ("conv.0", "conv.2", "conv.4")
 PEAK_END_SHIFTS = (2, 4)    # s; the windows moved by these are read with the trial's own (model/combined.py)
 
@@ -79,7 +80,7 @@ def embed(weights: dict, win: dict) -> np.ndarray:
 def peak_end(weights: dict, views: list[dict]) -> np.ndarray:
     """The peak-end summary of the embeddings of several windows of the same trials (the trial's own first,
     then the moved ones, the last being the end): the mean of their maximum, dimension by dimension, and
-    of the last one (analysis/pretrain.py, thirty-fifth test of analysis/stack.py)."""
+    of the last one (analysis/representation/pretrain.py, thirty-fifth test of analysis/representation/stack.py)."""
     embs = [embed(weights, v) for v in views]
     return (np.max(embs, axis=0) + embs[-1]) / 2
 

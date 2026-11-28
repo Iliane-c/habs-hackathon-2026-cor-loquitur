@@ -4,14 +4,14 @@
     python analysis/reproduce/figures.py                 # draws analysis/reproduce/figures/hypotheses.png among others
 
 It needs the per-trial tables of the confirmation participants (out/confirmation, see the main README,
-"Reproduce") and, for the replication, those of FACED (`python analysis/faced.py extract --data <BIDS
+"Reproduce") and, for the replication, those of FACED (`python analysis/hypotheses/faced.py extract --data <BIDS
 copy of FACED> --out out/faced`; FACED: Chen et al. 2023, Scientific Data 10, 740, CC-BY-4.0). It
 writes, in out/reproduce/ (git-ignored):
 
-  hypotheses.json   H1, H1b, H2 and H3 with the "same video, other person" null (analysis/confirm.py,
+  hypotheses.json   H1, H1b, H2 and H3 with the "same video, other person" null (analysis/hypotheses/confirm.py,
                     the confirmatory models frozen on 11 November 2026, 200 permutations, seed 0)
   faced.json        H1 on FACED, in raw and standardised units, and its combination with HABS
-                    (analysis/faced.py)
+                    (analysis/hypotheses/faced.py)
 
 hypotheses.json lists the participants a model had to drop, as confirm.py always does; the figure and
 the printed summary hold aggregate values only.
@@ -25,6 +25,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT))
 
 import confirm  # noqa: E402
@@ -37,7 +38,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", default=str(O / "confirmation"), help="folder holding sessions/ and sessions_clean/")
     p.add_argument("--split", default=str(ROOT / "analysis" / "config" / "split_v1.json"))
-    p.add_argument("--faced", default=str(O / "faced"), help="output folder of analysis/faced.py extract")
+    p.add_argument("--faced", default=str(O / "faced"), help="output folder of analysis/hypotheses/faced.py extract")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     p.add_argument("--out", default=str(O / "reproduce"))
     a = p.parse_args()

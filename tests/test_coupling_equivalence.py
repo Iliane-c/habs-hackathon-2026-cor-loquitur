@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import coupling_equivalence as ce  # noqa: E402
 import coupling_personal as cp  # noqa: E402

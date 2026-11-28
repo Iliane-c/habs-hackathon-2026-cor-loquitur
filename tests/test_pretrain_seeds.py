@@ -1,4 +1,4 @@
-"""Tests of analysis/pretrain_seeds.py: the gain of the wider alignment over several seeds."""
+"""Tests of analysis/representation/pretrain_seeds.py: the gain of the wider alignment over several seeds."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import pretrain  # noqa: E402
 from pretrain_seeds import MODELS, summarise  # noqa: E402
 from test_fusion import session, table  # noqa: E402

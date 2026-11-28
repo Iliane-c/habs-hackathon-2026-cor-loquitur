@@ -1,4 +1,4 @@
-"""Tests of analysis/faced.py (replication of H1 on FACED, Chen et al. 2023) on simulated data only."""
+"""Tests of analysis/hypotheses/faced.py (replication of H1 on FACED, Chen et al. 2023) on simulated data only."""
 import sys
 
 import numpy as np
@@ -9,6 +9,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from faced import (CITATION, FS, WINDOWS, bounds, cohort, combine, decide, fit, measure, modern, read_eeg,  # noqa: E402
                    reference, standardised, trial_rows)
 

@@ -54,7 +54,7 @@ le lancement doit être présentée comme exploratoire.
 
 | Étape | État | Où |
 |---|---|---|
-| État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections ; parties 10 à 14 ajoutées depuis (alignement contrastif, données pour pré-entraîner, amélioration du modèle multimodal, réentraînement d'un encodeur pré-entraîné, recette d'entraînement) | `docs/ETAT_DE_L_ART.md` |
+| État de l'art (exposant EEG, cœur, couplage cerveau-cœur et métriques, pièges, limites, prédiction) | Fait, condensé le 12/11 en neuf sections ; parties 10 à 14 ajoutées depuis (alignement contrastif, données pour pré-entraîner, amélioration du modèle multimodal, réentraînement d'un encodeur pré-entraîné, recette d'entraînement) | `docs/STATE_OF_THE_ART.md` |
 | Pistes de suite après H1 à H3, avec l'état de chacune et ce qui reste à faire | Écrites le 11/11, mises à jour le 15/11 | `docs/journal/PISTES_SUITE.md` |
 | Extraction des mesures par essai | Fait, testé | `extraction/` |
 | Choix du réglage EEG, à l'aveugle des notes | Fait | `analysis/archive/analysis/explore.py`, `analysis/config/settings_v1.json` |

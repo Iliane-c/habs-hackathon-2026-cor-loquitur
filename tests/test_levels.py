@@ -1,4 +1,4 @@
-"""Tests of analysis/levels.py (video level against person level) on simulated trials only."""
+"""Tests of analysis/readout/levels.py (video level against person level) on simulated trials only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from levels import person_level, regions, variance_parts, video_level  # noqa: E402
 from multimodal import SIGNALS  # noqa: E402
 

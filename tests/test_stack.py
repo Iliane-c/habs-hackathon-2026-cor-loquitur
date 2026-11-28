@@ -1,4 +1,4 @@
-"""Tests of analysis/stack.py: simulated seed files only."""
+"""Tests of analysis/representation/stack.py: simulated seed files only."""
 import sys
 
 import numpy as np
@@ -6,6 +6,7 @@ import numpy as np
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import stack  # noqa: E402
 
 

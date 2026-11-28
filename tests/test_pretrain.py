@@ -1,4 +1,4 @@
-"""Tests of analysis/pretrain.py: the multimodal model with an alignment trained on more recordings."""
+"""Tests of analysis/representation/pretrain.py: the multimodal model with an alignment trained on more recordings."""
 import json
 import sys
 
@@ -9,6 +9,7 @@ from conftest import ROOT
 
 pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import fusion  # noqa: E402
 import pretrain  # noqa: E402
 from inputs import BODY_FS, POST, PRE  # noqa: E402

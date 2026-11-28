@@ -8,7 +8,7 @@ later with the team's per-trial measures.*
 > **clip's part**, what the clip makes everyone feel, and the **person's part**, their own deviation from
 > it. This module asks what in a clip sets the first (Q1) and which signals follow which part (Q3). The
 > same split, computed by the same function (`clip_part` in `targets.py`), shows that the team's model
-> reads the clip's part too (`analysis/components.py`), while brain-heart coupling (H3) is personal.
+> reads the clip's part too (`analysis/readout/components.py`), while brain-heart coupling (H3) is personal.
 > Figure 4 of [`analysis/reproduce/`](../analysis/reproduce/README.md) puts every signal and the model on
 > the two parts; the two definitions of the clip's part the project uses (the exploration raters here,
 > the other confirmation participants in `components.py`) agree at r = 0.96.
@@ -18,14 +18,14 @@ later with the team's per-trial measures.*
 The team's results point at the stimulus:
 
 - the video explains **31.6 %** of the variance of the raw arousal ratings, the person **8.7 %**
-  (`docs/RESULTATS.md`, section 1); once each person's ratings are centred, the clip's mean among the
-  other viewers explains 34 % (`analysis/ceiling.py`): two measures of the same weight of the clip;
+  (`docs/RESULTS.md`, section 1); once each person's ratings are centred, the clip's mean among the
+  other viewers explains 34 % (`analysis/readout/ceiling.py`): two measures of the same weight of the clip;
 - knowing **which** video was shown predicts a person's arousal far better than every brain and body
   signal together (balanced accuracy 0.70 against 0.535 for all signals in a plain regression and 0.567
-  for the team's delivered model, `analysis/decode.py`, `model/MODEL_CARD.md`), but only for videos
+  for the team's delivered model, `analysis/measures/decode.py`, `model/MODEL_CARD.md`), but only for videos
   already seen in training;
 - at the level of videos, skin conductance and breathing rate follow arousal while the EEG exponent
-  does not; within people it is the reverse (`analysis/levels.py`, `analysis/multimodal.py`).
+  does not; within people it is the reverse (`analysis/readout/levels.py`, `analysis/measures/multimodal.py`).
 
 Nobody yet knows **what in a clip** carries its emotional effect, nor what remains once the clip is
 accounted for. The dataset also holds something rare: each participant's clips were **chosen from
@@ -74,7 +74,7 @@ flowchart TB
 
 Rules are written here before any run on the evaluation raters, and recorded in each output.
 Every analysis on the confirmation participants comes after the team's single confirmatory run
-(11/11) and is therefore **exploratory**; its tests go into `analysis/multiplicity.py`.
+(11/11) and is therefore **exploratory**; its tests go into `analysis/hypotheses/multiplicity.py`.
 
 | | Question | Output | Decision rule |
 |---|---|---|---|
@@ -403,10 +403,10 @@ GitHub. Joins on `video`, and on `participant_id`, `day`, `start_marker` (= `mar
 
 | Question | What is tested | What it can show |
 |---|---|---|
-| **Q2** | Clip content against brain and body, on the folds of `analysis/decode.py` | Whether what is watched predicts emotion better than what the EEG measures, for new videos |
+| **Q2** | Clip content against brain and body, on the folds of `analysis/measures/decode.py` | Whether what is watched predicts emotion better than what the EEG measures, for new videos |
 | **Q3** | Do signals predict the personal part of a rating (rating − what the clip predicts)? | The real value of a sensor: reading what the video does not already tell |
 | **Q4b–c** | Do incongruent trials (felt ≠ expected) dilate the pupil or slow the heart more? Does H1 differ? | A physiological marker of emotional surprise |
-| **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
+| **Control** | Does the video-level link of skin conductance and breathing with arousal (`analysis/readout/levels.py`) survive luminance and motion? | Protects a team result against an effect of the image |
 
 
 **Step 5 · Q3: do brain and body follow the clip's part of arousal, or the person's own part?**
@@ -421,7 +421,7 @@ given is primary, all slopes are Holm-corrected over signals, and a signal "foll
 the interval excludes 0 and the corrected *p* is below 0.05.
 
 Run it on the team's confirmation tables (the folder that holds `sessions/`). They are read by the
-team's own loaders (`analysis/confirm.py`, `multimodal.py`), so Q3 uses exactly the trials,
+team's own loaders (`analysis/hypotheses/confirm.py`, `multimodal.py`), so Q3 uses exactly the trials,
 exclusions and signals of H1, H3 and `levels.py`: exponent (primary), heart-rate change, skin
 conductance, breathing rate and amplitude, pupil.
 

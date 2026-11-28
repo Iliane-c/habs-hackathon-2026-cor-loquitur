@@ -6,14 +6,14 @@
         --out model/fusion_model.npz
 
 Decision of 13 November 2026: the multimodal model is delivered because the aim of the project is
-a multimodal model, although the rule of analysis/fusion.py did not ask for it: on the same trials
+a multimodal model, although the rule of analysis/representation/fusion.py did not ask for it: on the same trials
 it is not shown to be better than the two-signal model (the interval of the difference holds
 zero).
 
 Since 13 November 2026 its encoders are aligned on more recordings (--extra and --pretrain): the
 windows taken every 5 s through the whole recordings of the training participants and of the
-exploration participants (`fusion_pre` of analysis/pretrain.py), no rating read. The rule of
-analysis/pretrain_seeds.py asked for it: over five new seeds this alignment scores above the one
+exploration participants (`fusion_pre` of analysis/representation/pretrain.py), no rating read. The rule of
+analysis/representation/pretrain_seeds.py asked for it: over five new seeds this alignment scores above the one
 on the rated trials only, and the interval of the mean difference excludes zero. The expected
 performance stored in the file is then the mean over these seeds (--pretrain). Without --extra
 the alignment sees the trial windows only and the expected performance is that of --fusion.
@@ -25,9 +25,9 @@ difference excludes zero. The expected performance stored is then that of the en
 
 Decision of the team, 14 November 2026: two changes are delivered although their rules did not
 ask for them (--ranking and --blend):
-  - the regression of every member learns the order of the ratings (analysis/ranking.py);
+  - the regression of every member learns the order of the ratings (analysis/representation/ranking.py);
   - the probability is averaged with the one of a regression on the 24 per-trial measures
-    (analysis/blend.py), for the trials that have them all.
+    (analysis/representation/blend.py), for the trials that have them all.
 On the confirmation participants each one moved the balanced accuracy up by about half a point,
 with an interval that holds zero, so neither rule was met. On the exploration participants
 (analysis/archive/analysis/holdout.py, run once) each one alone had the same sign and size, again with an interval
@@ -67,6 +67,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 from align import EPOCHS, load_session  # noqa: E402
 from decode import SETS, centre, prepare, score  # noqa: E402
@@ -172,12 +173,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True, help="folder holding sessions/ (the training tables)")
     p.add_argument("--split", required=True)
-    p.add_argument("--fusion", required=True, help="result file of analysis/fusion.py")
+    p.add_argument("--fusion", required=True, help="result file of analysis/representation/fusion.py")
     p.add_argument("--extra", help="output folder of the exploration set: align on the whole recordings and on it")
-    p.add_argument("--pretrain", help="result file of analysis/pretrain_seeds.py (required with --extra)")
+    p.add_argument("--pretrain", help="result file of analysis/representation/pretrain_seeds.py (required with --extra)")
     p.add_argument("--ensemble", help="result file of analysis/archive/analysis/ensemble.py: deliver one model per seed of that file")
-    p.add_argument("--ranking", help="result file of analysis/ranking.py: the regressions learn the order of the ratings")
-    p.add_argument("--blend", help="result file of analysis/blend.py: average with the regression on the measures")
+    p.add_argument("--ranking", help="result file of analysis/representation/ranking.py: the regressions learn the order of the ratings")
+    p.add_argument("--blend", help="result file of analysis/representation/blend.py: average with the regression on the measures")
     p.add_argument("--holdout", help="result file of analysis/archive/analysis/holdout.py, copied into the description")
     p.add_argument("--out", default=str(delivered.MODEL_FILE))
     p.add_argument("--rehearse", type=int, default=N_REHEARSAL, help="participants set aside for the rehearsal")

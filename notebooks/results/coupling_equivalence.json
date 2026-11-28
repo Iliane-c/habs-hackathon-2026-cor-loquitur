@@ -1,0 +1,29 @@
+{
+ "exploratory": true,
+ "written": "25 November 2026, before the run",
+ "bound": 0.058,
+ "A": {
+  "coef_std": -0.004322316030483413,
+  "ci90": [
+   -0.028947830774935856,
+   0.020257543029952422
+  ],
+  "within_bound": true,
+  "smallest_bound_accepted": 0.028947830774935856,
+  "n_trials": 13940
+ },
+ "B": {
+  "coef_std": -0.0014225865088896435,
+  "ci90": [
+   -0.026505957238929647,
+   0.023277892026896025
+  ],
+  "within_bound": true,
+  "smallest_bound_accepted": 0.026505957238929647,
+  "n_trials": 13940
+ },
+ "rule": {
+  "text": "less than the model reads only if the 90 % interval lies within +/-0.058 in A and B",
+  "verdict": "smaller than the model's reading"
+ }
+}

@@ -1,4 +1,4 @@
-"""Tests of analysis/multimodal.py (exponent against the body signals) on simulated trials only."""
+"""Tests of analysis/measures/multimodal.py (exponent against the body signals) on simulated trials only."""
 import sys
 
 import numpy as np
@@ -8,6 +8,7 @@ import pytest
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from multimodal import BODY, SIGNALS, add_signals, fit_rating, joint, single, standardise  # noqa: E402
 from test_confirm import simulate_trials  # noqa: E402
 from test_respiration import periph_table, session_trials  # noqa: E402

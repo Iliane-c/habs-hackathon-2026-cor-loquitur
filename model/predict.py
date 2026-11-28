@@ -3,7 +3,7 @@
 For every session of these participants (or of the participants given in COR_PREDICT_PIDS, or
 `predict_pids` in analysis/config/run.json), the signals of the model are measured with the code that
 produced the training tables (extraction.extract and extraction.peripheral, with the rules of
-analysis/multimodal.py), then model/model.py gives each trial the probability of being rated
+analysis/measures/multimodal.py), then model/model.py gives each trial the probability of being rated
 above the participant's own median arousal. When model/fusion_model.npz exists, the multimodal
 model of model/fusion.py (EEG, heart, respiration, skin) answers instead for every trial whose
 window it can use; the two-signal model stays the fallback. When that file also holds a regression
@@ -12,7 +12,7 @@ extraction.extra) are computed too, and a trial that has them all gets the mean 
 session that cannot be read is listed in failed.tsv and its trials get the trivial answer 0.5. A
 session whose extra measures cannot be computed keeps the answer without them. No rating is read.
 
-Since 19 November 2026 (rule of analysis/stack.py), when model/combined_model.npz sits next to the
+Since 19 November 2026 (rule of analysis/representation/stack.py), when model/combined_model.npz sits next to the
 multimodal file, the combined model of model/combined.py answers first: the multimodal model, the
 same alignment over the body read by the pre-trained encoders (model/body.py, weights downloaded
 from Hugging Face at run time), the regression and the trees on the measures, averaged, then shifted
@@ -40,6 +40,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
+import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT / "docs" / "starter_kit" / "starting_notebooks"))
 from extraction.extra import extra_session  # noqa: E402
 from extraction.extract import extract_session, log_failure, read_labels  # noqa: E402
@@ -163,10 +164,12 @@ def body_session(encoders: dict, data_dir: Path, pid: str, day: int, s: dict, wi
 
 
 def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windows: dict,
-                     moved: Sequence[dict] = (), body_moved: Sequence[dict] = ()) -> np.ndarray:
+                     moved: Sequence[dict] = (), body_moved: Sequence[dict] = (),
+                     jepa_windows: dict | None = None) -> np.ndarray:
     """Probability of the combined model for every row of `table`; NaN for the rows of a session without
     its windows (model/combined.py; `body_windows` as `windows`, with the body read by model/body.py).
-    `moved`, `body_moved`: one dict like `windows` per shift of fusion.PEAK_END_SHIFTS (empty: no peak-end)."""
+    `moved`, `body_moved`: one dict like `windows` per shift of fusion.PEAK_END_SHIFTS (empty: no peak-end).
+    `jepa_windows`: like `windows`, with the body read after the brain, for a `jepa` with a lag."""
     win, usable = assemble(table, windows)
     body_win, _ = assemble(table, body_windows)
     key = list(zip(table.participant_id, table.day))
@@ -176,7 +179,8 @@ def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windo
     t = table.assign(session=[f"{p}_day-{d}" for p, d in key])
     mv = [assemble(table, w)[0] for w in moved] if moved and body_moved else None
     bmv = [assemble(table, w)[0] for w in body_moved] if mv else None
-    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine, mv, bmv)
+    jw = assemble(table, jepa_windows)[0] if jepa_windows else None
+    p, _ = combined.predict(model, t, win, usable & mine, body_win, usable & mine, mv, bmv, jw)
     return np.where(mine, p, np.nan)
 
 
@@ -199,7 +203,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
     blend = multimodal["meta"].get("blend") if multimodal else None
     features = list(dict.fromkeys([*m["features"], *(blend["features"] if blend else [])]))
     windows, fusion_failed, measures_failed = {}, [], []
-    body_windows, combined_failed = {}, []
+    body_windows, combined_failed, jepa_windows = {}, [], {}
     moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     body_moved = {d: {} for d in fusion.PEAK_END_SHIFTS}
     settings_file = ROOT / "analysis" / "config" / "settings_v1.json"
@@ -259,6 +263,9 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
                                   onsets + d))
             got = body_session(encoders, data_dir, pid, day, s, w, onsets, pairs)
             body_windows[(pid, day)] = (markers, got[0], ok)
+            lag = stack["meta"].get("jepa", {}).get("lag_s", 0)
+            if lag:                                   # the jepa reads the body lag s after the brain
+                jepa_windows[(pid, day)] = (markers, fusion.lagged_windows(s, onsets, lag)[0], ok)
             for d, (wd, _), bd in zip(fusion.PEAK_END_SHIFTS, pairs, got[2] if pairs else []):
                 moved[d][(pid, day)] = (markers, wd, ok)
                 body_moved[d][(pid, day)] = (markers, bd, ok)
@@ -295,7 +302,7 @@ def process(data_dir: Path, out_dir: Path, model_file: Path = delivered.MODEL_FI
         if stack is not None and body_windows:
             q = combined_answers(stack, table.assign(onset=onset), windows, body_windows,
                                  [moved[d] for d in fusion.PEAK_END_SHIFTS if moved[d]],
-                                 [body_moved[d] for d in fusion.PEAK_END_SHIFTS if body_moved[d]])
+                                 [body_moved[d] for d in fusion.PEAK_END_SHIFTS if body_moved[d]], jepa_windows)
             done = np.isfinite(q)
             pred["p_high_arousal"] = np.where(done, q, pred.p_high_arousal.to_numpy(float))
             pred["model"] = np.where(done, "combined", pred.model.to_numpy())
