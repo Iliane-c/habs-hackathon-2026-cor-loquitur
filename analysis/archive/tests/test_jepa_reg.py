@@ -1,4 +1,4 @@
-"""Tests of the regularisers of analysis/jepa.py, of analysis/jepa_reg.py and of --jepa-regulariser: simulated data only."""
+"""Tests of the regularisers of analysis/jepa.py, of analysis/archive/analysis/jepa_reg.py and of --jepa-regulariser: simulated data only."""
 import sys
 
 import numpy as np
@@ -9,6 +9,7 @@ import torch.nn.functional as F
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
+sys.path.insert(0, str(ROOT / "analysis" / "archive" / "analysis"))
 import jepa  # noqa: E402
 import jepa_reg  # noqa: E402
 import pretrain_seeds  # noqa: E402

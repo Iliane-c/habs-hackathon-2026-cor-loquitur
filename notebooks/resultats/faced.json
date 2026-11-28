@@ -1,0 +1,243 @@
+{
+ "status": "complete",
+ "n_tables": 123,
+ "exploratory": true,
+ "citation": "Chen J, Wang X, Huang C, Hu X, Shen X, Zhang D (2023). A large finer-grained affective computing EEG dataset. Scientific Data 10, 740. doi:10.1038/s41597-023-02650-w. Data: Synapse syn50614194, doi:10.7303/syn50614194; BIDS copy on NEMAR nm000112, doi:10.82901/nemar.nm000112 (CC-BY-4.0).",
+ "primary": {
+  "outcome": "exp_0_all_last30",
+  "n_trials": 3444,
+  "n_participants": 123,
+  "beta": -0.00036685546910438584,
+  "se": 0.0025193921971579125,
+  "ci": [
+   -0.005304773438465129,
+   0.004571062500256358
+  ],
+  "p": 0.8842271514410115,
+  "valence": {
+   "beta": -0.005190113763429171,
+   "ci": [
+    -0.009477941834136982,
+    -0.0009022856927213604
+   ],
+   "p": 0.017673027411571358
+  },
+  "model": "complet",
+  "converged": true,
+  "formula": "exp_0_all_last30 ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_last30 + order + C(cohort)",
+  "warnings": [
+   "lbfgs: Maximum Likelihood optimization failed to converge. Check mle_retvals",
+   "lbfgs: MixedLM optimization failed, trying a different optimizer may help.",
+   "lbfgs: Gradient optimization failed, |grad| = 291.253574",
+   "lbfgs: The MLE may be on the boundary of the parameter space.",
+   "lbfgs: The Hessian matrix at the estimated parameter values is not positive definite.",
+   "powell: The MLE may be on the boundary of the parameter space.",
+   "null model: lbfgs: Maximum Likelihood optimization failed to converge. Check mle_retvals",
+   "null model: lbfgs: MixedLM optimization failed, trying a different optimizer may help.",
+   "null model: lbfgs: Gradient optimization failed, |grad| = 291.311562",
+   "null model: lbfgs: The MLE may be on the boundary of the parameter space.",
+   "null model: lbfgs: The Hessian matrix at the estimated parameter values is not positive definite.",
+   "null model: powell: The MLE may be on the boundary of the parameter space."
+  ],
+  "dropped": {},
+  "sd_w": 1.7949046893627665,
+  "standardised": {
+   "beta": -0.0006584706018138396,
+   "se": 0.004522068869022701,
+   "ci": [
+    -0.009521562720708109,
+    0.00820462151708043
+   ]
+  }
+ },
+ "secondary": {
+  "exp_0_all_first10": {
+   "outcome": "exp_0_all_first10",
+   "n_trials": 3444,
+   "n_participants": 123,
+   "beta": 0.0013397257806482875,
+   "se": 0.002839373945241969,
+   "ci": [
+    -0.004225344890667376,
+    0.00690479645196395
+   ],
+   "p": 0.6370421090041691,
+   "valence": {
+    "beta": -0.0051273373432596196,
+    "ci": [
+     -0.010328308310648276,
+     7.363362412903755e-05
+    ],
+    "p": 0.053332917322223526
+   },
+   "model": "complet",
+   "converged": true,
+   "formula": "exp_0_all_first10 ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_first10 + order + C(cohort)",
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "sd_w": 1.7949046893627665,
+   "standardised": {
+    "beta": 0.0024046800861458042,
+    "se": 0.005096405609169269,
+    "ci": [
+     -0.007584091358433877,
+     0.012393451530725484
+    ]
+   }
+  },
+  "exp_0_frontal_last30": {
+   "outcome": "exp_0_frontal_last30",
+   "n_trials": 3444,
+   "n_participants": 123,
+   "beta": 0.003957139586130371,
+   "se": 0.0032436766143818393,
+   "ci": [
+    -0.0024003497555528507,
+    0.010314628927813593
+   ],
+   "p": 0.22248192466059513,
+   "valence": {
+    "beta": -0.005818948737565489,
+    "ci": [
+     -0.011112987105869016,
+     -0.0005249103692619612
+    ],
+    "p": 0.031216903116915055
+   },
+   "model": "complet",
+   "converged": true,
+   "formula": "exp_0_frontal_last30 ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_last30 + order + C(cohort)",
+   "warnings": [
+    "lbfgs: Maximum Likelihood optimization failed to converge. Check mle_retvals",
+    "lbfgs: MixedLM optimization failed, trying a different optimizer may help.",
+    "lbfgs: Gradient optimization failed, |grad| = 265.434359",
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "lbfgs: The Hessian matrix at the estimated parameter values is not positive definite.",
+    "powell: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: Maximum Likelihood optimization failed to converge. Check mle_retvals",
+    "null model: lbfgs: MixedLM optimization failed, trying a different optimizer may help.",
+    "null model: lbfgs: Gradient optimization failed, |grad| = 264.076615",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The Hessian matrix at the estimated parameter values is not positive definite.",
+    "null model: powell: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "sd_w": 1.7949046893627665,
+   "standardised": {
+    "beta": 0.0071026883996084395,
+    "se": 0.005822090365930305,
+    "ci": [
+     -0.004308399032352583,
+     0.018513775831569462
+    ]
+   }
+  },
+  "exp_0_central_last30": {
+   "outcome": "exp_0_central_last30",
+   "n_trials": 3444,
+   "n_participants": 123,
+   "beta": -0.0013062685437981456,
+   "se": 0.002812250114498183,
+   "ci": [
+    -0.006818177483733228,
+    0.004205640396136937
+   ],
+   "p": 0.6422950698802098,
+   "valence": {
+    "beta": -0.005896476512583709,
+    "ci": [
+     -0.010882509801842006,
+     -0.0009104432233254123
+    ],
+    "p": 0.020457427296146715
+   },
+   "model": "complet",
+   "converged": true,
+   "formula": "exp_0_central_last30 ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_last30 + order + C(cohort)",
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "sd_w": 1.7949046893627665,
+   "standardised": {
+    "beta": -0.0023446275348303638,
+    "se": 0.005047720918173766,
+    "ci": [
+     -0.012237978738460399,
+     0.00754872366879967
+    ]
+   }
+  },
+  "exp_0_posterior_last30": {
+   "outcome": "exp_0_posterior_last30",
+   "n_trials": 3444,
+   "n_participants": 123,
+   "beta": -0.0018730502575931155,
+   "se": 0.0028204902797250822,
+   "ci": [
+    -0.007401109624599579,
+    0.003655009109413348
+   ],
+   "p": 0.5066347822456687,
+   "valence": {
+    "beta": -0.004338624035174818,
+    "ci": [
+     -0.00862902098039266,
+     -4.8227089956974674e-05
+    ],
+    "p": 0.04747975961865646
+   },
+   "model": "complet",
+   "converged": true,
+   "formula": "exp_0_posterior_last30 ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_last30 + order + C(cohort)",
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "sd_w": 1.7949046893627665,
+   "standardised": {
+    "beta": -0.0033619466907660205,
+    "se": 0.005062511229380651,
+    "ci": [
+     -0.013284286371681688,
+     0.006560392990149648
+    ]
+   }
+  }
+ },
+ "habs": {
+  "beta": 0.004890773673868454,
+  "se": 0.0018000730735893305,
+  "sd_w": 2.187203797112918,
+  "n_trials": 15333,
+  "n_participants": 241,
+  "standardised": {
+   "beta": 0.01069711875030498,
+   "se": 0.003937126661635305,
+   "ci": [
+    0.0029804922909273668,
+    0.018413745209682593
+   ]
+  }
+ },
+ "combined": {
+  "beta": 0.005800811379231837,
+  "se": 0.002969386087278977,
+  "ci": [
+   -1.907840802926712e-05,
+   0.011620701166492942
+  ],
+  "p": 0.05075576663058621,
+  "difference": {
+   "z": -1.8939119720190496,
+   "p": 0.0582366951358018
+  }
+ },
+ "faced_interval_holds_habs": false,
+ "decision": "inconsistent"
+}

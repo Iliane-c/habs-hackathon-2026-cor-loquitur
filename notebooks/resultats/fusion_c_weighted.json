@@ -1,0 +1,78 @@
+{
+ "code_version": "7271332-dirty",
+ "status": "complete",
+ "exploratory": true,
+ "head": "weighted",
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "n_trials": 10247,
+ "model": "fusion_pre",
+ "multipliers": [
+  0.1,
+  0.3,
+  1.0,
+  3.0,
+  10.0
+ ],
+ "chosen_per_seed_and_fold": {
+  "1": [
+   0.1,
+   0.1,
+   0.3,
+   0.1,
+   0.1
+  ],
+  "2": [
+   0.1,
+   10.0,
+   0.1,
+   0.1,
+   0.1
+  ],
+  "3": [
+   0.1,
+   0.1,
+   0.1,
+   10.0,
+   0.1
+  ],
+  "4": [
+   0.1,
+   0.1,
+   1.0,
+   0.1,
+   10.0
+  ],
+  "5": [
+   0.1,
+   0.1,
+   10.0,
+   0.1,
+   0.1
+  ]
+ },
+ "formula": {
+  "ensemble": 0.5502122847248776,
+  "single": 0.5444034803058646
+ },
+ "chosen": {
+  "ensemble": 0.5519603418756309,
+  "single": 0.5445616718512981
+ },
+ "chosen_minus_formula": {
+  "difference": 0.0017480571507533238,
+  "ci": [
+   -0.00010864932951688555,
+   0.0037221671364025396
+  ]
+ },
+ "rule": {
+  "text": "delivered only if chosen minus formula is positive with a 95 % interval excluding zero on seeds 1 to 5, then on seeds 6 to 10",
+  "passes_on_these_seeds": false
+ }
+}

@@ -23,3 +23,4 @@ the 44 tests of the model (`RESULTATS_MODELE_DETAIL.md`) and the literature behi
 | `video_features.py` | Low-level features of the clips (luminance, motion, colour) |
 | `heart_tune.py`, `body_tune.py`, `lora.py` | The pre-trained encoders fine-tuned with the alignment (whole, or with LoRA): tested, not kept (`pretrain_seeds.py --heart-tuned` still reaches them here) |
 | `stack_variants.py` | The fifteenth to the forty-fourth changes tested against the delivered model, each with its rule (`analysis/stack.py` before 25 November 2026; `analysis/stack.py` now keeps only the delivered model) |
+| `jepa_reg.py`, `jepa_lag_body.py`, `fusion_nobrain.py` | Forty-sixth, forty-ninth and fifty-second tests (27 November 2026): regularisers against the collapse of the JEPA, one lag per body signal (withdrawn before any result), the fusion regression without the brain: none kept |

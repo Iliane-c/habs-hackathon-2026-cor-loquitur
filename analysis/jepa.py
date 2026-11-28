@@ -10,7 +10,7 @@ The collapse statistic of each fold (mean over dimensions of the standard deviat
 embeddings of up to COLLAPSE_WINDOWS training windows, per modality) is appended to `COLLAPSE`; it uses
 no rating.
 
-`regulariser` (forty-sixth test, analysis/jepa_reg.py, rule there) keeps the embeddings from collapsing in
+`regulariser` (forty-sixth test, analysis/archive/analysis/jepa_reg.py, rule there) keeps the embeddings from collapsing in
 every step, not only as a fallback:
   vicreg  VICReg's variance and covariance terms (Bardes et al. 2022) on each modality's embeddings, the EMA
           target kept. The embeddings are scaled by sqrt(DIM) first, so that isotropic unit vectors have a

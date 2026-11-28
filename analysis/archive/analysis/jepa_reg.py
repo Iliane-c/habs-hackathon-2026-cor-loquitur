@@ -3,7 +3,7 @@
     python analysis/pretrain_seeds.py --sessions out/confirmation --extra out/exploration_v2 \
         --split analysis/config/split_v1.json --embeddings --jepa --epochs 160 --jepa-regulariser vicreg \
         --out out/confirmation/pretrain_seeds_jepa160_vicreg.json        # the same with sigreg
-    python analysis/jepa_reg.py --sessions out/confirmation --split analysis/config/split_v1.json \
+    python analysis/archive/analysis/jepa_reg.py --sessions out/confirmation --split analysis/config/split_v1.json \
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb \
         --jepa out/confirmation/pretrain_seeds_jepa160 \
         --regularised vicreg=out/confirmation/pretrain_seeds_jepa160_vicreg \
@@ -44,7 +44,7 @@ from typing import Sequence
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402

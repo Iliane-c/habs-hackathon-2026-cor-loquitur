@@ -15,6 +15,19 @@ We answer it in two steps:
 2. **Measure side:** the link turns out weak, so how much of a person's arousal can brain and body read,
    for people never seen, and what sets the limit?
 
+## Read the project in five notebooks
+
+Each notebook runs in seconds, without the data: it reads the aggregate results copied in
+[`notebooks/resultats/`](notebooks/resultats) (no participant in them) and calls the project's own functions.
+
+| Notebook | Part |
+|---|---|
+| [1 · Data and signals](notebooks/01_data_and_signals.ipynb) | the split, the EEG 1/f exponent, heart rate, the per-trial table |
+| [2 · Brain and heart](notebooks/02_brain_heart_hypotheses.ipynb) | the hypotheses H1 to H3, tested once, and their replication on FACED |
+| [3 · The arousal model](notebooks/03_arousal_model.ipynb) | the five members, their score on people never seen, the tests |
+| [4 · What the model reads](notebooks/04_what_the_model_reads.ipynb) | the ceiling, the clip's part and the person's part |
+| [5 · The clips](notebooks/05_stimulus.ipynb) | what sets how arousing a clip is (`stimulus/`) |
+
 ## In short
 
 - **Brain and heart move together.** What it means is that when a person's heart speeds up during a

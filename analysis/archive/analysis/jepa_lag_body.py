@@ -3,7 +3,7 @@
     python analysis/pretrain_seeds.py --sessions out/confirmation --extra out/exploration_v2 \
         --split analysis/config/split_v1.json --embeddings --jepa --epochs 160 --jepa-lags heart=2 resp=4 eda=4 \
         --out out/confirmation/pretrain_seeds_jepa160_lagbody.json
-    python analysis/jepa_lag_body.py --sessions out/confirmation --split analysis/config/split_v1.json \
+    python analysis/archive/analysis/jepa_lag_body.py --sessions out/confirmation --split analysis/config/split_v1.json \
         --fusion out/confirmation/pretrain_seeds_gpu --body out/confirmation/pretrain_seeds_combined_emb \
         --jepa out/confirmation/pretrain_seeds_jepa160 --lagged out/confirmation/pretrain_seeds_jepa160_lagbody \
         --out out/confirmation/jepa_lag_body.json
@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402

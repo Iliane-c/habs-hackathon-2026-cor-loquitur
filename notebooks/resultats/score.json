@@ -1,0 +1,194 @@
+{
+ "code_version": "1717131-dirty",
+ "status": "complete",
+ "exploratory": true,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "n_trials": 10247,
+ "n_participants": 215,
+ "models": {
+  "fusion": {
+   "balanced_accuracy": 0.5511114900542731,
+   "ci": [
+    0.5417763191576774,
+    0.5608908807523998
+   ]
+  },
+  "body": {
+   "balanced_accuracy": 0.5640208395772832,
+   "ci": [
+    0.5540289964020502,
+    0.5733892996347522
+   ]
+  },
+  "logistic": {
+   "balanced_accuracy": 0.5352333887968326,
+   "ci": [
+    0.5249997319533065,
+    0.5454245249343666
+   ]
+  },
+  "boosting": {
+   "balanced_accuracy": 0.5303297111725841,
+   "ci": [
+    0.5213170123941223,
+    0.5397817592360442
+   ]
+  },
+  "reference": {
+   "balanced_accuracy": 0.5534240768236449,
+   "ci": [
+    0.5425885281564222,
+    0.563289227227363
+   ]
+  },
+  "stack": {
+   "balanced_accuracy": 0.5603282681264017,
+   "ci": [
+    0.5504462723422977,
+    0.570374646231498
+   ]
+  },
+  "combined": {
+   "balanced_accuracy": 0.5646679328727069,
+   "ci": [
+    0.5541659959044754,
+    0.5752345208209946
+   ]
+  },
+  "trial_weighted": {
+   "balanced_accuracy": 0.5666290594286226,
+   "ci": [
+    0.5565848147263235,
+    0.5763227677214099
+   ]
+  },
+  "position": {
+   "balanced_accuracy": 0.5695707492624962,
+   "ci": [
+    0.5597563632770038,
+    0.5792445613766323
+   ]
+  }
+ },
+ "correlations": {
+  "fusion_logistic": 0.341944465126192,
+  "fusion_boosting": 0.21988062615698292,
+  "fusion_body": 0.6139603535868868,
+  "logistic_boosting": 0.5174167369128294,
+  "logistic_body": 0.31326380908714213,
+  "boosting_body": 0.20445481852347694
+ },
+ "candidate": "jepa",
+ "position_minus_trial_weighted": {
+  "difference": 0.002941689833873551,
+  "ci": [
+   -0.003012381317254975,
+   0.00926636532876617
+  ]
+ },
+ "rule": {
+  "text": "deliver jepa only if jepa minus position is positive and its interval excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
+  "passes_on_these_seeds": false
+ },
+ "jepa_models": {
+  "fusion": {
+   "balanced_accuracy": 0.5511114900542731,
+   "ci": [
+    0.5417763191576774,
+    0.5608908807523998
+   ]
+  },
+  "body": {
+   "balanced_accuracy": 0.5640208395772832,
+   "ci": [
+    0.5540289964020502,
+    0.5733892996347522
+   ]
+  },
+  "logistic": {
+   "balanced_accuracy": 0.5352333887968326,
+   "ci": [
+    0.5249997319533065,
+    0.5454245249343666
+   ]
+  },
+  "boosting": {
+   "balanced_accuracy": 0.5303297111725841,
+   "ci": [
+    0.5213170123941223,
+    0.5397817592360442
+   ]
+  },
+  "reference": {
+   "balanced_accuracy": 0.5534240768236449,
+   "ci": [
+    0.5425885281564222,
+    0.563289227227363
+   ]
+  },
+  "stack": {
+   "balanced_accuracy": 0.5603282681264017,
+   "ci": [
+    0.5504462723422977,
+    0.570374646231498
+   ]
+  },
+  "combined": {
+   "balanced_accuracy": 0.5646679328727069,
+   "ci": [
+    0.5541659959044754,
+    0.5752345208209946
+   ]
+  },
+  "position": {
+   "balanced_accuracy": 0.5695707492624962,
+   "ci": [
+    0.5597563632770038,
+    0.5792445613766323
+   ]
+  },
+  "jepa_member": {
+   "balanced_accuracy": 0.5503203600802135,
+   "ci": [
+    0.5395716257187714,
+    0.5607866178986571
+   ]
+  },
+  "fusion_member": {
+   "balanced_accuracy": 0.5542122977390873,
+   "ci": [
+    0.5443900287909239,
+    0.5643258558651892
+   ]
+  },
+  "jepa": {
+   "balanced_accuracy": 0.5666290594286226,
+   "ci": [
+    0.5564300732309063,
+    0.5765904630397706
+   ]
+  }
+ },
+ "jepa_minus_position": {
+  "difference": -0.002941689833873551,
+  "ci": [
+   -0.007773132792255377,
+   0.0016092089946048065
+  ]
+ },
+ "jepa_alone_minus_fusion_alone": {
+  "difference": -0.0038919376588738563,
+  "ci": [
+   -0.013004372625998776,
+   0.005453982316694233
+  ]
+ },
+ "min_spread": 0.04808073490858078,
+ "collapse_level": 0.017677669529663688
+}

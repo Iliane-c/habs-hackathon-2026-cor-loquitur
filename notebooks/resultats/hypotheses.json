@@ -1,0 +1,562 @@
+{
+ "status": "complete",
+ "code_version": "76177fd-dirty",
+ "settings": {
+  "frozen_on": "2026-11-10",
+  "approved_by": "author",
+  "settings": [
+   {
+    "method": "censored",
+    "band": [
+     3,
+     30
+    ]
+   }
+  ],
+  "primary_region": "all",
+  "selection": "blind split-half reliability, residualised on EMG and order; exploration 63 participants, 105 sessions",
+  "exclusions": {
+   "eeg": "keep_eeg (onset>=5 s, onset+10 s within recording)",
+   "hr": "keep_hr (onset>=5 s, onset+20 s within recording); RR outside 30% of local median rejected"
+  },
+  "split": "config/split_v1.json"
+ },
+ "split": "C:\\Users\\bahma\\PycharmProjects\\HABS\\config\\split_v1.json",
+ "clean_subset": "C:\\Users\\bahma\\PycharmProjects\\HABS\\config\\clean_subset_v1.json",
+ "n_perm": 200,
+ "seed": 0,
+ "sha256": {
+  "split": "14cdb32d4786e3ab78dfbfc6c6ce13e8800ed6ba252a0fba02020dba6bf9168c",
+  "settings": "260605c0edb124543a7f4bfbc2ff6a30151686a8a8d10f5662f4656f28121377",
+  "clean_subset": "4bd771b8ccd4f2e69396bb9a7e0b7e48710cc0e25991b49a8b3375d15dee92b1"
+ },
+ "coverage": {
+  "sessions": {
+   "expected": 425,
+   "found": 418,
+   "failed": 7,
+   "periph_failed": 5,
+   "missing": []
+  },
+  "sessions_clean": {
+   "expected": 51,
+   "found": 50,
+   "failed": 1,
+   "periph_failed": 0,
+   "missing": []
+  }
+ },
+ "allow_partial": false,
+ "deviations": [
+  "video is a fixed effect (C(video)), not a crossed random effect",
+  "H2 control (c), the 20 least-contaminated electrodes, is not available: the session tables hold per-region exponents",
+  "the cross-pair null uses a permutation estimator: within-participant OLS slope of the outcome on dhr with participant, video and covariate fixed effects (no random slope), used for the real statistic and every permutation",
+  "pre-launch amendment: heart rates are used only in sessions with rr_rejected_fraction <= 0.1 and trials with |hr_video - hr_pre| <= 20.0 bpm, n_rr_pre >= 3 and n_rr_video >= 5 (H3 and H2(b))"
+ ],
+ "hr_plausibility": {
+  "rules": {
+   "max_rr_rejected_fraction": 0.1,
+   "max_abs_dhr": 20.0,
+   "min_n_rr_pre": 3,
+   "min_n_rr_video": 5
+  },
+  "excluded": {
+   "sessions_rr_rejected_fraction": 20,
+   "trials_rr_rejected_fraction": 984,
+   "trials_dhr": 263,
+   "trials_n_rr_pre": 266,
+   "trials_n_rr_video": 231,
+   "trials_any": 1307
+  }
+ },
+ "h1": {
+  "n_trials": 15333,
+  "n_participants": 241,
+  "converged": true,
+  "model": "complet",
+  "formula": "exp_0_all_video ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+  "re_formula": "~arousal_w",
+  "null_formula": "exp_0_all_video ~ arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+  "variance": {
+   "cov_re": {
+    "participant_id": {
+     "participant_id": 0.08624802281944685,
+     "arousal_w": 0.00012643842582930992
+    },
+    "arousal_w": {
+     "participant_id": 0.00012643842582930992,
+     "arousal_w": 0.0002662509086956589
+    }
+   },
+   "scale": 0.0865814037943482
+  },
+  "warnings": [
+   "lbfgs: The MLE may be on the boundary of the parameter space.",
+   "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+  ],
+  "dropped": {},
+  "beta": {
+   "arousal_w": 0.004890773673868454,
+   "valence_w": -0.004109279816656392
+  },
+  "ci": {
+   "arousal_w": [
+    0.0013626952800930483,
+    0.00841885206764386
+   ],
+   "valence_w": [
+    -0.0077628307490295555,
+    -0.0004557288842832294
+   ]
+  },
+  "p": {
+   "arousal_w": 0.006587935737848574,
+   "valence_w": 0.027493287789447637
+  },
+  "supported": true,
+  "h1b": {
+   "estimate": 0.000781493857212062,
+   "ci": [
+    -0.004363622008256317,
+    0.005926609722680441
+   ],
+   "supported": false
+  },
+  "bf01_arousal": 3.2140475191856432,
+  "bf01_converged": true
+ },
+ "h2": {
+  "supported": true,
+  "h1_sign": 1,
+  "h1_significant": true,
+  "sessions": {
+   "n_main": 50,
+   "n_clean": 50,
+   "only_main": [],
+   "only_clean": []
+  },
+  "a_before": {
+   "n_trials": 1831,
+   "n_participants": 30,
+   "converged": true,
+   "model": "complet",
+   "formula": "exp_0_all_video ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+   "re_formula": "~arousal_w",
+   "null_formula": "exp_0_all_video ~ arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+   "variance": {
+    "cov_re": {
+     "participant_id": {
+      "participant_id": 0.06198153934404075,
+      "arousal_w": 0.00046683307982693233
+     },
+     "arousal_w": {
+      "participant_id": 0.00046683307982693233,
+      "arousal_w": 0.00021725234623432344
+     }
+    },
+    "scale": 0.06596515290341627
+   },
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "beta": {
+    "arousal_w": 0.014129115964057524,
+    "valence_w": -0.0028789988660386577
+   },
+   "ci": {
+    "arousal_w": [
+     0.0052502888909909725,
+     0.023007943037124078
+    ],
+    "valence_w": [
+     -0.012159941011384538,
+     0.006401943279307222
+    ]
+   },
+   "p": {
+    "arousal_w": 0.0018150087015982531,
+    "valence_w": 0.5431931005161682
+   },
+   "supported": true,
+   "h1b": {
+    "estimate": 0.011250117098018866,
+    "ci": [
+     -0.00158378873987719,
+     0.024084022935914922
+    ],
+    "supported": false
+   },
+   "bf01_arousal": 0.6041722961938856,
+   "bf01_converged": true
+  },
+  "a_after": {
+   "n_trials": 1831,
+   "n_participants": 30,
+   "converged": true,
+   "model": "complet",
+   "formula": "exp_0_all_video ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+   "re_formula": "~arousal_w",
+   "null_formula": "exp_0_all_video ~ arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort)",
+   "variance": {
+    "cov_re": {
+     "participant_id": {
+      "participant_id": 0.07274937244247595,
+      "arousal_w": 0.00044584578980673547
+     },
+     "arousal_w": {
+      "participant_id": 0.00044584578980673547,
+      "arousal_w": 4.351388780985791e-06
+     }
+    },
+    "scale": 0.06866398920042267
+   },
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "beta": {
+    "arousal_w": 0.01336150117921595,
+    "valence_w": -0.0035636157422648976
+   },
+   "ci": {
+    "arousal_w": [
+     0.00649294688090737,
+     0.02023005547752453
+    ],
+    "valence_w": [
+     -0.012884044793233528,
+     0.005756813308703732
+    ]
+   },
+   "p": {
+    "arousal_w": 0.00013743066845917423,
+    "valence_w": 0.4536272072025105
+   },
+   "supported": true,
+   "h1b": {
+    "estimate": 0.009797885436951053,
+    "ci": [
+     -0.001800752138476261,
+     0.021396523012378366
+    ],
+    "supported": false
+   },
+   "bf01_arousal": 0.029326847316321573,
+   "bf01_converged": true
+  },
+  "b": {
+   "n_trials": 14011,
+   "n_participants": 229,
+   "converged": true,
+   "model": "complet",
+   "formula": "exp_0_all_video ~ arousal_w + arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort) + hr_video + leak_all",
+   "re_formula": "~arousal_w",
+   "null_formula": "exp_0_all_video ~ arousal_b + valence_w + valence_b + C(video) + emg_all_video + order + C(cohort) + hr_video + leak_all",
+   "variance": {
+    "cov_re": {
+     "participant_id": {
+      "participant_id": 0.08705987865033224,
+      "arousal_w": 0.0002941503110270397
+     },
+     "arousal_w": {
+      "participant_id": 0.0002941503110270397,
+      "arousal_w": 0.0002770423784409111
+     }
+    },
+    "scale": 0.08394084288738325
+   },
+   "warnings": [
+    "lbfgs: The MLE may be on the boundary of the parameter space.",
+    "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+   ],
+   "dropped": {},
+   "beta": {
+    "arousal_w": 0.006134728661884298,
+    "valence_w": -0.004441536461385272
+   },
+   "ci": {
+    "arousal_w": [
+     0.002458285712121454,
+     0.009811171611647143
+    ],
+    "valence_w": [
+     -0.008220774233450821,
+     -0.0006622986893197241
+    ]
+   },
+   "p": {
+    "arousal_w": 0.0010735335417201921,
+    "valence_w": 0.021254039177062534
+   },
+   "supported": true,
+   "h1b": {
+    "estimate": 0.0016931922004990258,
+    "ci": [
+     -0.0036462440682198255,
+     0.007032628469217877
+    ],
+    "supported": false
+   },
+   "bf01_arousal": 0.6152956315009325,
+   "bf01_converged": true
+  },
+  "c": {
+   "available": false,
+   "reason": "per-electrode exponents are not in the per-region session tables"
+  }
+ },
+ "h3": {
+  "n_trials": 19160,
+  "n_participants": 242,
+  "n_sessions_ecg_not_ok": 4,
+  "converged": true,
+  "model": "complet",
+  "formula": "exp_0_all_video ~ dhr_w + dhr_b + C(video) + emg_all_video + order + C(cohort)",
+  "re_formula": "~dhr_w",
+  "null_formula": "exp_0_all_video ~ dhr_b + C(video) + emg_all_video + order + C(cohort)",
+  "variance": {
+   "cov_re": {
+    "participant_id": {
+     "participant_id": 0.0838293688287176,
+     "dhr_w": -0.00013643473753388217
+    },
+    "dhr_w": {
+     "participant_id": -0.00013643473753388217,
+     "dhr_w": 0.00014402081752612687
+    }
+   },
+   "scale": 0.08946189862658475
+  },
+  "warnings": [
+   "lbfgs: The MLE may be on the boundary of the parameter space.",
+   "null model: lbfgs: The MLE may be on the boundary of the parameter space."
+  ],
+  "dropped": {},
+  "beta": 0.004979651962401919,
+  "ci": [
+   0.002895317662472023,
+   0.0070639862623318155
+  ],
+  "p": 2.83368563991525e-06,
+  "bf01": 0.00357701625092446,
+  "bf01_converged": true,
+  "n_trials_mixed": 19160,
+  "n_trials_null": 19160,
+  "supported": true
+ },
+ "cross_pair_null": {
+  "beta": 0.004418680566831703,
+  "betas": [
+   -7.011002129055499e-05,
+   0.000747308310970763,
+   -0.000789034131530047,
+   3.0220619475390918e-05,
+   -0.0004053137872379106,
+   -3.2440933271540555e-05,
+   -0.00047947444606978373,
+   0.0008656179968831854,
+   0.0004461214516756244,
+   3.128048265575256e-06,
+   0.00042283588763336003,
+   0.0006773323888541162,
+   -0.0004122878974365479,
+   0.0009687715743326691,
+   0.0008228029350084692,
+   0.0002038277326826425,
+   0.0003426847727368309,
+   -0.0006202303181607245,
+   0.001088595160266166,
+   0.00038553471053815884,
+   0.0007908569955355772,
+   -0.00023700155660070628,
+   0.001286338513913648,
+   -0.00031324585427821195,
+   0.0006930755425935871,
+   0.000151611611488044,
+   -4.896642718792149e-05,
+   7.192213074125321e-05,
+   -0.00018816965771713056,
+   -0.0013559074007908998,
+   0.0001312321233450966,
+   0.00046958838217078965,
+   -0.00035031935197312093,
+   0.00017035598216067773,
+   -0.00018766652387100814,
+   -0.0005165055856657934,
+   -0.0001328253562747158,
+   -0.0002616299962938353,
+   -0.0002663419406601097,
+   -0.0005740761994152712,
+   0.0005977200174921565,
+   -0.0005198364718048923,
+   0.0005061754532160296,
+   0.0005585908303391652,
+   0.0003422222832098914,
+   0.0007299098224379282,
+   4.35908241804421e-06,
+   -0.0005063592281108217,
+   -0.0007745682364942334,
+   -0.0002555464233972181,
+   -0.0007549355794263322,
+   -0.0005855844240031848,
+   -0.0002785865051422897,
+   0.000229282288420426,
+   -0.0001920244096830625,
+   0.0005848602350078806,
+   -0.00010850759657427552,
+   -4.228617341833736e-05,
+   0.0004389602680962256,
+   0.0001329203186351095,
+   -2.1295044523178867e-05,
+   -0.00040646730996983586,
+   0.0004703456738620401,
+   0.0007054354331855676,
+   9.034382189584106e-05,
+   0.0007951227029494126,
+   -0.0012304584865400084,
+   0.00044556634576094954,
+   0.0006027827528926622,
+   5.875436526591457e-05,
+   0.0008461961914919875,
+   -0.0004326573673773937,
+   0.00010596612797359844,
+   0.001186791440392987,
+   -0.000632168737376291,
+   -0.0001919811235353502,
+   0.00013374322742842093,
+   -0.0004898337030598877,
+   -0.0005769667988837379,
+   -0.00029075934929436874,
+   -0.0004363687755649273,
+   0.000721559502328995,
+   9.691570790434046e-05,
+   -0.0003708205245395463,
+   -0.00031887625786885106,
+   -0.00023488724990569125,
+   0.0004915120874535462,
+   -0.00045347519556860754,
+   0.0004607333848152245,
+   -0.00035949045361882714,
+   -0.0008479761578663177,
+   0.000624729605828439,
+   2.4856491068358056e-05,
+   -0.00036199962883114113,
+   -0.00045761144388846913,
+   -1.9509800870038797e-05,
+   -0.00028189771118835016,
+   4.423833823862816e-05,
+   1.4877327273202364e-05,
+   -0.0006025757242333532,
+   -0.00023080044213033042,
+   -0.00018381633816210197,
+   -0.00017918262447216143,
+   4.896633447739518e-05,
+   -0.00042439732479035495,
+   -0.00040363442155787264,
+   -0.0008004333607235906,
+   -0.0006778348208240279,
+   0.00029703801645765475,
+   -0.0008713004445762369,
+   0.00014963073897370218,
+   -0.0010631224121391886,
+   -0.0005803696214638754,
+   0.00030728900721074364,
+   0.0006604597701011272,
+   -0.00018155043266340553,
+   -0.0004940560468343183,
+   -0.00038434441315389803,
+   -0.0006326147206140121,
+   -0.001180473329869311,
+   0.0004466302908904532,
+   -0.0006301088411912449,
+   0.00031193584236347753,
+   0.0005109370114584807,
+   0.00018551616135476117,
+   -0.00017513298148184373,
+   0.00026171703722947375,
+   -0.0004342455278296625,
+   9.872062502793975e-05,
+   -0.0006410196909413075,
+   -0.00016166501606767068,
+   0.00012461602801675472,
+   2.8799970254935765e-05,
+   8.169496135520269e-07,
+   0.0007681878005303272,
+   0.00010212960078702967,
+   0.00017916613263165552,
+   0.00014389483663895252,
+   -0.00013057286711471846,
+   0.0018820898620099456,
+   0.0006787257199965341,
+   7.198353502115176e-05,
+   -0.00029000024479698255,
+   0.0001024465368963355,
+   -0.0016234414602242665,
+   0.0001037887857744119,
+   -0.000609355630119827,
+   -0.0005795401550996966,
+   0.0006420059101490878,
+   -0.0007558704513092145,
+   -0.0007866938042599338,
+   -0.0010550871211220177,
+   -0.0004918131658083083,
+   0.0003215001527285248,
+   1.3653968213833912e-05,
+   0.0005670779406459716,
+   -0.00046095139776737164,
+   0.0004864707496873682,
+   0.0005982249135634063,
+   -0.00028372553795334883,
+   -0.00022764212732737582,
+   -0.0004941174289760488,
+   0.00023677249323914677,
+   0.000452263883192407,
+   -0.0005295467789765317,
+   0.00023684879927503885,
+   0.0005386835649393884,
+   0.0008053924157380452,
+   0.0005692373911965925,
+   -0.0005596100657302335,
+   -0.0007710380825153384,
+   0.0002994889644733202,
+   0.0002552700804614868,
+   -6.695032050995766e-05,
+   -0.00038663703889175587,
+   -0.0006866392011356527,
+   -0.0007357331729773831,
+   9.16984301223613e-05,
+   -0.0009460004664189179,
+   0.00012599858657422436,
+   0.0006257478064913221,
+   -0.0003401798735126027,
+   -0.00024134293440003916,
+   0.0004216437704476801,
+   0.0005125115919073869,
+   0.00015485604574184942,
+   -0.0014387900775436446,
+   0.0005024105041931094,
+   0.00023527415711799656,
+   -0.0003805475623373087,
+   -0.0009386762910485147,
+   0.0006932366844409533,
+   -0.00012611613226839842,
+   0.0004636703708405138,
+   -0.0011723825447626935,
+   0.00026211623380998267,
+   0.0010037638742072797,
+   -0.0007921002032833484,
+   0.000278930955606376,
+   0.0002046018452426651
+  ],
+  "p": 0.004975124378109453,
+  "n_perm": 200,
+  "seed": 0,
+  "n_trials": 19160,
+  "n_participants": 242,
+  "n_skipped": 0,
+  "estimator": "within-participant OLS slope of the outcome on dhr with participant, video and covariate fixed effects (no random slope), used for the real statistic and every permutation"
+ }
+}

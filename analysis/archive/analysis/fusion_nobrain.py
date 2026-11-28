@@ -1,7 +1,7 @@
 """Does the regression of the fusion member do better without the brain's embedding? EXPLORATORY.
 
-    python analysis/fusion_nobrain.py --seeds out/confirmation/pretrain_seeds_emb --out out/confirmation/fusion_nobrain.json
-    python analysis/fusion_nobrain.py --seeds out/confirmation/pretrain_seeds_gpu_new --out out/confirmation/fusion_nobrain_new.json
+    python analysis/archive/analysis/fusion_nobrain.py --seeds out/confirmation/pretrain_seeds_emb --out out/confirmation/fusion_nobrain.json
+    python analysis/archive/analysis/fusion_nobrain.py --seeds out/confirmation/pretrain_seeds_gpu_new --out out/confirmation/fusion_nobrain_new.json
 
 Fifty-second test, written on 27 November 2026 before any run. Alone the brain gives 0.518, yet its
 embedding is a quarter of the inputs of the fusion regression (the first DIM of 4 x DIM, in the order of
@@ -23,7 +23,7 @@ from typing import Sequence
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "analysis"))
 sys.path.insert(0, str(ROOT))
 import confirm  # noqa: E402

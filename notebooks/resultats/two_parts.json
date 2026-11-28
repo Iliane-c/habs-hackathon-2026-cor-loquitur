@@ -1,0 +1,252 @@
+{
+ "exploratory": true,
+ "written": "25 November 2026, before the run",
+ "definitions": {
+  "q3_and_model": "EXPLORATION",
+  "components": "OTHERS"
+ },
+ "agreement": {
+  "r": 0.9577522540993941,
+  "n_trials": 10247,
+  "n_participants": 215
+ },
+ "q3": {
+  "exponent": {
+   "n_trials": 15252,
+   "n_participants": 241,
+   "n_videos": 245,
+   "clip": {
+    "slope": -0.0016218081441855148,
+    "ci": [
+     -0.025450605245061608,
+     0.023569980525483692
+    ],
+    "p_boot": 0.917,
+    "p_holm": 0.917
+   },
+   "personal": {
+    "slope": 0.013107793799030291,
+    "ci": [
+     -0.0024600402388607985,
+     0.029170141803162644
+    ],
+    "p_boot": 0.098,
+    "p_holm": 0.5880000000000001
+   },
+   "personal_minus_clip": {
+    "difference": 0.014729601943215806,
+    "ci": [
+     -0.01453243720684019,
+     0.04195624953312235
+    ]
+   },
+   "role": "primary",
+   "follows_person": false,
+   "follows_clip": false
+  },
+  "dhr": {
+   "n_trials": 13940,
+   "n_participants": 229,
+   "n_videos": 245,
+   "clip": {
+    "slope": -0.03229534312970855,
+    "ci": [
+     -0.05981939029959162,
+     -0.00509010027930417
+    ],
+    "p_boot": 0.018,
+    "p_holm": 0.05399999999999999
+   },
+   "personal": {
+    "slope": 0.0002509908683284365,
+    "ci": [
+     -0.01814249727253926,
+     0.016799618743155033
+    ],
+    "p_boot": 0.986,
+    "p_holm": 1.0
+   },
+   "personal_minus_clip": {
+    "difference": 0.03254633399803698,
+    "ci": [
+     -0.001150308724175628,
+     0.06467217587134294
+    ]
+   },
+   "role": "secondary",
+   "follows_person": false,
+   "follows_clip": false
+  },
+  "eda": {
+   "n_trials": 12241,
+   "n_participants": 228,
+   "n_videos": 245,
+   "clip": {
+    "slope": 0.06021153381262808,
+    "ci": [
+     0.02611460977576881,
+     0.09659107388680703
+    ],
+    "p_boot": 0.0005,
+    "p_holm": 0.003
+   },
+   "personal": {
+    "slope": 0.005861446459959573,
+    "ci": [
+     -0.010717410941320754,
+     0.022226179810675678
+    ],
+    "p_boot": 0.49,
+    "p_holm": 1.0
+   },
+   "personal_minus_clip": {
+    "difference": -0.05435008735266851,
+    "ci": [
+     -0.09004052513487884,
+     -0.019283329166365017
+    ]
+   },
+   "role": "secondary",
+   "follows_person": false,
+   "follows_clip": true
+  },
+  "d_resp_rate": {
+   "n_trials": 14610,
+   "n_participants": 241,
+   "n_videos": 245,
+   "clip": {
+    "slope": 0.040747533371636606,
+    "ci": [
+     0.018038745349089367,
+     0.06390756275887238
+    ],
+    "p_boot": 0.0005,
+    "p_holm": 0.003
+   },
+   "personal": {
+    "slope": 0.007118134870455088,
+    "ci": [
+     -0.00938491542973581,
+     0.022786164726617347
+    ],
+    "p_boot": 0.376,
+    "p_holm": 1.0
+   },
+   "personal_minus_clip": {
+    "difference": -0.03362939850118152,
+    "ci": [
+     -0.06126775127291233,
+     -0.007644234466535297
+    ]
+   },
+   "role": "secondary",
+   "follows_person": false,
+   "follows_clip": true
+  },
+  "d_resp_amp": {
+   "n_trials": 14610,
+   "n_participants": 241,
+   "n_videos": 245,
+   "clip": {
+    "slope": -0.03997204124514769,
+    "ci": [
+     -0.06941350281417646,
+     -0.013325324969248735
+    ],
+    "p_boot": 0.003,
+    "p_holm": 0.012
+   },
+   "personal": {
+    "slope": 0.005377733546880599,
+    "ci": [
+     -0.010926450311601587,
+     0.021640432371419636
+    ],
+    "p_boot": 0.486,
+    "p_holm": 1.0
+   },
+   "personal_minus_clip": {
+    "difference": 0.045349774792028286,
+    "ci": [
+     0.01622099148096623,
+     0.07852877689624051
+    ]
+   },
+   "role": "secondary",
+   "follows_person": false,
+   "follows_clip": true
+  },
+  "pupil": {
+   "n_trials": 14993,
+   "n_participants": 239,
+   "n_videos": 245,
+   "clip": {
+    "slope": 0.01604678770167038,
+    "ci": [
+     -0.006974823144395147,
+     0.03849495614432032
+    ],
+    "p_boot": 0.153,
+    "p_holm": 0.306
+   },
+   "personal": {
+    "slope": -0.0042186248604585835,
+    "ci": [
+     -0.0204855123224275,
+     0.011918317640273525
+    ],
+    "p_boot": 0.642,
+    "p_holm": 1.0
+   },
+   "personal_minus_clip": {
+    "difference": -0.020265412562128965,
+    "ci": [
+     -0.04655361123528679,
+     0.008603067922462326
+    ]
+   },
+   "role": "secondary",
+   "follows_person": false,
+   "follows_clip": false
+  }
+ },
+ "model": {
+  "n_common_trials": 10247,
+  "signals": {
+   "model": {
+    "n_trials": 10195,
+    "n_participants": 214,
+    "n_videos": 245,
+    "clip": {
+     "slope": 0.18930986072620432,
+     "ci": [
+      0.14635407321016125,
+      0.23456892887066177
+     ],
+     "p_boot": 0.0005,
+     "p_holm": 0.0005
+    },
+    "personal": {
+     "slope": 0.035384162462726326,
+     "ci": [
+      0.016019808899381826,
+      0.05411531425629939
+     ],
+     "p_boot": 0.001,
+     "p_holm": 0.001
+    },
+    "personal_minus_clip": {
+     "difference": -0.153925698263478,
+     "ci": [
+      -0.20081967713294055,
+      -0.10872208612857398
+     ]
+    },
+    "role": "primary",
+    "follows_person": true,
+    "follows_clip": true
+   }
+  }
+ },
+ "pupil_note": "The pupil stays in Q3: its rule, written on 18 November 2026, covers six signals with the pupil and corrects over the six, so removing it would change a rule after its run. On 25 November the organisers announced that the eye recordings are aligned neither with the other signals nor with the video timestamps: the pupil's line is read with that reserve. No model of the team reads the pupil, and no conclusion of the project rests on it."
+}

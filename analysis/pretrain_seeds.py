@@ -46,7 +46,7 @@ compares both, with the choice made in an inner loop.
 `lagged`), in the training and at prediction; analysis/jepa_lag.py compares.
 
 --jepa --jepa-regulariser vicreg|sigreg trains the JEPA with a term against collapse at every step
-(analysis/jepa.py); analysis/jepa_reg.py compares.
+(analysis/jepa.py); analysis/archive/analysis/jepa_reg.py compares.
 
 --epochs trains the alignment for another number of epochs than analysis/align.py (40); the seed
 files then go next to another output file, and analysis/longer.py compares the two sets.
@@ -142,13 +142,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--jepa-variance", action="store_true", help="with --jepa: VICReg's variance term added (the fallback)")
     p.add_argument("--hybrid", action="store_true", help="with --jepa: the contrastive loss of fusion added (forty-fourth test)")
     p.add_argument("--jepa-regulariser", choices=("vicreg", "sigreg"), help="with --jepa: a term against collapse at "
-                                                                            "every step (forty-sixth test, analysis/jepa_reg.py)")
+                                                                            "every step (forty-sixth test, analysis/archive/analysis/jepa_reg.py)")
     p.add_argument("--fusion-lag", type=int, default=0, help="with --variant lag: this lag in s instead of "
                                                              "analysis/variants.py LAG (fiftieth test, 6 s)")
     p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa: the body read this many seconds after the brain, "
                                                            "in the JEPA and at prediction (forty-fifth test, analysis/jepa_lag.py)")
     p.add_argument("--jepa-lags", nargs=3, metavar="MODALITY=S", help="with --jepa: one lag per body modality, "
-                   "heart=S resp=S eda=S (forty-ninth test, analysis/jepa_lag_body.py)")
+                   "heart=S resp=S eda=S (forty-ninth test, analysis/archive/analysis/jepa_lag_body.py)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     assert not a.fusion_lag or a.variant == "lag", "--fusion-lag goes with --variant lag"
