@@ -5,7 +5,8 @@
 The result files of the project live in out/ (git-ignored, as the data). The notebooks of notebooks/ read
 a copy of the aggregate ones, so that they run without the data. `scrub` removes from a result every
 participant ID (a string such as P123, or a list of them) and every long list (a per-trial or
-per-participant vector, never an aggregate), so that the copy holds aggregate values only.
+per-participant vector, never an aggregate), and writes every absolute path of this machine relative to
+the project, so that the copy holds aggregate values only and nothing of the computer it ran on.
 """
 import argparse
 import json
@@ -33,7 +34,18 @@ def scrub(value: Any) -> Any:
         return {k: scrub(v) for k, v in value.items() if not PID.match(str(k)) and _kept(v)}
     if isinstance(value, list):
         return [scrub(v) for v in value if _kept(v)]
+    if isinstance(value, str) and re.match(r"^([A-Za-z]:[\\/]|/)", value):
+        return _relative(value)
     return value
+
+
+def _relative(path: str) -> str:
+    """An absolute path relative to the project root; the file name alone when it lies outside."""
+    p = Path(path)
+    try:
+        return p.resolve().relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        return p.name
 
 
 def _kept(v: Any) -> bool:

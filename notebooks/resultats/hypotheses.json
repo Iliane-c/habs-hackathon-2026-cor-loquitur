@@ -21,8 +21,8 @@
   },
   "split": "config/split_v1.json"
  },
- "split": "C:\\Users\\bahma\\PycharmProjects\\HABS\\config\\split_v1.json",
- "clean_subset": "C:\\Users\\bahma\\PycharmProjects\\HABS\\config\\clean_subset_v1.json",
+ "split": "config/split_v1.json",
+ "clean_subset": "config/clean_subset_v1.json",
  "n_perm": 200,
  "seed": 0,
  "sha256": {
