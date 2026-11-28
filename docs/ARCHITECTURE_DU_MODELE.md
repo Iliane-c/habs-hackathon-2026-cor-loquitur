@@ -1,156 +1,166 @@
-# Architecture du modèle d'éveil livré
+# Architecture of the delivered arousal model
 
-Ce document décrit de bout en bout le modèle remis le 7 décembre 2026 : ce qu'il lit, comment chacun de ses
-cinq membres transforme un essai en probabilité, comment ces probabilités sont combinées, et ce qui répond
-quand il ne peut pas tourner. La fiche technique, avec les chiffres et les licences, est
-[`model/MODEL_CARD.md`](../model/MODEL_CARD.md) ; le code de prédiction est dans [`model/`](../model/).
+This document describes the model submitted on 7 December 2026 end to end: what it reads, how each of its
+five members turns a trial into a probability, how these probabilities are combined, and what answers when
+it cannot run. The model card, with the figures and the licences, is
+[`model/MODEL_CARD.md`](../model/MODEL_CARD.md); the prediction code is in [`model/`](../model/).
 
-![Architecture du modèle livré](../analysis/reproduce/figures/architecture.png)
+![Architecture of the delivered model](../analysis/reproduce/figures/architecture.png)
 
-*Le schéma est dessiné par `python analysis/reproduce/architecture.py`.*
+*The diagram is drawn by `python analysis/reproduce/architecture.py`, which also writes a condensed version
+for the report, [`architecture_compact.png`](../analysis/reproduce/figures/architecture_compact.png):*
 
-## Ce que le modèle prédit
+![Condensed architecture](../analysis/reproduce/figures/architecture_compact.png)
 
-Pour chaque essai (une vidéo de 10 s vue par une personne), le modèle donne `p_high_arousal`, la probabilité
-que la personne ait noté cette vidéo **au-dessus de sa propre médiane d'éveil**. Au-dessus de 0,5, la réponse
-est « éveil élevé ». La mesure de performance est l'exactitude équilibrée par participant, et le hasard vaut
-0,5.
+## What the model predicts
 
-La cible est relative à chaque personne, parce que deux personnes n'utilisent pas l'échelle de 1 à 9 de la
-même façon. Le modèle ne lit **jamais** les notes de la personne qu'il prédit.
+For each trial (a 10 s video watched by one person), the model gives `p_high_arousal`, the probability that
+the person rated this video **above their own median arousal**. Above 0.5, the answer is "high arousal".
+Performance is measured as balanced accuracy per participant, and chance is 0.5.
 
-## 1 · Les entrées d'un essai
+The target is relative to each person, because two people do not use the 1 to 9 scale the same way. The
+model **never** reads the ratings of the person it predicts.
 
-Deux sortes d'entrées, toutes deux tirées des enregistrements de la séance :
+## 1 · Inputs of a trial
 
-| Entrée | Contenu | Code |
+Two kinds of input, both taken from the recordings of the session:
+
+| Input | Content | Code |
 |---|---|---|
-| **Fenêtre de l'essai** | de 5 s avant le début de la vidéo jusqu'à sa fin (15 s) : la puissance EEG par bande (une valeur par seconde), l'ECG, la respiration et la conductance de la peau (EDA) | `analysis/inputs.py` (`trial_windows`), `model/fusion.py` |
-| **Mesures par essai** | 19 mesures : changements de la peau, du cœur et de la respiration pendant la vidéo, exposant et décalage 1/f de l'EEG, oscillations thêta, alpha et bêta par région, plus la place de l'essai dans la séance | `extraction/extra.py`, `model/combined.py` (`place`) |
+| **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/inputs.py` (`trial_windows`), `model/fusion.py` |
+| **Per-trial measures** | 19 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, plus the place of the trial in the session | `extraction/extra.py`, `model/combined.py` (`place`) |
 
-Toutes les entrées sont centrées dans la personne ou dans la séance, à partir de l'enregistrement seul.
-Le modèle n'utilise ni la vidéo, ni les données des yeux : les organisateurs ont annoncé que le regard et la
-pupille ne sont pas alignés avec les autres signaux.
+All inputs are centred within the person or within the session, from the recording alone. The model uses
+neither the video nor the eye data: the organisers announced that gaze and pupil are not aligned with the
+other signals.
 
-## 2 · Les cinq membres
+## 2 · The five members
 
-Chaque membre donne sa propre probabilité d'éveil élevé. Trois membres apprennent une représentation des
-signaux, et deux lisent les mesures par essai.
+Each member gives its own probability of high arousal. Three members learn a representation of the
+signals, and two read the per-trial measures.
 
-### `fusion` : l'alignement entre signaux
+### `fusion` (inspired by CLIP\*): alignment across signals
 
-1. **Les encodeurs.** Quatre petits réseaux convolutifs à trois couches, un par signal (EEG, cœur,
-   respiration, peau). Chacun transforme une fenêtre en un vecteur de 32 dimensions, de norme 1.
-2. **L'entraînement, sans aucune note.** Sur 518 séances, dont celles des participants d'exploration,
-   l'apprentissage contrastif rapproche les vecteurs des quatre signaux d'une même fenêtre et écarte ceux des
-   autres fenêtres. Les encodeurs apprennent ainsi ce que le cerveau et le corps ont en commun à un moment
-   donné.
-3. **Le résumé pic-fin.** Le corps répond avec quelques secondes de retard. Chaque essai est donc encodé sur
-   sa fenêtre et sur des fenêtres décalées de +2 et +4 s. Le résumé est la moyenne du maximum de ces
-   vecteurs et du vecteur décalé de +4 s.
-4. **La régression.** Les 4 × 32 dimensions sont centrées-réduites dans chaque personne, puis passent dans
-   une régression logistique à deux classes, où chaque essai d'entraînement pèse selon l'écart de sa note
-   à la médiane de la personne. Sa régularisation C est choisie par une validation croisée interne sur des
-   personnes entières (0,3 pour un exemplaire, 0,1 pour les quatre autres).
-5. **Cinq exemplaires**, entraînés avec des graines différentes ; leur moyenne fait la probabilité du
-   membre.
+1. **The encoders.** Four small three-layer convolutional networks, one per signal (EEG, heart,
+   breathing, skin). Each turns a window into a 32-dimensional vector of norm 1.
+2. **Training, without any rating.** On 518 sessions, including those of the exploration participants,
+   contrastive learning brings together the vectors of the four signals of the same window and pushes
+   apart those of other windows. The encoders thus learn what brain and body share at a given moment.
+3. **The peak-end summary.** The body responds a few seconds late. Each trial is therefore encoded on its
+   window and on windows moved by +2 and +4 s. The summary is the mean of the maximum of these vectors and
+   of the vector moved by +4 s.
+4. **The regression.** The 4 × 32 dimensions are z-scored within each person, then fed to a two-class
+   logistic regression, where each training trial weighs by the distance of its rating from the person's
+   median. Its regularisation C is chosen by an inner cross-validation over whole people (0.3 for one
+   copy, 0.1 for the other four).
+5. **Five copies**, trained with different seeds; their mean is the member's probability.
 
-### `body` : le corps lu par des encodeurs pré-entraînés
+### `body`: the body read by pre-trained encoders
 
-La même construction que `fusion`, mais le cœur est lu par **HuBERT-ECG** (Coppola et al. 2024), et la
-respiration et la peau par **Mantis** (Feofanov et al. 2025). Ces deux modèles, pré-entraînés sur de grandes
-bases de signaux, restent figés ; leurs poids sont téléchargés depuis Hugging Face au moment de la
-prédiction. C'est le membre le plus utile : le retirer fait perdre environ 0,006 sur les deux séries de
-graines.
+The same construction as `fusion`, but the heart is read by **HuBERT-ECG** (Coppola et al. 2024), and
+breathing and skin by **Mantis** (Feofanov et al. 2025). These two models, pre-trained on large signal
+datasets, stay frozen; their weights are downloaded from Hugging Face at prediction time. It is the most
+useful member: removing it loses about 0.006 on both seed series.
 
-### `jepa` : la prédiction entre signaux
+### predictive (inspired by JEPA\*\*): prediction across signals
 
-1. **Les encodeurs** sont entraînés par prédiction dans l'espace des représentations (JEPA) : le vecteur
-   d'un signal est prédit à partir de la moyenne des vecteurs des autres, et la cible est une copie lissée
-   de l'encodeur (moyenne mobile exponentielle). Il n'y a pas d'exemples négatifs, et aucune note.
-2. **Le décalage.** Le cœur, la respiration et la peau sont lus **6 s après** l'EEG, à l'entraînement comme
-   à la prédiction, pour suivre la réponse lente du corps (`analysis/inputs.py`, `lagged_windows`).
-3. **La régression**, pondérée de la même façon, sur cinq exemplaires.
+Called `jepa` in the code and in `model/combined_model.npz`. It borrows JEPA's principle (predicting a
+representation, against a moving-average target, without negatives) but is not the model of the paper:
+I-JEPA predicts masked parts of one image from the rest, while this member predicts one signal from the
+others, with small convolutional encoders instead of Vision Transformers.
 
-Ce membre a été livré par décision de l'auteur, sans remplir la règle du projet (voir plus bas).
+1. **The encoders** are trained by prediction in representation space (JEPA): the vector of one signal is
+   predicted from the mean of the vectors of the others, and the target is a smoothed copy of the encoder
+   (exponential moving average). There are no negative examples, and no ratings.
+2. **The lag.** Heart, breathing and skin are read **6 s after** the EEG, in training as in prediction, to
+   follow the slow response of the body (`analysis/inputs.py`, `lagged_windows`).
+3. **The regression**, weighted the same way, over five copies.
 
-### `logistic` et `boosting` : les mesures par essai
+This member was delivered by the author's decision, without meeting the project's rule (see below).
 
-Les 19 mesures et la place dans la séance passent dans une **régression logistique** (`logistic`) et dans
-des **arbres de décision boostés** (`boosting`), les deux avec la même pondération des essais. Les deux
-membres lisent les mêmes mesures, ce qui les rend en partie redondants.
+### `logistic` and `boosting`: the per-trial measures
 
-## 3 · La combinaison
+The 19 measures and the place in the session are fed to a **logistic regression** (`logistic`) and to
+**gradient-boosted decision trees** (`boosting`), both with the same trial weighting. The two members read
+the same measures, which makes them partly redundant.
 
-1. **La moyenne** des cinq probabilités.
-2. **Le lissage entre voisins.** Les notes de deux essais consécutifs sont un peu corrélées (0,118) : chaque
-   probabilité devient 0,9 × la sienne + 0,1 × la moyenne de l'essai précédent et du suivant, s'ils sont à
-   moins de 120 s.
-3. **Le recentrage.** Chaque probabilité est d'abord centrée sur la médiane de la personne, puis déplacée
-   vers la médiane de sa séance, ce déplacement étant réduit pour les petites séances, d'un facteur
-   n / (n + 32) pour une séance de n essais :
-   `p − (médiane de la personne − 0,5) − n / (n + 32) × (médiane de la séance − médiane de la personne)`.
-   Comme la cible est la médiane de chaque personne, environ la moitié de ses essais doivent être « élevés ».
+## 3 · The combination
 
-Le résultat est `p_high_arousal`, écrit dans `predictions.csv`.
+1. **The mean** of the five probabilities.
+2. **Smoothing with neighbours.** The ratings of two consecutive trials are slightly correlated (0.118):
+   each probability becomes 0.9 × its own + 0.1 × the mean of the previous and next trials, if they are
+   less than 120 s apart.
+3. **Recentring.** Each probability is first centred on the person's median, then moved towards the
+   median of its session, this shift being shrunk for small sessions by a factor n / (n + 32) for a
+   session of n trials:
+   `p − (person's median − 0.5) − n / (n + 32) × (session's median − person's median)`.
+   Since the target is each person's median, about half of their trials should be "high".
 
-## 4 · Les replis
+The result is `p_high_arousal`, written to `predictions.csv`.
 
-Pour que chaque essai reçoive une réponse, `model/predict.py` descend une chaîne de replis et note dans la
-colonne `model` celui qui a répondu :
+## 4 · Fallbacks
 
-1. **`combined`**, le modèle décrit ci-dessus ;
-2. si torch manque, si les poids pré-entraînés ne peuvent pas être téléchargés ou si la séance est illisible
-   pour lui : **`fusion_measures`** ou **`fusion`**, l'ancien modèle multimodal (`model/fusion_model.npz`) ;
-3. **`heart_eda`**, un modèle à deux signaux, le cœur et la peau (`model/arousal_model.json`) ;
-4. **`none`** : 0,5 quand l'essai n'a aucun signal.
+So that every trial gets an answer, `model/predict.py` goes down a chain of fallbacks and records in the
+`model` column which one answered:
 
-## Entraînement
+1. **`combined`**, the model described above;
+2. if torch is missing, if the pre-trained weights cannot be downloaded, or if the session is unreadable
+   for it: **`fusion_measures`** or **`fusion`**, the earlier multimodal model (`model/fusion_model.npz`);
+3. **`heart_eda`**, a two-signal model, heart and skin (`model/arousal_model.json`);
+4. **`none`**: 0.5 when the trial has no signal.
 
-- **Les données** : les 240 participants de confirmation ayant des essais utilisables (14 849 essais notés).
-  Le découpage entre participants d'exploration et de confirmation a été figé le 11 novembre 2026, avant
-  tout résultat.
-- **Qui voit les notes** : les encodeurs apprennent sans aucune note ; seules les régressions, les arbres et
-  le choix de C les voient.
-- **La pondération** : chaque essai d'entraînement pèse |note − médiane des notes de la personne|, ramené à
-  une moyenne de 1. Un essai noté à la médiane, ambigu, ne pèse rien.
-- **Les commandes**, dans l'ordre : section « Run and reproduce » de `model/MODEL_CARD.md`.
+## Training
+
+- **Data**: the 240 confirmation participants with usable trials (14,849 rated trials). The split between
+  exploration and confirmation participants was frozen on 11 November 2026, before any result.
+- **Who sees the ratings**: the encoders learn without any rating; only the regressions, the trees and the
+  choice of C see them.
+- **Weighting**: each training trial weighs |rating − median of the person's ratings|, scaled to a mean of
+  1. A trial rated at the median, ambiguous, weighs nothing.
+- **Commands**, in order: section "Run and reproduce" of `model/MODEL_CARD.md`.
 
 ## Performance
 
-Mesurée sur des personnes jamais vues à l'entraînement : les participants sont répartis en groupes, et
-chaque groupe est prédit par des modèles entraînés sur les autres.
+Measured on people never seen in training: participants are split into groups, and each group is predicted
+by models trained on the others.
 
-| | Exactitude équilibrée |
+| | Balanced accuracy |
 |---|---|
-| Hasard | 0,500 |
-| **Modèle livré** (graines 1 à 5 / 6 à 10) | **0,571 / 0,569** |
-| Connaître la vidéo (référence, jamais une entrée) | 0,697 |
-| Plafond d'un prédicteur parfait de la partie fiable d'une note | environ 0,75 |
+| Chance | 0.500 |
+| **Delivered model** (seeds 1 to 5 / 6 to 10) | **0.571 / 0.569** |
+| Knowing the video (reference, never an input) | 0.697 |
+| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 
-Le modèle lit surtout **la part du clip**, ce que la vidéo fait ressentir à tout le monde (corrélation 0,26),
-et très peu la part propre à la personne (0,06). Le détail est dans le notebook
+The model mostly reads **the clip's part**, what the video makes everyone feel (correlation 0.26), and very
+little of the person's own part (0.06). The details are in the notebook
 [4 · What the model reads](../notebooks/04_what_the_model_reads.ipynb).
 
-## Comment l'architecture a été choisie
+## How the architecture was chosen
 
-Chaque changement a été testé avec une règle écrite avant le calcul : le gain devait être positif, avec un
-intervalle excluant zéro, sur les graines 1 à 5 **et** sur cinq nouvelles graines 6 à 10. Sur 53 changements
-testés, trois ont rempli la règle : l'alignement sur plus d'enregistrements, la moyenne de cinq graines, et
-le modèle combiné. Les autres éléments de l'architecture (pondération des essais, place dans la séance,
-lissage, recentrage réduit, résumé pic-fin, membre `jepa`, décalage de 6 s, choix de C) ont été livrés par
-décision de l'auteur, sans avoir montré de gain : leurs intervalles contiennent zéro. Ils sont listés avec
-leurs écarts dans `model/MODEL_CARD.md`, et tous les tests dans la section 8 de
-[`docs/RESULTATS.md`](RESULTATS.md).
+Each change was tested with a rule written before the computation: the gain had to be positive, with an
+interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 53 changes tested, three met
+the rule: alignment on more recordings, the mean of five seeds, and the combined model. The other elements
+of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
+the predictive member, the 6 s lag, the choice of C) were delivered by the author's decision, without showing a
+gain: their intervals contain zero. They are listed with their differences in `model/MODEL_CARD.md`, and
+all tests in section 8 of [`docs/RESULTATS.md`](RESULTATS.md).
 
-## Où se trouve chaque partie dans le code
+## Where each part lives in the code
 
-| Partie | Fichier |
+| Part | File |
 |---|---|
-| Point d'entrée de la plateforme | `process.py` → `model/predict.py` |
-| Fenêtres, décalage | `analysis/inputs.py` |
-| Encodeurs de la fusion (prédiction en numpy, sans torch) | `model/fusion.py` |
-| Encodeurs pré-entraînés du corps | `model/body.py`, `model/third_party/mantis` |
-| Combinaison, lissage, recentrage | `model/combined.py` |
-| Entraînement et décisions successives | `model/train_combined.py`, `model/reweight_combined.py` |
-| Fichiers du modèle | `model/combined_model.npz`, `model/combined_boosting.pkl` |
+| Platform entry point | `process.py` → `model/predict.py` |
+| Windows, lag | `analysis/inputs.py` |
+| Fusion encoders (prediction in numpy, without torch) | `model/fusion.py` |
+| Pre-trained body encoders | `model/body.py`, `model/third_party/mantis` |
+| Combination, smoothing, recentring | `model/combined.py` |
+| Training and successive decisions | `model/train_combined.py`, `model/reweight_combined.py` |
+| Model files | `model/combined_model.npz`, `model/combined_boosting.pkl` |
+
+## References
+
+\* **CLIP**: Radford, A., Kim, J. W., Hallacy, C., et al. (2021). *Learning Transferable Visual Models From
+Natural Language Supervision*. ICML 2021.
+
+\*\* **JEPA**: Assran, M., Duval, Q., Misra, I., et al. (2023). *Self-Supervised Learning from Images with a
+Joint-Embedding Predictive Architecture*. CVPR 2023.
