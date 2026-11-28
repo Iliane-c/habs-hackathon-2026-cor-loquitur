@@ -71,4 +71,4 @@ The modules import each other by their bare name (`import stack`): a script puts
 | `fusion_c.py` | The regularisation C of the fusion chosen by inner validation (test 51) |
 | `members_loo.py` | Each member removed in turn (test 53) |
 | `longer.py` | A longer alignment |
-| `figures.py` | Earlier figures of the article, drawn from the result files only |
+| `article_figures.py` | Earlier figures of the article, drawn from the result files only |

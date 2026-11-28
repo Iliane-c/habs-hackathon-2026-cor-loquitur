@@ -18,7 +18,7 @@ We answer it in two steps:
 ## Read the project in five notebooks
 
 Each notebook runs in seconds, without the data: it reads the aggregate results copied in
-[`notebooks/resultats/`](notebooks/resultats) (no participant in them) and calls the project's own functions.
+[`notebooks/results/`](notebooks/results) (no participant in them) and calls the project's own functions.
 
 | Notebook | Part |
 |---|---|

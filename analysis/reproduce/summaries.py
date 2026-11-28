@@ -1,4 +1,4 @@
-"""Copy the aggregate result files the notebooks read into notebooks/resultats/, with no participant in them.
+"""Copy the aggregate result files the notebooks read into notebooks/results/, with no participant in them.
 
     python analysis/reproduce/summaries.py      # after hypotheses.py, model_findings.py and two_parts.py
 
@@ -56,7 +56,7 @@ def _kept(v: Any) -> bool:
     return True
 
 
-def export(dest: Path = ROOT / "notebooks" / "resultats") -> list[str]:
+def export(dest: Path = ROOT / "notebooks" / "results") -> list[str]:
     """Write the scrubbed copy of every result file of FILES that exists; the names written."""
     dest.mkdir(parents=True, exist_ok=True)
     done = []
@@ -72,7 +72,7 @@ def export(dest: Path = ROOT / "notebooks" / "resultats") -> list[str]:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--out", default=str(ROOT / "notebooks" / "resultats"))
+    p.add_argument("--out", default=str(ROOT / "notebooks" / "results"))
     print("wrote", ", ".join(export(Path(p.parse_args().out))))
 
 

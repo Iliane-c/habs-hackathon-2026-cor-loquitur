@@ -20,7 +20,7 @@ Figure 3 (multimodal model, exploratory): on the left, the balanced accuracy of 
 Each figure is written as PNG and PDF, with the table of the plotted values next to it (CSV).
 The figures hold group estimates only, no participant data.
 
-    python analysis/experiments/figures.py --folder out/confirmation --out out/figures
+    python analysis/experiments/article_figures.py --folder out/confirmation --out out/figures
 """
 import argparse
 import json
