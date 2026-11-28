@@ -41,7 +41,7 @@ import confirm  # noqa: E402
 import decode  # noqa: E402
 from align import K_FOLDS, load_session  # noqa: E402
 from fusion import DELIVERED, _logistic, _stats, all_windows, centre_rows, paired_difference  # noqa: E402
-from longer import load  # noqa: E402
+from pretrain_seeds import load_runs as load  # noqa: E402
 from pretrain_seeds import _balanced  # noqa: E402
 
 MODEL = "fusion_pre"

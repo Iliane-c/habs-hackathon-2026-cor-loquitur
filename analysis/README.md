@@ -35,7 +35,7 @@ path cited in a docstring or in `docs/RESULTS.md` still exists: `git checkout ar
 | `jepa.py` | The predictive member (inspired by JEPA): each signal predicted from the others |
 | `heart_raw.py`, `heart_encoder.py`, `body_encoders.py` | The frozen pre-trained encoders: HuBERT-ECG for the heart, Mantis for breathing and skin |
 | `stack.py` | The score of the delivered model, a mean of five members, and of each member |
-| `blend.py`, `negatives.py`, `ranking.py`, `variants.py`, `longer.py` | Helpers of the training (pairwise regression, negatives, input variants), with changes tested and not kept |
+| `blend.py`, `ranking.py` | Helpers of the members: the measures blended with the alignment, the pairwise regression of the fusion |
 
 ## `measures/`: per-trial measures
 

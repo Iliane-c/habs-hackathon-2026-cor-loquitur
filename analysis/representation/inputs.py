@@ -143,7 +143,7 @@ def lagged(s: dict, lag: int | dict[str, int]) -> dict:
 
     `lag` is one value for the heart, the breathing and the skin, or one per modality ({"heart": 2, ...}).
     The last `lag` s of each body signal do not exist and are marked unusable; the heart and the breathing
-    share their mask, which takes both lags. The brain does not move. Used by analysis/representation/variants.py and by
+    share their mask, which takes both lags. The brain does not move. Used by analysis/representation/pretrain.py and by
     the JEPA of the delivered model (model/combined.py).
     """
     lags = lag if isinstance(lag, dict) else {m: lag for m in SOURCE}

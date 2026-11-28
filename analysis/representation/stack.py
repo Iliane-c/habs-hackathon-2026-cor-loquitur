@@ -60,8 +60,8 @@ import confirm  # noqa: E402
 import decode  # noqa: E402
 from blend import scored_measures  # noqa: E402
 from fusion import _stats, paired_difference  # noqa: E402
-from longer import load  # noqa: E402
-from negatives import load as load_sessions  # noqa: E402
+from pretrain_seeds import load_runs as load  # noqa: E402
+from pretrain import load as load_sessions  # noqa: E402
 from pretrain_seeds import _balanced  # noqa: E402
 from threshold import shift  # noqa: E402
 
@@ -241,7 +241,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         stats = [json.loads(f.read_text()) for f in sorted(Path(a.jepa).glob("seed*.collapse.json"))]
         assert len(stats) == len(fusion), "a seed of the JEPA has no collapse statistic"
         if any(s["collapsed"] for s in stats):
-            raise SystemExit("the JEPA collapsed: rerun with --jepa-variance, once (rule of the forty-second test)")
+            raise SystemExit("the JEPA collapsed (rule of the forty-second test)")
         mine = {}
         got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
                         weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa))

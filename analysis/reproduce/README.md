@@ -83,7 +83,7 @@ the replication needs the FACED tables of `python analysis/hypotheses/faced.py e
 `stack.py` (score, under `jepa_models`), `readability.py`, `ceiling.py` and `components.py`. It prints the two headline
 numbers at the end. All outputs are aggregate values; no value of a single participant is written.
 The changes tested against the delivered model, each with its rule, are in
-[`analysis/archive/analysis/stack_variants.py`](../archive/analysis/stack_variants.py).
+`analysis/archive/analysis/stack_variants.py` (git tag `archive-2026-11-28`).
 
 ## Before: tables and seed files
 
@@ -102,7 +102,7 @@ python -m extraction.batch --split analysis/config/split_v1.json --subset explor
 hf download Edoardo-BS/hubert-ecg-base --local-dir out/hubert_ecg
 hf download paris-noah/Mantis-8M --local-dir out/mantis
 python analysis/representation/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
-python analysis/representation/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
+python analysis/representation/heart_encoder.py --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
 
 # 3. the seed files: the model trained five times on groups of participants, keeping its out-of-fold
 #    probabilities and embeddings (seeds 1-5, then 6-10 for the replication)
