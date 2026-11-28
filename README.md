@@ -216,7 +216,8 @@ configuration and aggregate results only; it contains no participant-level data.
 ## Licence
 
 The code is under the [MIT licence](LICENSE) (Cor Loquitur, 2026). It does not cover:
-- the HABS data, used under the HABS data use agreement and never in this repository;
+- the HABS data, used under the HABS data use agreement; the only recordings in this repository are
+  the organisers' sample of P001 in `docs/starter_kit/sample/`, part of their starter kit;
 - the delivered model files (`model/*.npz`, `*.pkl`, `*.json`), learnt from the HABS data and
   provided for the hackathon's evaluation under that agreement;
 - `model/third_party/mantis/`, copied code under its own Apache-2.0 licence;
