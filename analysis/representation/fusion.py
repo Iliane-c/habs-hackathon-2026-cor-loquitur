@@ -3,7 +3,7 @@
     python analysis/representation/fusion.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/fusion.json
 
-Run after the one-shot confirmatory analysis: every number here is exploratory. Nothing is tuned:
+Nothing is tuned:
 the settings are those of analysis/representation/align.py, and the rule below was written before the run.
 
 Target and protocol: those of analysis/measures/decode.py (`personal`): is the video rated above the

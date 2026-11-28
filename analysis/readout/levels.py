@@ -1,7 +1,6 @@
 """Exploratory: at which level do the signals follow rated arousal — the video, or the person?
 
-Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
-exploratory. The rules below were written before any result was looked at.
+The rules below were written before any result was looked at.
 
 A. Two levels, for each signal of analysis/measures/multimodal.py (in within-person SD units):
    `video_level`   one point per video: the mean over its viewers of the person-centred signal

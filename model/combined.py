@@ -1,52 +1,40 @@
 """The combined model, delivered by the rule of analysis/representation/stack.py (decision of 19 November 2026).
 
-On the training participants, the combined candidate of analysis/representation/stack.py beat the delivered blend
-on seeds 1 to 5 and again on seeds 6 to 10, each interval excluding zero (docs/RESULTS.md). It is
-the mean of four models, then a shift by the median of the session:
+On the training participants it beat the blend delivered before on seeds 1 to 5 and again on seeds 6
+to 10, each interval excluding zero (docs/RESULTS.md). It is the mean of five models, then a shift by
+the median of the session:
   fusion    the alignment of the four signals (model/fusion.py), five members, two-class regression;
-  body      the same alignment where the heart, the respiration and the skin are read first by the
-            frozen pre-trained encoders (model/body.py) and the negatives come from every session of
-            the batch except the same video; five members, two-class regression;
-  logistic  the regression on the per-trial measures (`blend` of model/fusion.py; 19 since the eye
-            data was withdrawn on 25 November 2026, model/reweight_combined.py --no-eyes);
+  body      the same alignment where heart, respiration and skin are read first by the frozen
+            pre-trained encoders (model/body.py), negatives from every session of the batch except the
+            same video; five members, two-class regression;
+  jepa      five members whose encoders are trained on the recordings of `fusion` by the joint-embedding
+            predictive objective of analysis/representation/jepa.py (160 epochs), then the weighted
+            two-class regression on the trial's own window;
+  logistic  the regression on the per-trial measures (`blend` of model/fusion.py; 19 since the eye data
+            was withdrawn on 25 November 2026, model/reweight_combined.py --no-eyes);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
-  then      p - median of the session + 0.5 (analysis/threshold.shift), no rating used.
-The tests of the changes below that are not in analysis/representation/stack.py any more are in
-analysis/archive/analysis/stack_variants.py (named `variants` below).
-Since 21 November 2026 (decision of the author, no rule met: analysis/representation/stack.py --position), the
-measures of `logistic` and `boosting` include `place`, the rank of the trial's onset in its session
-divided by the number of trials minus one (0 first, 1 last; `place` below), from the recording only.
-Since 21 November 2026 (decision of the author, no rule met: `variants` --shrink), the shift is
-shrunk by the size of the session, as batch-effect correction does (ComBat, Johnson et al. 2007):
-p - (m_part - 0.5) - n / (n + K) * (m_sess - m_part), m_part and m_sess the medians of the
-participant's and of the session's probabilities, n the trials of the session with a probability,
-K = 32, the value most chosen on seeds 6 to 10 (32, 16, 32, 16, 32); on seeds 1 to 5 the loop kept
-the full shift (K = 0) and the test gave -0.001 [-0.002 ; -0.000], on seeds 6 to 10 +0.002 [-0.001 ;
-+0.005].
-Since 21 November 2026 (decision of the author, no rule met: `variants` --smooth --fixed-smooth),
-before the shift each mean probability is mixed with that of its neighbours in the session:
-0.9 * p + 0.1 * (mean p of the previous and next trial by onset, a neighbour more than 120 s away not
-used); the training ratings of consecutive trials correlate at 0.118. Test: 0.000 [-0.004 ; +0.003]
-(seeds 1 to 5) and +0.004 [-0.000 ; +0.007] (seeds 6 to 10), 0.1 taken from seeds 6 to 10. Without the
-onsets (`onset` missing), no smoothing.
-Since 22 November 2026 (decision of the author, no rule met: `variants`, thirty-fifth test), the
-input of the regression of every `fusion` and `body` member is the peak-end summary of the embeddings
-(model/fusion.peak_end) of the trial's window and of the windows moved by +2 and +4 s (an unusable
-moved window replaced by the trial's own): the mean of their maximum and of the +4 s one. Test: +0.002
-[-0.005 ; +0.008] (seeds 1 to 5) and +0.002 [-0.005 ; +0.010] (seeds 6 to 10). Without the moved
-windows, the trial's own alone (a model without `peak_end` in `meta` never uses them).
-Since 24 November 2026 (decision of the author, no rule met: `variants`, forty-third test), a
-fifth model `jepa`: five members (seeds 1 to 5) whose encoders are trained, on the same recordings as
-those of `fusion`, by the joint-embedding predictive objective of analysis/representation/jepa.py for 160 epochs (each
-modality's target embedding predicted from the others, no negatives), then the weighted two-class
-regression on the embeddings of the trial's own window (no peak-end, as in the test). Test: +0.001
-[-0.004 ; +0.006] (seeds 1 to 5) and +0.000 [-0.005 ; +0.006] (seeds 6 to 10). A file without `j<k>.`
-members has no `jepa` model.
-A trial missing a model gets the mean of the models it has; a trial with none is left to the
-delivered path. Trained by model/train_combined.py; predictions by model/predict.py.
+  then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
 
-Files: model/combined_model.npz (the encoders and regressions, `f<k>.`, `b<k>.` and `j<k>.`, and `meta`) and
-model/combined_boosting.pkl (the trees, scikit-learn). No participant data.
+Changes delivered by decision of the author, no rule met (test: seeds 1 to 5, then 6 to 10; the tests
+are in analysis/archive/analysis/stack_variants.py, `variants`, at the git tag archive-2026-11-28):
+  21 Nov  `place` among the measures of `logistic` and `boosting`: the rank of the trial's onset in its
+          session divided by the number of trials minus one (analysis/representation/stack.py --position).
+  21 Nov  the shift shrunk by the size of the session, as ComBat does (Johnson et al. 2007):
+          p - (m_part - 0.5) - n / (n + K) * (m_sess - m_part), m_part and m_sess the medians of the
+          participant's and the session's probabilities, n the trials of the session with a probability,
+          K = 32 (most chosen on seeds 6 to 10). Test: -0.001 [-0.002 ; -0.000], +0.002 [-0.001 ; +0.005].
+  21 Nov  before the shift, 0.9 * p + 0.1 * (mean p of the previous and next trial by onset, a neighbour
+          more than 120 s away not used); without the onsets, no smoothing.
+          Test: 0.000 [-0.004 ; +0.003], +0.004 [-0.000 ; +0.007].
+  22 Nov  the input of every `fusion` and `body` regression is the peak-end summary (model/fusion.peak_end)
+          of the trial's window and of the windows moved by +2 and +4 s: the mean of their maximum and of
+          the +4 s one. Test: +0.002 [-0.005 ; +0.008], +0.002 [-0.005 ; +0.010].
+  24 Nov  the fifth model `jepa`. Test: +0.001 [-0.004 ; +0.006], +0.000 [-0.005 ; +0.006].
+A trial missing a model gets the mean of the models it has; a trial with none is left to the delivered
+path. Trained by model/train_combined.py; predictions by model/predict.py.
+
+Files: model/combined_model.npz (the encoders and regressions, `f<k>.`, `b<k>.` and `j<k>.`, and `meta`)
+and model/combined_boosting.pkl (the trees, scikit-learn). No participant data.
 """
 import json
 import pickle

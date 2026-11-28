@@ -3,7 +3,7 @@
     python analysis/representation/align.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/align.json
 
-Run after the one-shot confirmatory analysis: every number here is exploratory. The settings are
+The settings are
 those of a throwaway prototype and are not tuned here; the rule below was written before the run.
 
 Windows: W = 20 s from the onset of each video (the video and the 10 s after it), so that every

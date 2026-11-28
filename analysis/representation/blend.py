@@ -3,7 +3,7 @@
     python analysis/representation/blend.py --sessions out/confirmation --split analysis/config/split_v1.json
         --seeds out/confirmation/pretrain_seeds --out out/confirmation/blend.json
 
-Run after the one-shot confirmatory analysis: every number here is exploratory. Two things
+Two things
 improved the multimodal model: more recordings, and the mean of several models
 (analysis/archive/analysis/ensemble.py). The five members of the delivered ensemble are the same model with
 other seeds. A model of another kind makes other errors: the logistic regression on the

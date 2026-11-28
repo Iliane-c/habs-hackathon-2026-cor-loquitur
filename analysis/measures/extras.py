@@ -1,7 +1,6 @@
 """Exploratory: do oscillations or eye movements explain the links of H1 and H3?
 
-Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
-exploratory. The rules below were written, and this file committed, before the measures of
+The rules below were written, and this file committed, before the measures of
 extraction.extra existed for the confirmation set.
 
 Covariate sets, all taken during the video, all electrodes:

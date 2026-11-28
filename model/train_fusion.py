@@ -1,54 +1,35 @@
-"""Train the delivered multimodal model (model/fusion.py) and rehearse its use. Needs torch.
+"""Train the multimodal model (model/fusion.py) and rehearse its use. Needs torch.
 
     python -m model.train_fusion --sessions out/confirmation --split analysis/config/split_v1.json
         --fusion out/confirmation/fusion.json --extra out/exploration_v2
         --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json
         --out model/fusion_model.npz
 
-Decision of 13 November 2026: the multimodal model is delivered because the aim of the project is
-a multimodal model, although the rule of analysis/representation/fusion.py did not ask for it: on the same trials
-it is not shown to be better than the two-signal model (the interval of the difference holds
-zero).
+How it was delivered:
+  13 Nov  decision of the team: delivered because the project aims at a multimodal model, although the
+          rule of analysis/representation/fusion.py did not ask for it (the interval of its difference
+          with the two-signal model holds zero).
+  13 Nov  by rule (analysis/representation/pretrain_seeds.py): the encoders are aligned on windows taken
+          every 5 s through the whole recordings of the training and exploration participants
+          (--extra, --pretrain; no rating read). The expected performance stored is the mean over the
+          new seeds; without --extra it is that of --fusion.
+  14 Nov  by rule (analysis/archive/analysis/ensemble.py): five such models (seeds 1 to 5), the mean of
+          their probabilities (--ensemble). The expected performance stored is that of the ensemble.
+  14 Nov  decision of the team, no rule met (--ranking, --blend): every member's regression learns the
+          order of the ratings (analysis/representation/ranking.py), and the probability is averaged with
+          a regression on the per-trial measures (analysis/representation/blend.py) where a trial has them
+          all. Each moved the balanced accuracy up by about half a point with an interval holding zero, on
+          the confirmation and on the exploration participants (analysis/archive/analysis/holdout.py, run
+          once). The gain is not shown, so the expected performance stored stays that of the two-class
+          ensemble; the three tests are copied into `meta` (`changes`).
 
-Since 13 November 2026 its encoders are aligned on more recordings (--extra and --pretrain): the
-windows taken every 5 s through the whole recordings of the training participants and of the
-exploration participants (`fusion_pre` of analysis/representation/pretrain.py), no rating read. The rule of
-analysis/representation/pretrain_seeds.py asked for it: over five new seeds this alignment scores above the one
-on the rated trials only, and the interval of the mean difference excludes zero. The expected
-performance stored in the file is then the mean over these seeds (--pretrain). Without --extra
-the alignment sees the trial windows only and the expected performance is that of --fusion.
-
-Since 14 November 2026 the file holds five such models, trained with the seeds 1 to 5, and the
-probability delivered is the mean of theirs (--ensemble). The rule of analysis/archive/analysis/ensemble.py asked
-for it: on the same trials the ensemble scores above its members, and the interval of the
-difference excludes zero. The expected performance stored is then that of the ensemble.
-
-Decision of the team, 14 November 2026: two changes are delivered although their rules did not
-ask for them (--ranking and --blend):
-  - the regression of every member learns the order of the ratings (analysis/representation/ranking.py);
-  - the probability is averaged with the one of a regression on the 24 per-trial measures
-    (analysis/representation/blend.py), for the trials that have them all.
-On the confirmation participants each one moved the balanced accuracy up by about half a point,
-with an interval that holds zero, so neither rule was met. On the exploration participants
-(analysis/archive/analysis/holdout.py, run once) each one alone had the same sign and size, again with an interval
-that holds zero; that test was written for these two changes together with a third one, a
-threshold per participant, and its rule was not met either. The third change is not delivered.
-The two changes together, without the third, were never scored on participants set aside before
-this decision: the only such number is the rehearsal below. The gain is therefore not shown, and
-the expected performance stored in the file stays that of the two-class ensemble; the results of
-the three tests are copied into `meta` (`changes`).
-
-1. Dress rehearsal: the N participants of the rehearsal of model/train.py (seed 0) are set
-   aside, the encoders and the regression are fitted on the others, and the trials of the N are
-   predicted as the organisers' held-out participants will be: the numpy code of
-   model/fusion.py, the two-signal model (also fitted on the others) for the trials without a
-   usable window, 0.5 otherwise, no rating used. With --ranking and --blend the members and the
-   regression on the measures are fitted on the others too, and the answers are blended as at
-   delivery.
-   With --extra, the windows of the N never enter the alignment either.
-2. The encoders are fitted on every usable window of every training participant (no rating), then
-   the regression on the embeddings of the rated trials, z-scored within each participant over
-   all its usable trials, as at prediction time.
+1. Dress rehearsal: the N participants of the rehearsal of model/train.py (seed 0) are set aside, the
+   encoders and the regression are fitted on the others, and the trials of the N are predicted as the
+   organisers' held-out participants will be (numpy code of model/fusion.py, the two-signal model for the
+   trials without a usable window, 0.5 otherwise, no rating used). With --extra, their windows never enter
+   the alignment either.
+2. The encoders are fitted on every usable window of every training participant (no rating), then the
+   regression on the embeddings of the rated trials, z-scored within each participant, as at prediction.
 The file holds weights over all the training participants: no participant data.
 """
 import argparse

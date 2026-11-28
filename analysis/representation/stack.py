@@ -36,12 +36,8 @@ balanced accuracy, participants resampled 2000 times), and the rule says whether
 with an interval excluding zero on these seeds; a change was delivered by rule only if it was so on seeds
 1 to 5 AND on seeds 6 to 10.
 
-Every other change tested against these models (from the fifteenth to the forty-fourth test: learned
-weights, ranked ratings, more seeds, smoothing, shrunk shift, auxiliary tasks, self-training, signed
-measures, the JEPA tests, ...), each with its rule written before its run, is kept with its code in
-analysis/archive/analysis/stack_variants.py, which is this file as it stood on 25 November 2026 and gives the same
-numbers for the options kept here. Their results are summed up in docs/RESULTS.md (section 8)
-and given in full in analysis/archive/journal/RESULTATS_MODELE_DETAIL.md.
+Every other change tested against these models (tests 15 to 44), each with its rule, is in
+analysis/archive/analysis/stack_variants.py at the git tag archive-2026-11-28; results in docs/RESULTS.md.
 The output holds no value of a single participant or session.
 """
 import argparse
