@@ -17,6 +17,9 @@ participant's ratings|, scaled to a mean of 1 (a trial at the median weighs 0). 
 held-out participant is read; predictions are unchanged in form (model/combined.py).
 `--jepa` adds the fifth model of model/combined.py (see add_jepa). `--no-eyes` removes the eye data
 from every model that read it (see drop_eyes).
+`--jepa-lag N` replaces the jepa members by members that read the body N s after the brain (see lag_jepa;
+6 s delivered on 27 November). `--fusion-c` chooses the C of every fusion regression by an inner
+cross-validation (see tune_fusion_c; delivered on 27 November).
 """
 import argparse
 import datetime

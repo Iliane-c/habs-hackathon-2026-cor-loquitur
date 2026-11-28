@@ -31,14 +31,14 @@ Five models, averaged:
 
 | Member | Input | Model |
 |---|---|---|
-| `fusion` | windows of EEG, heart, breathing and skin from 5 s before the video to its end, encoded by an alignment trained on the recordings (contrastive, no rating) | logistic regression on the embeddings, 5 seeds |
+| `fusion` | windows of EEG, heart, breathing and skin from 5 s before the video to its end, encoded by an alignment trained on the recordings (contrastive, no rating) | logistic regression on the embeddings, its strength C chosen by an inner cross-validation over whole participants, 5 seeds |
 | `body` | the same, with heart read by the frozen HuBERT-ECG and breathing and skin by the frozen Mantis | logistic regression on the embeddings, 5 seeds |
 | `logistic` | 19 per-trial measures (skin, heart and breathing changes, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region) and the place of the trial in its session | logistic regression |
 | `boosting` | the same measures | gradient-boosted trees |
-| `jepa` | the windows of `fusion`, encoded by encoders trained by joint-embedding prediction (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
+| `jepa` | the windows of `fusion` with heart, breathing and skin read 6 s after the EEG, encoded by encoders trained by joint-embedding prediction on such windows (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 
-The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` reads the trial's
-own window, as in its test): the mean of the maximum of the
+The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` reads one window per
+trial, its body part 6 s late): the mean of the maximum of the
 embeddings of the windows moved by 0, +2 and +4 s and of the +4 s one (the body answers late).
 
 The mean of the five probabilities is then, in this order:
@@ -73,13 +73,14 @@ groups, and each group is predicted by models trained on the others.
 | Combined model, delivered by its rule (seeds 1–5) | 0.561 [0.550 ; 0.571] | `combined.json` |
 | With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
 | Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
-| Delivered now: with the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
+| With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
+| Delivered now: the same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTATS.md` |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/ceiling.py` |
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Forty-four changes were tested this way: a summary in section 8 of `docs/RESULTATS.md`, every result
++0.010 over the previous model). Fifty-three changes were tested this way: a summary in section 8 of `docs/RESULTATS.md`, every result
 with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md`.
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
@@ -94,6 +95,8 @@ includes zero; the expected performance stays that of the combined model):
 | 22 Nov | peak-end summary of the embeddings | +0.002 [−0.005 ; +0.008] | +0.002 [−0.005 ; +0.010] |
 | 24 Nov | fifth model `jepa` (joint-embedding prediction, 160 epochs) | +0.001 [−0.004 ; +0.006] | +0.000 [−0.005 ; +0.006] |
 | 25 Nov | the same `jepa`, kept once the eye data was withdrawn | −0.003 [−0.008 ; +0.002] | **−0.007 [−0.012 ; −0.002]** |
+| 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
+| 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
 
 ## What the model reads, and why it stops at 0.57
 
@@ -123,8 +126,10 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 - **The encoder weights are downloaded at run time** from Hugging Face; without network access the
   fallbacks answer.
 - **Small gains.** The decisions above were not shown to help; the real performance on new people may
-  be closer to 0.56. Without the eye data, the fifth model `jepa` lowers the cross-validated score, by an
-  amount whose interval excludes zero on seeds 6 to 10; it was kept by decision of the author.
+  be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
+  amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
+  nor any other member is shown to help: left out one at a time, no member changes the score with an
+  interval excluding zero (`analysis/members_loo.py`); the body is the most useful (+0.006 on both series).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
@@ -168,6 +173,8 @@ python -m model.reweight_combined ... --place                       # place in t
 python -m model.reweight_combined ... --peak-end                    # peak-end summary
 python -m model.reweight_combined ... --jepa --extra out/exploration_v2   # fifth model jepa
 python -m model.reweight_combined ... --no-eyes out/confirmation/no_eyes.json out/confirmation/no_eyes_new.json
+python -m model.reweight_combined ... --jepa-lag 6 --extra out/exploration_v2   # jepa read 6 s later
+python -m model.reweight_combined ... --fusion-c                    # C of the fusion chosen
 ```
 
 ## Licences and citations

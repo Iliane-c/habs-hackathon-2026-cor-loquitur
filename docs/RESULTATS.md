@@ -202,7 +202,7 @@ entières, nul par permutation.
 ## 8. Le modèle multimodal et le modèle livré (exploratoire)
 
 Exactitude équilibrée sur les mêmes 10 247 essais (215 personnes), plis de personnes entières ; deux
-valeurs séparées par « / » : graines 1 à 5, puis graines 6 à 10. Le détail des 44 changements testés,
+valeurs séparées par « / » : graines 1 à 5, puis graines 6 à 10. Le détail des 44 premiers changements testés,
 chacun avec sa règle écrite avant le calcul, est dans `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` ; leur
 code dans `analysis/archive/analysis/stack_variants.py`.
 
@@ -218,12 +218,13 @@ code dans `analysis/archive/analysis/stack_variants.py`.
 | Essais pondérés, place dans la séance, recentrage réduit, lissage entre voisins, résumé pic-fin | 20-22/11 | 0,568 / 0,571 | décisions de l'auteur, aucune règle remplie |
 | Cinquième membre JEPA | 24/11 | écart +0,001 / +0,000 | décision de l'auteur |
 | Sans les données des yeux, quatre membres | 25/11 | 0,570 / 0,572 | demande des organisateurs |
-| **Livré : cinq membres, sans les yeux** | 25/11 | **0,567 / 0,565** | sans les yeux, le JEPA fait baisser le score : −0,003 [−0,008 ; +0,002] / −0,007 [−0,012 ; −0,002] |
+| Cinq membres, sans les yeux | 25/11 | 0,567 / 0,565 | sans les yeux, le JEPA fait baisser le score : −0,003 [−0,008 ; +0,002] / −0,007 [−0,012 ; −0,002] |
+| **Livré : le JEPA lit le corps 6 s après le cerveau, C de la fusion choisi** | 27/11 | **0,571 / 0,569** (C à 1) | décisions de l'auteur, aucune règle remplie (8.2, tests 45 à 53) |
 
 Pris seuls : le cerveau (encodeur appris) fait 0,518, le corps 0,534, les mesures par essai 0,539. Le corps
 porte l'essentiel de ce qui est prévisible.
 
-### 8.2 Les 44 changements testés
+### 8.2 Les 53 changements testés
 
 Trois remplissent leur règle : l'alignement sur plus d'enregistrements (+0,012 [+0,001 ; +0,023]), la
 moyenne de cinq graines (+0,009 [+0,004 ; +0,014]) et le modèle combiné. Le corps pré-entraîné seul l'a
@@ -238,6 +239,9 @@ remplie une fois contre une référence changée après coup, mais pas sur cinq 
 | Séance et voisins | entrées centrées par séance, centrage partiel, recentrage partiel des probabilités, contraste avec l'essai précédent | rien ; centrer les entrées par séance fait perdre (−0,005 / −0,005) |
 | Apprentissage | valence et dominance en appoint, essais notés de l'exploration, participants qui se ressemblent, auto-apprentissage, sens fixés par la littérature | rien (de −0,005 à +0,002) |
 | JEPA | membre à part (40 puis 160 époques), mêlé à l'alignement contrastif | rien ; seul, le membre JEPA reste sous l'alignement contrastif |
+| JEPA, 27/11 (tests 45 à 49) | corps lu 2, 4, 5, 6 ou 8 s après le cerveau ; régulariseurs VICReg et SIGReg ; un délai par modalité (retiré avant tout résultat) | rien ; à 6 s, le membre JEPA gagne +0,007 / +0,008 mais le modèle non : cinq moins quatre +0,001 [−0,005 ; +0,007] / −0,003 [−0,008 ; +0,002] ; livré par décision |
+| Fusion, 27/11 (tests 50 à 52) | corps lu 6 s plus tard ; C de la régression choisi par validation interne ; régression sans le cerveau | rien : 6 s +0,003 / −0,002 ; C choisi +0,002 [−0,000 ; +0,004] / −0,001 [−0,003 ; +0,001], livré par décision ; sans le cerveau −0,006 / **−0,009 [−0,017 ; −0,002]** : le cerveau aide dans la fusion |
+| Membres, 27/11 (test 53) | chaque membre retiré à tour de rôle (intervalles à 99 %) | aucun utile ni nuisible démontré ; le corps aide le plus (+0,006 / +0,007), logistique et boosting légèrement négatifs, chacun redondant avec l'autre |
 
 ### 8.3 Ce que ces tests apprennent
 

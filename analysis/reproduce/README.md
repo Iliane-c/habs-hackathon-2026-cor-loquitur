@@ -115,6 +115,10 @@ python analysis/pretrain_seeds.py $C $B --embeddings --seeds 6 7 8 9 10 --out ou
 # the fifth member: encoders trained by joint-embedding prediction, 160 epochs
 python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160.json
 python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_new.json
+# the fifth member as delivered since 27 November, the body read 6 s after the brain; the findings above
+# were computed on 25 November with the JEPA without lag (model_findings.py --jepa/--jepa-new take either)
+python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 1 2 3 4 5 --out out/confirmation/pretrain_seeds_jepa160_lag6.json
+python analysis/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6 --seeds 6 7 8 9 10 --out out/confirmation/pretrain_seeds_jepa160_lag6_new.json
 # the same, also embedding the exploration participants (replication of finding 4)
 python analysis/pretrain_seeds.py $C --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_fusion.json
 python analysis/pretrain_seeds.py $C $B --embeddings --labelled-extra --seeds 1 2 3 4 5 --out out/confirmation/lab_body.json

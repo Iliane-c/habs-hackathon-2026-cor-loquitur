@@ -45,7 +45,7 @@ def main() -> None:
     p.add_argument("--body", default=str(O / "pretrain_seeds_combined_emb"), help="body seed files, seeds 1-5")
     p.add_argument("--fusion-new", default=str(O / "pretrain_seeds_gpu_new"), help="seeds 6-10")
     p.add_argument("--body-new", default=str(O / "pretrain_seeds_combined_emb_new"), help="seeds 6-10")
-    p.add_argument("--jepa", default=str(O / "pretrain_seeds_jepa160"), help="JEPA seed files, seeds 1-5")
+    p.add_argument("--jepa", default=str(O / "pretrain_seeds_jepa160"), help="JEPA seed files, seeds 1-5 (the findings: without lag; delivered since 27 November: pretrain_seeds_jepa160_lag6)")
     p.add_argument("--jepa-new", default=str(O / "pretrain_seeds_jepa160_new"), help="seeds 6-10")
     p.add_argument("--exploration-seeds", default=f"{O / 'lab_fusion'},{O / 'lab_body'}",
                    help="seed files that also hold the exploration participants (replication)")
