@@ -313,7 +313,9 @@ stimulus module) or among the other confirmation participants (`components.py`),
 10,247 trials. Q3, re-run as registered, gives back the slopes of the stimulus module to the third
 decimal. Passed through the same regression, the model's probability follows the clip's part
 (+0.19 [+0.15 ; +0.23] standard deviation per rating point) five times more than the person's part
-(+0.04 [+0.02 ; +0.05]); no signal follows the person's part.
+(+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 28 November
+(`analysis/reproduce/delivered_figures.py`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
++0.04 [+0.02 ; +0.06].
 
 Sources of the external encoders: HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328;
 weights `Edoardo-BS/hubert-ecg-base`, CC BY-NC 4.0); Mantis (Feofanov et al. 2025, arXiv:2502.15637;

@@ -3,9 +3,10 @@
 Every rule was written before its first run; the numbers are in [`docs/RESULTS.md`](../../docs/RESULTS.md),
 the model in [`model/MODEL_CARD.md`](../../model/MODEL_CARD.md).
 
-1. **Score.** The delivered model reaches **0.567** (seeds 1–5) and **0.565** (seeds 6–10) on participants
-   never seen; chance is 0.5. Findings 2 to 4 read its first four members (0.570 and 0.572): without the eye
-   data the fifth, `jepa`, lowers the score slightly and is kept by decision (see the model card).
+1. **Score.** The model delivered on 28 November reaches **0.572** [0.562 ; 0.582] (seeds 1–5) and **0.572**
+   (seeds 6–10, test 54) on participants never seen; chance is 0.5. On 25 November, before the `jepa` lag and
+   the muscle measures, it reached 0.567 and 0.565. Findings 2 to 4 read its first four members of
+   25 November (0.570 and 0.572).
 2. **Ceiling.** About half of a centred rating is reliable; a perfect predictor of that part would reach
    about **0.75**. The video identity explains 34 % of a rating's variance, the model 4 %.
 3. **What the body reads.** The prediction correlates **0.26** with the clip's part of arousal and **0.06**
@@ -27,7 +28,15 @@ python analysis/reproduce/hypotheses.py       # H1 to H3 and FACED (~30 min)
 python analysis/reproduce/two_parts.py        # every signal on the two parts, after model_findings.py
 python analysis/reproduce/figures.py          # the four figures, from out/reproduce/*.json
 python analysis/reproduce/architecture.py     # the two diagrams of the model
+
+# score.png and two_parts.png, for the model delivered on 28 November (seeds 1-5, ~1 h 20)
+python analysis/reproduce/delivered_figures.py
+python analysis/reproduce/figures.py --results out/reproduce_delivered
 ```
+
+The committed `score.png` and `two_parts.png` come from these last two lines: the delivered model reaches
+0.572 [0.562 ; 0.582] and reads the clip's part at +0.20 [+0.15 ; +0.25], the person's part at
++0.04 [+0.02 ; +0.06]; it explains 5 % of the variance of centred ratings.
 
 FACED (Chen et al. 2023) needs its tables first: `python analysis/hypotheses/faced.py extract --data <BIDS
 copy> --out out/faced`; without them the replication is skipped. All outputs are aggregate values.
