@@ -73,13 +73,13 @@ def test_when_the_encoders_cannot_be_had_the_delivered_model_answers(tmp_path, m
 
 
 def test_reweighting_gives_zero_weight_at_the_median_and_a_mean_of_one():
-    from model.reweight_combined import weights_of
+    from model.train_combined import weights_of
     w = weights_of(np.array([1.0, 2.0, 3.0, 5.0, 5.0, 9.0]), np.array(["a", "a", "a", "b", "b", "b"]))
     assert np.isclose(w.mean(), 1) and w[1] == 0 and w[3] == 0 and w[5] > w[0]
 
 
 def test_a_refitted_member_keeps_its_encoder(tmp_path):
-    from model.reweight_combined import refit_member
+    from model.train_combined import refit_member
     rng = np.random.default_rng(1)
     w, lg = _member(rng)
     n = 40
@@ -162,7 +162,7 @@ def test_the_moved_windows_are_used_only_by_a_peak_end_model(tmp_path):
 
 
 def test_a_peak_end_refit_keeps_the_encoder(tmp_path):
-    from model.reweight_combined import refit_member
+    from model.train_combined import refit_member
     rng = np.random.default_rng(4)
     w, lg = _member(rng)
     n = 40
@@ -199,7 +199,7 @@ def test_no_delivered_model_reads_the_eye_data():
 
 
 def test_choose_c_picks_from_the_grid_and_keeps_one_on_a_tie():
-    from model import reweight_combined as rc
+    from model import train_combined as rc
     rng = np.random.default_rng(0)
     who = np.repeat([f"P{i:02d}" for i in range(30)], 20)
     rating = rng.integers(1, 10, len(who)).astype(float)

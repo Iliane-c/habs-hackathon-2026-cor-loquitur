@@ -143,7 +143,7 @@ The organisers announced that the gaze and pupil recordings are aligned neither 
 with the video timestamps, and asked teams not to use them. Five measures were removed from every model
 that read them: `pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`. The
 `logistic` and `boosting` members of the combined model and the regression on the measures of the first
-fallback (`model/fusion_model.npz`) were refitted without them (`model/reweight_combined.py --no-eyes`);
+fallback (`model/fusion_model.npz`) were refitted without them (`model/reweight_combined.py --no-eyes`, git tag `archive-2026-11-29`);
 the embedding members never read the eyes. The trials scored in the cross-validation stay those chosen
 before the announcement, so the numbers above remain comparable.
 
@@ -169,15 +169,10 @@ python -m model.train_fusion --sessions out/confirmation --split analysis/config
 python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json \
     --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg \
     --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
-python -m model.reweight_combined --sessions out/confirmation --split analysis/config/split_v1.json \
-    --heart-encoder out/ecg_emb --body-encoder out/mantis            # trial weights
-python -m model.reweight_combined ... --place                       # place in the session
-python -m model.reweight_combined ... --peak-end                    # peak-end summary
-python -m model.reweight_combined ... --jepa --extra out/exploration_v2   # fifth model jepa
-python -m model.reweight_combined ... --no-eyes out/confirmation/no_eyes.json out/confirmation/no_eyes_new.json
-python -m model.reweight_combined ... --jepa-lag 6 --extra out/exploration_v2   # jepa read 6 s later
-python -m model.reweight_combined ... --fusion-c                    # C of the fusion chosen
 ```
+
+`train_combined` applies every change of the table above in one pass (weights, place, peak-end, `jepa` read
+6 s later, no eye data, C of the fusion, EMG).
 
 ## Licences and citations
 

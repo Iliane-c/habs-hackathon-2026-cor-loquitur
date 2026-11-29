@@ -72,9 +72,11 @@ def encode(weights: dict, modality: str, x: np.ndarray) -> np.ndarray:
     return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 
 
-def embed(weights: dict, win: dict) -> np.ndarray:
-    """The four embeddings of every window, side by side (windows x 4 DIM)."""
-    return np.hstack([encode(weights, m, win[m]) for m in MODALITIES])
+def embed(weights: dict, win: dict, chunk: int = 256) -> np.ndarray:
+    """The four embeddings of every window, side by side (windows x 4 DIM), `chunk` windows at a time."""
+    n = len(win[MODALITIES[0]])
+    return np.vstack([np.hstack([encode(weights, m, win[m][i:i + chunk]) for m in MODALITIES])
+                      for i in range(0, max(n, 1), chunk)])
 
 
 def peak_end(weights: dict, views: list[dict]) -> np.ndarray:

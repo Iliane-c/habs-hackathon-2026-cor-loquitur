@@ -11,8 +11,8 @@ the median of the session:
             predictive objective of analysis/representation/jepa.py (160 epochs), then the weighted
             two-class regression on the trial's own window;
   logistic  the regression on the per-trial measures (`blend` of model/fusion.py; 19 since the eye data
-            was withdrawn on 25 November 2026, model/reweight_combined.py --no-eyes, 22 since the muscle
-            seen in the EEG was added on 28 November 2026, model/reweight_combined.py --emg);
+            was withdrawn on 25 November 2026, 22 since the muscle seen in the EEG was added on
+            28 November 2026);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
 

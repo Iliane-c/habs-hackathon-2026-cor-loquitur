@@ -154,7 +154,7 @@ all tests in section 8 of [`docs/RESULTS.md`](RESULTS.md).
 | Fusion encoders (prediction in numpy, without torch) | `model/fusion.py` |
 | Pre-trained body encoders | `model/body.py`, `model/third_party/mantis` |
 | Combination, smoothing, recentring | `model/combined.py` |
-| Training and successive decisions | `model/train_combined.py`, `model/reweight_combined.py` |
+| Training, every decision in one pass | `model/train_combined.py` |
 | Model files | `model/combined_model.npz`, `model/combined_boosting.pkl` |
 
 ## References
