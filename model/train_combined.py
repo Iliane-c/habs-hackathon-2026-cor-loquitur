@@ -22,8 +22,7 @@ participant of the confirmation set, the recipe as delivered on 28 November:
 Every regression and the boosting weigh a trial by |rating - median of the participant's ratings|, scaled
 to a mean of 1 (20 Nov). Each change after the rule was a decision of the author, no rule met; its test is
 in docs/RESULTS.md and in model/MODEL_CARD.md. The model of 28 November was built by these steps applied
-one after the other (model/reweight_combined.py, git tag archive-2026-11-29). The fallback files
-(model/fusion_model.npz, model/arousal_model.json) are not rewritten. The weights of the pre-trained
+one after the other (model/reweight_combined.py, git tag archive-2026-11-29). The weights of the pre-trained
 encoders are not in the files; no participant data.
 """
 import argparse
@@ -35,6 +34,7 @@ from typing import Sequence
 
 import numpy as np
 import pandas as pd
+import torch
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
@@ -44,19 +44,46 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 import decode  # noqa: E402
-from align import DEVICE, load_session  # noqa: E402
+from align import DEVICE, EPOCHS, load_session  # noqa: E402
 from model import combined  # noqa: E402
 from model import fusion as delivered  # noqa: E402
-from model.train_fusion import MEASURES, fit  # noqa: E402
-from fusion import all_windows  # noqa: E402
+from fusion import all_windows, train_encoders  # noqa: E402
 from inputs import MODALITIES  # noqa: E402
 
+MEASURES = decode.SETS["all"]
 SEEDS = (1, 2, 3, 4, 5)
 HEAD = ("scaler_mean", "scaler_scale", "coef", "intercept")
 EMG = ("emg_frontal_video", "emg_central_video", "emg_posterior_video")
 FEATURES = [*MEASURES, combined.PLACE, *EMG]
 JEPA_EPOCHS, JEPA_LAG = 160, 6
 C_GRID, C_INNER = (0.1, 0.3, 1.0, 3.0, 10.0), 3
+
+
+def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCHS, seed: int = 0,
+        align: list[dict] | None = None, cross_session: bool = False) -> tuple[dict, dict]:
+    """Encoder weights (analysis/representation/fusion.train_encoders, no rating read) and the two-class
+    regression on the embeddings of the rated trials, centred within each participant.
+
+    `align`: the windows of the alignment, one dict per session; by default the usable trial windows.
+    `cross_session`: the negatives come from every session of the batch except the same video (each dict of
+    `align` then holds `v`).
+    """
+    torch.set_num_threads(4)
+    torch.manual_seed(seed)
+    sess = trials.session.to_numpy()
+    data = align if align is not None else [{m: torch.from_numpy(win[m][usable & (sess == s)]) for m in MODALITIES}
+                                            for s in pd.unique(sess[usable])]
+    enc = train_encoders(data, epochs, np.random.default_rng(seed), **({"cross_session": True} if cross_session else {}))
+    weights = {f"{m}.{k}": v.numpy() for m, e in enc.items() for k, v in e.state_dict().items()}
+    e = pd.DataFrame(delivered.embed(weights, {m: win[m][usable] for m in MODALITIES}))
+    e["participant_id"] = trials.participant_id.to_numpy()[usable]
+    cols = [c for c in e if c != "participant_id"]
+    rated = trials.y.notna().to_numpy()[usable]
+    x, y = decode.centre(e, cols)[cols].to_numpy(float)[rated], trials.y.to_numpy(float)[usable][rated]
+    scaler = StandardScaler().fit(x)
+    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y)
+    return weights, {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
+                     "intercept": float(lr.intercept_[0])}
 
 
 def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
@@ -243,7 +270,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "blend": blend,
             "trained_on": {"subset": "confirmation", "n_participants": lg["n_participants"], "n_trials": lg["n_trials"],
                            "n_alignment_sessions": lg["n_alignment_sessions"]},
-            "fallback": "model/fusion_model.npz, then model/arousal_model.json, then 0.5",
+            "fallback": "the mean of the models a trial has; without the pre-trained encoders, no `body`; 0.5 without any",
             "trial_weights": {"rule": "|rating - median of the participant|, mean 1, on every regression and the "
                                       "boosting", "decision": f"20 November 2026, {by_author}"},
             "place": {"input": "rank of the onset in the session / (number of trials - 1), centred within the "

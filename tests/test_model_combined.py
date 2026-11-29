@@ -1,4 +1,4 @@
-"""Tests of model/combined.py and of its place in model/predict.py: simulated data only."""
+"""Tests of model/combined.py and model/train_combined.py: simulated data only."""
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier
@@ -56,20 +56,31 @@ def test_the_combined_file_round_trips_and_predicts_every_trial(tmp_path):
     assert np.isfinite(q).all() and not np.allclose(q, combined.predict(model, table, win, usable, body, usable)[0])
 
 
-def test_without_its_file_the_combined_model_steps_aside(tmp_path):
-    assert predict.load_combined(tmp_path, tmp_path / "none.npz") == (None, None)
-
-
-def test_when_the_encoders_cannot_be_had_the_delivered_model_answers(tmp_path, monkeypatch):
+def test_when_the_encoders_cannot_be_had_body_is_left_out(tmp_path, monkeypatch):
     from model import body
-    (tmp_path / "c.npz").write_bytes(b"")
-    monkeypatch.setattr(combined, "load", lambda *a, **k: {"meta": {}})
 
     def offline():
         raise OSError("no network")
     monkeypatch.setattr(body, "load_encoders", offline)
-    assert predict.load_combined(tmp_path, tmp_path / "c.npz") == (None, None)
+    assert predict.load_encoders(tmp_path) is None
     assert "no network" in (tmp_path / "failed.tsv").read_text(encoding="utf-8")
+
+
+def test_without_windows_or_body_the_models_on_the_measures_still_answer():
+    rng = np.random.default_rng(1)
+    features = ["m1", "m2"]
+    n = 12
+    table = pd.DataFrame({"participant_id": "P1", "session": "P1_d1", "m1": rng.standard_normal(n),
+                          "m2": rng.standard_normal(n)})
+    trees = HistGradientBoostingClassifier(max_iter=5).fit(table[features].to_numpy(), np.tile([0, 1], n // 2))
+    blend = {"features": features, "scaler_mean": [0, 0], "scaler_scale": [1, 1], "coef": [1.0, -1.0], "intercept": 0.0}
+    model = {"meta": {"blend": blend}, "fusion": {"members": [_member(rng)[0] | _member(rng)[1]]},
+             "body": {"members": [_member(rng)[0] | _member(rng)[1]]}, "boosting": trees}
+    none = np.zeros(n, bool)
+    p, members = combined.predict(model, table, {}, none, {}, none)
+    assert np.isnan(members["fusion"]).all() and np.isnan(members["body"]).all()
+    assert np.isfinite(p).all() and np.isclose(np.median(p), 0.5)
+
 
 
 def test_reweighting_gives_zero_weight_at_the_median_and_a_mean_of_one():
@@ -180,7 +191,6 @@ def test_a_peak_end_refit_keeps_the_encoder(tmp_path):
 
 def test_no_delivered_model_reads_the_eye_data():
     """Since 25 November 2026 the organisers ask not to use gaze and pupil (misaligned)."""
-    import json
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
@@ -192,10 +202,6 @@ def test_no_delivered_model_reads_the_eye_data():
         model = combined.load(root / "combined_model.npz", root / "combined_boosting.pkl")
         assert not set(model["meta"]["blend"]["features"]) & set(decode.EYE_DATA)
         assert model["boosting"].n_features_in_ == len(model["meta"]["blend"]["features"])
-    if (root / "fusion_model.npz").exists():
-        with np.load(root / "fusion_model.npz", allow_pickle=False) as f:
-            meta = json.loads(str(f["meta"]))
-        assert not set(meta.get("blend", {}).get("features", [])) & set(decode.EYE_DATA)
 
 
 def test_choose_c_picks_from_the_grid_and_keeps_one_on_a_tie():

@@ -210,7 +210,7 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 | Step | Date | Balanced accuracy | Why delivered |
 |---|---|---|---|
 | Multimodal (brain, heart, breathing, skin) | 12/11 | 0.536 [0.526 ; 0.546] | |
-| Two signals (heart and skin): the fallback | 13/11 | 0.526 [0.516 ; 0.536] | backup model |
+| Two signals (heart and skin): the fallback | 13/11 | 0.526 [0.516 ; 0.536] | backup model until 29/11 (git tag `archive-2026-11-29-fallbacks`) |
 | Alignment on more recordings, mean of five seeds | 13/11 | 0.554 | rule met (+0.012 then +0.009) |
 | Mean with the regression on the measures, rating order | 14/11 | 0.559 [0.549 ; 0.569] | team decision |
 | Combined model: four models of different kinds, including the body read by pre-trained encoders, then recentring per session | 19/11 | 0.561 [0.550 ; 0.571] | rule met on both series (+0.008 and +0.010) |

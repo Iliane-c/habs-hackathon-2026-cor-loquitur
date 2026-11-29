@@ -131,16 +131,16 @@ def full() -> Path:
             prev_y = steps[i - 1][1]
             arrow(ax, (15.25, prev_y), (15.25, y + hh))
 
-    # 4. fallbacks
-    heading(ax, 3.8, 1.75, "4 · Fallbacks, so that every trial gets an answer", size=12)
-    fallbacks = ["combined model\n(above)", "earlier multimodal model\nfusion_model.npz",
-                 "two-signal model\nheart + skin", "0.5\nno signal at all"]
+    # 4. when something is missing
+    heading(ax, 3.8, 1.75, "4 · When something is missing, the mean of the models a trial has", size=12)
+    fallbacks = ["the five models\n(above)", "no encoder weights:\nwithout body",
+                 "no window:\nlogistic + boosting", "0.5\nnone of the five"]
     xs, fw = [3.8, 7.25, 10.7, 14.15], 2.55
     for i, (text, x) in enumerate(zip(fallbacks, xs)):
         box(ax, x, 0.55, fw, 0.95, text, "out" if i == 0 else "fallback", size=10)
         if i:
             arrow(ax, (xs[i - 1] + fw, 1.025), (x, 1.025), GREY)
-            ax.text((xs[i - 1] + fw + x) / 2, 1.12, "fails", fontsize=12, color=GREY, ha="center")
+            ax.text((xs[i - 1] + fw + x) / 2, 1.12, "missing", fontsize=12, color=GREY, ha="center")
     ax.text(0.3, 1.5, "Training: 240 confirmation\nparticipants, 14,849 rated trials.\nOn people never seen:\n"
             "balanced accuracy 0.572 / 0.572\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
             linespacing=1.4)

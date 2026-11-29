@@ -1,32 +1,13 @@
-"""The first fallback, the earlier multimodal model: four encoders (EEG, heart, respiration, skin), a regression.
+"""The numpy side of the encoders of the combined model (model/combined.py): `fusion`, `body` and `jepa`.
 
-It is the model `fusion` of analysis/representation/fusion.py, fitted once on all the training participants by
-model/train_fusion.py. Prediction needs numpy and scipy only (no torch): the convolutions of the
-encoders are written out here, and tests/test_model_fusion.py checks them against torch.
-
-A trial is predicted from the window that runs from 5 s before the onset of its video to its end;
-each modality is encoded, the four embeddings are z-scored within the participant (no rating
-used) and go into the logistic regression. A trial whose window cannot be used (edge of the
-recording, implausible heartbeat, missing channel) is left to the two-signal model of
-model/model.py, and to the trivial answer 0.5 when that one has no signal either.
-
-The delivered file holds several such models (members), trained with different seeds on the same
-participants: the probability delivered is the mean of theirs (analysis/archive/analysis/ensemble.py).
-
-Since 14 November 2026 (decision of the team, see model/train_fusion.py) two more things:
-  - the regression of every member learns the order of the ratings instead of two classes
-    (analysis/representation/ranking.py). It is stored like the two-class one, with an intercept of zero, so the
-    prediction code is the same;
-  - when the file holds a regression on the per-trial measures (`blend` in `meta`: body, eyes,
-    aperiodic exponent, band power above the 1/f background), the probability of a trial that has
-    a usable window and every measure is the mean of the two models, with equal weights
-    (analysis/representation/blend.py). A trial without every measure keeps the answer of the encoders alone.
-
-The file (model/fusion_model.npz) holds the weights of the encoders and of the regression of
-every member (`m<k>.<name>`; a file without prefix is a single model), and a description (`meta`):
-no participant data.
+The encoders of analysis/representation/align.py (EEG, heart, respiration, skin) are written out here, so
+that prediction needs numpy and scipy only (no torch); tests/test_model_combined.py checks them against
+torch. A trial is read from the window that runs from 5 s before the onset of its video to its end; each
+modality is encoded, the embeddings are centred within the participant (no rating used) and go into a
+logistic regression. A member's arrays are `<modality>.<layer>.weight|bias` and the regression's
+`scaler_mean`, `scaler_scale`, `coef`, `intercept`; a model with `members` gives the mean of theirs.
+`measures_proba` is the regression on the per-trial measures (`logistic` of the combined model).
 """
-import json
 import sys
 from pathlib import Path
 
@@ -44,7 +25,6 @@ from extraction.signals import read_bdf, to_fs  # noqa: E402
 from decode import centre  # noqa: E402
 from inputs import MODALITIES, lagged_windows, session_inputs, trial_windows  # noqa: E402,F401
 
-MODEL_FILE = ROOT / "model" / "fusion_model.npz"
 STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/representation/align.py)
 LAYERS = ("conv.0", "conv.2", "conv.4")
 PEAK_END_SHIFTS = (2, 4)    # s; the windows moved by these are read with the trial's own (model/combined.py)
@@ -114,7 +94,7 @@ def measures_proba(blend: dict, table: pd.DataFrame) -> np.ndarray:
     """Probability of the regression on the per-trial measures; NaN for a trial without every measure.
 
     The measures are z-scored within the participant over its trials that have them all, as the
-    regression was fitted (model.model.fit) and tested (analysis/archive/analysis/holdout.py). No rating used.
+    regression was fitted (model/train_combined.py). No rating used.
     """
     f = list(blend["features"])
     p = np.full(len(table), np.nan)
@@ -124,18 +104,6 @@ def measures_proba(blend: dict, table: pd.DataFrame) -> np.ndarray:
         z = (x - np.asarray(blend["scaler_mean"])) / np.asarray(blend["scaler_scale"])
         p[ok] = expit(z @ np.asarray(blend["coef"]) + blend["intercept"])
     return p
-
-
-def blended(p: np.ndarray, measures: np.ndarray) -> np.ndarray:
-    """The mean of the two probabilities where both exist, else `p` (NaN stays NaN)."""
-    both = np.isfinite(p) & np.isfinite(measures)
-    return np.where(both, (p + np.where(both, measures, 0.0)) / 2, p)
-
-
-def session_windows(data_dir: Path, pid: str, day: int, t_peaks: np.ndarray, onsets: np.ndarray
-                    ) -> tuple[dict, np.ndarray]:
-    """The windows of every trial of one session, read from its recording as the training tables were."""
-    return trial_windows(session_of(data_dir, pid, day, t_peaks, onsets), onsets)
 
 
 def recording(data_dir: Path, pid: str, day: int) -> Path:
@@ -160,29 +128,3 @@ def _arrays(weights: dict, logistic: dict) -> dict:
     arrays = {k: np.asarray(v, "float32") for k, v in weights.items()}
     arrays.update({k: np.asarray(logistic[k], float) for k in ("scaler_mean", "scaler_scale", "coef", "intercept")})
     return arrays
-
-
-def save(weights: dict, logistic: dict, meta: dict, path: Path = MODEL_FILE) -> None:
-    """weights: the state of the encoders (`<modality>.<layer>.weight|bias`); logistic: scaler and coefficients."""
-    np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **_arrays(weights, logistic))
-
-
-def save_ensemble(members: list[tuple[dict, dict]], meta: dict, path: Path = MODEL_FILE) -> None:
-    """Several (weights, logistic) in one file, the arrays of member k under `m<k>.`."""
-    arrays = {f"m{k}.{name}": v for k, (w, lg) in enumerate(members) for name, v in _arrays(w, lg).items()}
-    np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **arrays)
-
-
-def load(path: Path = MODEL_FILE) -> dict:
-    """The arrays of the file, `intercept` as a float and `meta` as a dict; `members` for an ensemble."""
-    with np.load(path, allow_pickle=False) as f:
-        model = {k: f[k] for k in f.files}
-    meta = json.loads(str(model.pop("meta")))
-    if any(k.startswith("m0.") for k in model):
-        n = 1 + max(int(k.split(".", 1)[0][1:]) for k in model)
-        members = [{k.split(".", 1)[1]: v for k, v in model.items() if k.startswith(f"m{i}.")} for i in range(n)]
-        for m in members:
-            m["intercept"] = float(m["intercept"])
-        return {"members": members, "meta": meta}
-    model["meta"], model["intercept"] = meta, float(model["intercept"])
-    return model

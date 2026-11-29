@@ -98,16 +98,16 @@ the same measures, which makes them partly redundant.
 
 The result is `p_high_arousal`, written to `predictions.csv`.
 
-## 4 · Fallbacks
+## 4 · When something is missing
 
-So that every trial gets an answer, `model/predict.py` goes down a chain of fallbacks and records in the
-`model` column which one answered:
+A trial gets the mean of the models it has (`combined` in the `model` column):
 
-1. **`combined`**, the model described above;
-2. if torch is missing, if the pre-trained weights cannot be downloaded, or if the session is unreadable
-   for it: **`fusion_measures`** or **`fusion`**, the earlier multimodal model (`model/fusion_model.npz`);
-3. **`heart_eda`**, a two-signal model, heart and skin (`model/arousal_model.json`);
-4. **`none`**: 0.5 when the trial has no signal.
+1. if torch is missing or the pre-trained weights cannot be downloaded, `body` is left out of every trial;
+2. if a session's windows cannot be read, its trials keep `logistic` and `boosting` on their measures;
+3. a trial with none of the five gets 0.5 (**`none`**).
+
+The fallback models used before 29 November 2026 (the earlier multimodal model and a two-signal model,
+heart and skin) are at the git tag `archive-2026-11-29-fallbacks`.
 
 ## Training
 

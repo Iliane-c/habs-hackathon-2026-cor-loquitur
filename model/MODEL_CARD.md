@@ -22,7 +22,7 @@ personal.
 - **Metric**: balanced accuracy computed within each participant, then averaged over participants.
 - **Output** (`out_dir/predictions.csv`, one row per trial): `participant_id, day, start_marker, video,
   p_high_arousal, high_arousal (p > 0.5), n_signals, model`. `model` names what answered:
-  `combined`, then the fallbacks `fusion_measures`, `fusion`, `heart_eda`, or `none` (0.5, no signal).
+  `combined`, or `none` (0.5) for a trial without any of its models.
 - **Entry point**: `process.py` (mode `predict`, the default), which calls `model/predict.py`.
 
 ## How it works
@@ -49,10 +49,11 @@ Every input is centred within the participant or the session from the recording 
 the participant is ever read. Training trials are weighted by how far their rating is from the
 participant's median.
 
-**Fallbacks**, so that every trial gets an answer: when the combined model cannot run (no torch, the
-encoder weights cannot be downloaded, a session it cannot read), the earlier multimodal model
-(`model/fusion_model.npz`) answers, then the two-signal model (heart and skin,
-`model/arousal_model.json`), then 0.5. `predictions_summary.json` counts the trials of each.
+**When something is missing**, a trial gets the mean of the models it has: without torch or the encoder
+weights (no download), `body` is left out of every trial; a session whose windows cannot be read keeps
+`logistic` and `boosting` on its measures; a trial with none of the five gets 0.5. `predictions_summary.json`
+says whether the encoders were available and lists the sessions concerned. The fallback models used
+before 29 November 2026 (the earlier multimodal model and the two-signal model) are at the git tag `archive-2026-11-29-fallbacks`.
 
 ## Training data
 
@@ -125,8 +126,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   folder under the data root (`extraction/locate.py`) and logs where it found it (`data_sources`). Recordings
   that are raw (`CURATED`) rather than cleaned would differ from what the model was trained on.
 - **Trials without signal** (outside the released recording segment) get 0.5.
-- **The encoder weights are downloaded at run time** from Hugging Face; without network access the
-  fallbacks answer.
+- **The encoder weights are downloaded at run time** from Hugging Face; without network access the model
+  runs without `body`, the most useful member.
 - **Small gains.** The decisions above were not shown to help; the real performance on new people may
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
@@ -142,8 +143,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 The organisers announced that the gaze and pupil recordings are aligned neither with the other signals nor
 with the video timestamps, and asked teams not to use them. Five measures were removed from every model
 that read them: `pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`. The
-`logistic` and `boosting` members of the combined model and the regression on the measures of the first
-fallback (`model/fusion_model.npz`) were refitted without them (`model/reweight_combined.py --no-eyes`, git tag `archive-2026-11-29`);
+`logistic` and `boosting` members of the combined model and the regression on the measures of the
+fallback of that time (`model/fusion_model.npz`, git tag `archive-2026-11-29-fallbacks`) were refitted without them (`model/reweight_combined.py --no-eyes`, git tag `archive-2026-11-29`);
 the embedding members never read the eyes. The trials scored in the cross-validation stay those chosen
 before the announcement, so the numbers above remain comparable.
 
@@ -156,16 +157,10 @@ habs run --data <data root> --out <out dir>                      # the held-out 
 COR_PREDICT_PIDS=P001,P002 habs run --data ./data --out ./out   # chosen participants instead
 ```
 
-Train the delivered model, in order (each script documents its inputs; the extraction is in the
-README's "Reproduce"):
+Train the delivered model (the script documents its inputs; the extraction is in
+`analysis/reproduce/README.md`):
 
 ```bash
-python -m model.train --sessions out/confirmation --split analysis/config/split_v1.json \
-    --decode out/confirmation/decode.json --out model/arousal_model.json
-python -m model.train_fusion --sessions out/confirmation --split analysis/config/split_v1.json \
-    --fusion out/confirmation/fusion.json --extra out/exploration_v2 \
-    --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json \
-    --out model/fusion_model.npz
 python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json \
     --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg \
     --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json

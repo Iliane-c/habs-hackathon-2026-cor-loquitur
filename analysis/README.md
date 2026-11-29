@@ -7,7 +7,7 @@ Each script states its question, its rule (written before its first run) and its
 | Folder | Files |
 |---|---|
 | [`reproduce/`](reproduce/README.md) | the main findings, their figures and the diagrams of the model |
-| `representation/` | the learned members of the model: `inputs` (trial windows), `align` and `fusion` (contrastive alignment, inspired by CLIP), `pretrain` and `pretrain_seeds` (training on several seeds), `jepa` (predictive member), `heart_raw`, `heart_encoder`, `body_encoders` (frozen HuBERT-ECG and Mantis), `blend`, `ranking`, and `stack` (the score of the delivered model and of each member) |
+| `representation/` | the learned members of the model: `inputs` (trial windows), `align` and `fusion` (contrastive alignment, inspired by CLIP), `pretrain` and `pretrain_seeds` (training on several seeds), `jepa` (predictive member), `heart_raw`, `heart_encoder`, `body_encoders` (frozen HuBERT-ECG and Mantis), `blend` and `stack` (the score of the delivered model and of each member) |
 | `measures/` | `decode` (per-trial measures, every leak closed, the video reference 0.697), `multimodal`, `extras`, `respiration` (controls of H1 and H3), `threshold` (the session shift) |
 | `hypotheses/` | `confirm` (H1 to H3, run once), `faced` (replication on FACED) |
 | `readout/` | `ceiling` (how much of a rating is predictable), `components` (clip's part or person's part), `readability` (a stable trait?) |
