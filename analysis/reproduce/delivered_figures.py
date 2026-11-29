@@ -6,7 +6,7 @@
 model_findings.py computed the findings on 25 November, with the `jepa` member read without lag and
 without the muscle measures (0.567). This script recomputes, for the delivered model (`jepa` read 6 s
 later, the muscle seen in the EEG among the measures of `logistic` and `boosting`, as in test 54,
-analysis/experiments/emg_member.py), on seeds 1 to 5:
+analysis/experiments/emg_member.py at the git tag archive-2026-11-29), on seeds 1 to 5:
 
   score.json                   balanced accuracy of the delivered model and of its five members
                                (analysis/representation/stack.py), under "jepa_models" as figures.py reads it

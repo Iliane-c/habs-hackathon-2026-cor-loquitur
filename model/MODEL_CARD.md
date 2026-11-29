@@ -98,7 +98,7 @@ includes zero; the expected performance stays that of the combined model):
 | 25 Nov | the same `jepa`, kept once the eye data was withdrawn | −0.003 [−0.008 ; +0.002] | **−0.007 [−0.012 ; −0.002]** |
 | 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
 | 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
-| 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
+| 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`, git tag `archive-2026-11-29`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
 
 ## What the model reads, and why it stops at 0.57
 

@@ -218,7 +218,7 @@ The four metrics chosen are coded and run (12 November 2026). Their results are 
 4. **The coupling of EEG and cardiac 1/f exponents** (`exponents.py`), per session, from one day to the
    next and per 3-minute block, never per trial.
 5. **Still to do**: the replication on FACED (Chen et al. 2023), and bringing these four measures together
-   in the article, with the count of all tests (`multiplicity.py`).
+   in the article, with the count of all tests (`multiplicity.py`, git tag `archive-2026-11-29`).
 6. **Gaps our data can fill**:
    - a replication of Borah outside DEAP, at scale;
    - the exponent and body signals in a single model;
@@ -252,7 +252,7 @@ than one point cannot be read alone.
 
 Targeted search on 25/11, read from abstracts and records ("abstract" level), not full texts.
 
-**A crowd's physiology rates the clip** (`crowd.py`). The idea has precedents, under the name
+**A crowd's physiology rates the clip** (`crowd.py`, git tag `archive-2026-11-29`). The idea has precedents, under the name
 *neuroforecasting*:
 
 | Study | What it shows | What we add |
@@ -266,7 +266,7 @@ What seems new with us: the N → r curve against human ratings held apart, and 
 for one rating". These studies measure a synchrony between viewers; we average the output of a model
 trained on other people.
 
-**The brain–heart co-movement and the person's part** (`coupling_personal.py`). No study found tests
+**The brain–heart co-movement and the person's part** (`coupling_personal.py`, git tag `archive-2026-11-29`). No study found tests
 whether trial-by-trial brain–heart coupling carries a person's deviation from the consensus.
 
 - [Candia-Rivera et al. 2022, *PNAS*](https://pmc.ncbi.nlm.nih.gov/articles/PMC9173754): the heart → brain

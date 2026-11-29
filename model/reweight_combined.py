@@ -4,6 +4,9 @@ participant's median. Needs torch (Mantis) and the files of model/train_combined
     python -m model.reweight_combined --sessions out/confirmation --split analysis/config/split_v1.json
         --heart-encoder out/ecg_emb --body-encoder out/mantis
 
+The analysis/experiments/ scripts cited below are at the git tag archive-2026-11-28 (emg_member.py at
+archive-2026-11-29).
+
 Decision of 20 November 2026, by the author, WITHOUT a rule asking for it: analysis/representation/stack.py
 --trial-weights gave +0.002 [-0.005 ; +0.008] on seeds 1 to 5 and +0.005 [-0.002 ; +0.012] on seeds 6 to
 10, both positive but neither interval excluding zero (docs/RESULTS.md). The change is delivered as the
