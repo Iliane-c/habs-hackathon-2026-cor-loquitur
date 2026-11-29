@@ -51,7 +51,7 @@ Bayes factors (BF01, smaller = more in favour of the effect):
 Size of the H1 effect: +0.0107 exponent units per standard deviation of person-centred arousal,
 CI [+0.0030 ; +0.0184]. It is a small effect.
 
-Power and type S and M errors (Gelman and Carlin, `analysis/hypotheses/multiplicity.py`):
+Power and type S and M errors (Gelman and Carlin, `analysis/hypotheses/multiplicity.py`, git tag `archive-2026-11-29`):
 
 | | Assumed true effect | Power | Expected exaggeration | Interpretation |
 |---|---|---|---| --- |
