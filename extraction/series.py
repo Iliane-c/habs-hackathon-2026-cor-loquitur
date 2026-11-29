@@ -3,7 +3,8 @@
 Added after the confirmatory run (extraction.batch --series-only); the frozen session tables are never
 touched. Two files per session, on the time base of the trial onsets (s from the segment start):
 
-`<stem>.series.csv.gz`, one row per second (2-s Hann windows, 50 % overlap, as extraction.sdg):
+`<stem>.series.csv.gz`, one row per second (2-s Hann windows, 50 % overlap, integrated over BANDS, as in the
+PSV-SDG code of Candia-Rivera et al. 2022, PNAS, and 2023, MethodsX, rewritten from its equations):
   t                      window centre
   pow_<band>_<region>    band power (uV^2) of the EEG filtered 0.5-48 Hz and average-referenced
   powc_<band>_<region>   the same after the heartbeat-locked template is subtracted (extraction.clean):
@@ -21,29 +22,40 @@ as done):
   eda    skin conductance, low-passed at 1 Hz (uS)
 A missing channel is NaN. The heart is not written: the R peaks are in `<stem>.beats.npy`.
 The pupil is left out on purpose: it follows the luminance of the video.
-
-`<stem>.chan.npz` (extraction.batch --channels-only, a pass of its own): the band power of every
-electrode, for a brain encoder that sees the scalp and not four regions:
-  t            window centres, as above
-  bands        the names of the bands
-  electrodes   the names of the electrodes, in the order of the recording
-  logpow       bands x electrodes x time, log10 of the power (uV^2) after the heartbeat-locked
-               template is subtracted (as powc_ above), float16; NaN for a dead electrode
 """
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.signal import butter
+from scipy.signal import butter, spectrogram
 
 from extraction.aperiodic import region_means
 from extraction.clean import filter_reference, subtract_beats
 from extraction.extract import _atomic, log_failure
 from extraction.peripheral import EDA_LOWPASS, RESP_BAND, _filtered, read_peripheral
-from extraction.sdg import BANDS, REGIONS, band_series
 from extraction.signals import FS, r_peaks, read_bdf, to_fs
 
 BODY_FS = 4
+BANDS = {"delta": (1, 4), "theta": (4, 8), "alpha": (8, 12), "beta": (12, 30), "gamma": (30, 45)}
+REGIONS = ("frontal", "central", "posterior", "all")
+WINDOW_S = 2.0
+
+
+def band_series(x: np.ndarray, fs: float) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """Window centres (s) and, per band, the channels x time band power (NaN for a flat channel)."""
+    x = np.atleast_2d(x)
+    n = int(WINDOW_S * fs)
+    out, times = {}, None
+    for ch, row in enumerate(x):                 # one channel at a time: a whole-session spectrogram is large
+        row = np.asarray(row, dtype=float)
+        f, times, p = spectrogram(row, fs=fs, window="hann", nperseg=n, noverlap=n // 2, scaling="density",
+                                  detrend="constant")
+        for band, (lo, hi) in BANDS.items():
+            sel = (f >= lo) & (f <= hi)
+            out.setdefault(band, np.full((len(x), len(times)), np.nan))[ch] = (
+                np.nan if np.ptp(row) == 0 else np.trapezoid(p[sel], f[sel], axis=0))
+    return times, out
+
 
 
 def _regions(power: np.ndarray, electrodes: list[str], dead: np.ndarray) -> dict[str, np.ndarray]:
@@ -65,18 +77,6 @@ def series_table(eeg: np.ndarray, electrodes: list[str], t_peaks: np.ndarray, fs
             for r, v in _regions(power[band], electrodes, dead).items():
                 cols[f"{prefix}_{band}_{r}"] = v
     return pd.DataFrame(cols)
-
-
-def channel_power(eeg: np.ndarray, electrodes: list[str], t_peaks: np.ndarray, fs: float = FS) -> dict:
-    """The arrays of `<stem>.chan.npz` from EEG at `fs` Hz (uV) and the R-peak times (see the module docstring)."""
-    eeg = np.atleast_2d(eeg)
-    dead = np.ptp(eeg, axis=1) == 0
-    t, power = band_series(subtract_beats(filter_reference(eeg), t_peaks)[0], fs)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        logpow = np.log10(np.stack([power[b] for b in BANDS]).clip(1e-12))
-    logpow[:, dead] = np.nan
-    return {"t": t, "bands": np.array(list(BANDS)), "electrodes": np.array(list(electrodes)),
-            "logpow": logpow.astype(np.float16)}
 
 
 def body_table(sig: dict) -> pd.DataFrame:
@@ -107,25 +107,5 @@ def write_series(data_dir: Path, out: Path, pid: str, day: int) -> bool:
                                                                     float_format="%.6g"))
     except Exception as err:   # exploratory files: one bad session must not stop the pass
         log_failure(out, stem, f"series {type(err).__name__}: {err}")
-        return False
-    return True
-
-
-def _save_npz(path: Path, arrays: dict) -> None:
-    with open(path, "wb") as f:        # a file object: numpy adds no ".npz" to the tmp name
-        np.savez_compressed(f, **arrays)
-
-
-def write_channels(data_dir: Path, out: Path, pid: str, day: int) -> bool:
-    """Write `<stem>.chan.npz` atomically; a failure is logged as "chan <Error>" and returns False."""
-    stem = f"{pid}_day-{day}"
-    try:
-        bdf = Path(data_dir) / "PREPROCESSED" / pid / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
-        eeg, electrodes, ecg, fs = read_bdf(bdf)
-        arrays = channel_power(np.ascontiguousarray(to_fs(eeg, fs)), electrodes, r_peaks(ecg, fs))
-        del eeg
-        _atomic(Path(out) / f"{stem}.chan.npz", lambda p: _save_npz(p, arrays))
-    except Exception as err:   # exploratory files: one bad session must not stop the pass
-        log_failure(out, stem, f"chan {type(err).__name__}: {err}")
         return False
     return True

@@ -155,7 +155,7 @@ Breathing does not follow arousal within people (rate +0.026 [−0.012 ; +0.064]
 
 Key points:
 - The brain predicts the heart a little, beyond the video, but most of it goes through muscle.
-- The HEP and the SDG model show nothing.
+- The HEP and the SDG model show nothing (their extraction: git tag `archive-2026-11-29-extraction`).
 
 **Does the brain–heart co-movement carry the person's part?** (`analysis/hypotheses/coupling_personal.py`,
 rule written before the computation on 25/11). H3 trials (13,940, 229 people). Per person: exponent e and

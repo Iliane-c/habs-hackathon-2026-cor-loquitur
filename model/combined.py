@@ -16,21 +16,9 @@ the median of the session:
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
 
-Changes delivered by decision of the author, no rule met (test: seeds 1 to 5, then 6 to 10; the tests
-are in analysis/archive/analysis/stack_variants.py, `variants`, at the git tag archive-2026-11-28):
-  21 Nov  `place` among the measures of `logistic` and `boosting`: the rank of the trial's onset in its
-          session divided by the number of trials minus one (analysis/representation/stack.py --position).
-  21 Nov  the shift shrunk by the size of the session, as ComBat does (Johnson et al. 2007):
-          p - (m_part - 0.5) - n / (n + K) * (m_sess - m_part), m_part and m_sess the medians of the
-          participant's and the session's probabilities, n the trials of the session with a probability,
-          K = 32 (most chosen on seeds 6 to 10). Test: -0.001 [-0.002 ; -0.000], +0.002 [-0.001 ; +0.005].
-  21 Nov  before the shift, 0.9 * p + 0.1 * (mean p of the previous and next trial by onset, a neighbour
-          more than 120 s away not used); without the onsets, no smoothing.
-          Test: 0.000 [-0.004 ; +0.003], +0.004 [-0.000 ; +0.007].
-  22 Nov  the input of every `fusion` and `body` regression is the peak-end summary (model/fusion.peak_end)
-          of the trial's window and of the windows moved by +2 and +4 s: the mean of their maximum and of
-          the +4 s one. Test: +0.002 [-0.005 ; +0.008], +0.002 [-0.005 ; +0.010].
-  24 Nov  the fifth model `jepa`. Test: +0.001 [-0.004 ; +0.006], +0.000 [-0.005 ; +0.006].
+Five changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
+by the session's size, the smoothing with neighbouring trials, the peak-end summary, the fifth model
+`jepa`); each one, with its test on seeds 1 to 5 and 6 to 10, is in the table of model/MODEL_CARD.md.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the delivered
 path. Trained by model/train_combined.py; predictions by model/predict.py.
 

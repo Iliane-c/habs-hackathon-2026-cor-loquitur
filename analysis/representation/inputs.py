@@ -14,7 +14,7 @@ from scipy.signal import hilbert
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from extraction.sdg import BANDS, REGIONS  # noqa: E402
+from extraction.series import BANDS, REGIONS  # noqa: E402
 from extraction.series import BODY_FS  # noqa: E402
 from extraction.signals import RR_MAX, RR_MIN  # noqa: E402
 
