@@ -138,7 +138,7 @@ little of the person's own part (0.06). The details are in the notebook
 ## How the architecture was chosen
 
 Each change was tested with a rule written before the computation: the gain had to be positive, with an
-interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 55 changes tested, three met
+interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 57 changes tested, three met
 the rule: alignment on more recordings, the mean of five seeds, and the combined model. The other elements
 of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
 the predictive member, the 6 s lag, the choice of C, the muscle among the measures) were delivered by the author's decision, without showing a
