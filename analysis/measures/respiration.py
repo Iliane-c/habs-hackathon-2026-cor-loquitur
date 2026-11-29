@@ -1,7 +1,6 @@
 """Exploratory: is respiration a confound of H1 (exponent ~ arousal) and H3 (exponent ~ heart-rate change)?
 
-Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
-exploratory. The rules below were written before any respiration result was looked at.
+The rules below were written before any respiration result was looked at.
 
 1. Does breathing follow rated arousal? One H1-shaped model per respiration measure.
 2. H1 and H3 refitted with and without the respiration measures as covariates, on exactly the

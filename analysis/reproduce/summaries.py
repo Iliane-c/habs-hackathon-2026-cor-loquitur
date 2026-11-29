@@ -19,10 +19,10 @@ PID = re.compile(r"^P\d{3}$")
 MAX_LIST = 200                   # longer lists are vectors of trials or participants, not aggregates
 
 FILES = {
-    "out/reproduce": ["hypotheses", "faced", "coupling_personal", "coupling_equivalence", "score", "score_new",
-                      "ceiling", "components", "readability", "crowd", "two_parts"],
-    "out/confirmation": ["jepa_lag", "jepa_reg", "jepa_reg_vicreg", "jepa_lag_long", "jepa_lag5", "jepa_lag6_new",
-                         "variant_lag", "variant_lag6", "variant_lag6_new", "fusion_c", "fusion_c_new",
+    "out/reproduce": ["hypotheses", "faced", "coupling_equivalence", "score", "score_new",
+                      "ceiling", "components", "readability", "two_parts"],
+    "out/confirmation": ["jepa_lag", "jepa_lag_long", "jepa_lag6_new",
+                         "variant_lag", "variant_lag6", "variant_lag6_new", "fusion_c",
                          "fusion_c_weighted", "fusion_c_weighted_new", "fusion_nobrain", "fusion_nobrain_new",
                          "members_loo", "members_loo_new"],
 }

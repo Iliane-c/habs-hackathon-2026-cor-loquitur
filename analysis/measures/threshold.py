@@ -2,7 +2,7 @@
 
     python analysis/measures/threshold.py --seeds out/confirmation/pretrain_seeds --out out/confirmation/threshold.json
 
-Run after the one-shot confirmatory analysis: every number here is exploratory. The target is
+The target is
 relative to the person: a video rated above the participant's own median arousal. About half of
 the trials of every participant are therefore in the high class, whatever the person. The
 delivered model answers "high" when its probability is above 0.5, the same threshold for

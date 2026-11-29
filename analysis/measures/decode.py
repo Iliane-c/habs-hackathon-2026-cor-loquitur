@@ -1,7 +1,6 @@
 """Exploratory: how well can rated arousal be predicted, once every leak is closed?
 
-Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
-exploratory. The rules below were written before any score was looked at. Nothing is tuned: no
+The rules below were written before any score was looked at. Nothing is tuned: no
 feature selection, no hyperparameter search, so no inner validation is needed.
 
 Target (as in the organisers' starting notebook): is the video rated above the participant's own

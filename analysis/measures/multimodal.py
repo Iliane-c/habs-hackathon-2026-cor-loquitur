@@ -1,7 +1,6 @@
 """Exploratory: does the EEG aperiodic exponent tell rated arousal apart beyond the body signals?
 
-Run after the one-shot confirmatory analysis, on the confirmation set: every number here is
-exploratory. The rules below were written before any result was looked at.
+The rules below were written before any result was looked at.
 
 Signals per trial (SIGNALS), each centred per participant and divided by its pooled within-person
 standard deviation on the trials of the model, so that the slopes are comparable:

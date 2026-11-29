@@ -14,7 +14,7 @@ from scipy.signal import hilbert
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from extraction.sdg import BANDS, REGIONS  # noqa: E402
+from extraction.series import BANDS, REGIONS  # noqa: E402
 from extraction.series import BODY_FS  # noqa: E402
 from extraction.signals import RR_MAX, RR_MIN  # noqa: E402
 
@@ -143,7 +143,7 @@ def lagged(s: dict, lag: int | dict[str, int]) -> dict:
 
     `lag` is one value for the heart, the breathing and the skin, or one per modality ({"heart": 2, ...}).
     The last `lag` s of each body signal do not exist and are marked unusable; the heart and the breathing
-    share their mask, which takes both lags. The brain does not move. Used by analysis/representation/variants.py and by
+    share their mask, which takes both lags. The brain does not move. Used by analysis/representation/pretrain.py and by
     the JEPA of the delivered model (model/combined.py).
     """
     lags = lag if isinstance(lag, dict) else {m: lag for m in SOURCE}

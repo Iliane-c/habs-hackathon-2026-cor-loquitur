@@ -1,4 +1,4 @@
-"""Tests of model/ (the delivered arousal model) on simulated data only."""
+"""Tests of model/predict.py (the prediction path of the delivered model) on simulated data only."""
 import json
 import sys
 
@@ -10,11 +10,11 @@ from conftest import ROOT
 
 sys.path.insert(0, str(ROOT))
 import process as entry  # noqa: E402
-from model import model, predict  # noqa: E402
+from model import combined, predict  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-from decode import add_target, score  # noqa: E402
+from decode import add_target  # noqa: E402
 
 
 def people(seed=0, n_participants=40, n_trials=40, slope=1.0):
@@ -29,51 +29,6 @@ def people(seed=0, n_participants=40, n_trials=40, slope=1.0):
                          "arousal": mean + own, "dhr": offset + slope * own + rng.normal(0, 1),
                          "eda": rng.normal(0, 1)})
     return add_target(pd.DataFrame(rows))
-
-
-def test_fit_and_predict_find_a_personal_signal_in_new_participants():
-    train, test = people(seed=1), people(seed=2, n_participants=20)
-    m = model.fit(train, ["dhr", "eda"])
-    assert m["n_participants"] == 40 and m["n_trials"] == 1600 and m["coef"][0] > 0.3
-    json.dumps(m)                                                          # the model is plain JSON
-    p = model.predict(m, test)
-    assert list(p.columns) == [*model.ID, "p_high_arousal", "high_arousal", "n_signals"]
-    s = score(test.y.to_numpy(), p.p_high_arousal.to_numpy(), test.participant_id.to_numpy(),
-              test.arousal_c.to_numpy(), n_boot=100)
-    assert s["balanced_accuracy"] > 0.65
-    assert ((p.p_high_arousal > 0.5) == p.high_arousal.astype(bool)).all()
-
-
-def test_predict_uses_no_rating_and_fills_what_is_missing():
-    m = model.fit(people(seed=3), ["dhr", "eda"])
-    test = people(seed=4, n_participants=3).drop(columns=["arousal", "y", "y_global", "arousal_c"])
-    test.loc[0, "eda"] = np.nan
-    test.loc[1, ["dhr", "eda"]] = np.nan
-    p = model.predict(m, test)
-    assert p.n_signals[0] == 1 and p.n_signals[1] == 0 and p.n_signals[2] == 2
-    assert p.p_high_arousal[1] == 0.5 and np.isfinite(p.p_high_arousal).all()
-    flat = test.assign(dhr=1.0, eda=1.0)
-    assert np.allclose(model.predict(m, flat).p_high_arousal, model.predict(m, flat).p_high_arousal[0])
-
-
-def test_choose_takes_the_best_set_or_the_simplest_one_within_half_a_point():
-    def cell(ba):
-        return {"participants": {"logistic": {"balanced_accuracy": ba, "ci": [ba - 0.01, ba + 0.01]}}}
-    decode = {"sets": {"heart_eda": ["dhr", "eda"], "body": ["pupil", "eda", "dhr", "d_resp_rate", "d_resp_amp"],
-                       "eyes": ["blink_n_video"]},
-              "own": {"heart_eda": cell(0.524), "body": cell(0.527), "eyes": cell(0.510)}}
-    c = model.choose(decode)
-    assert c["set"] == "heart_eda" and c["best"] == "body" and c["features"] == ["dhr", "eda"]
-    decode["own"]["body"] = cell(0.531)
-    assert model.choose(decode)["set"] == "body"
-
-
-def test_save_and_load(tmp_path):
-    m = model.fit(people(seed=5), ["dhr", "eda"])
-    model.save(m, tmp_path / "m.json")
-    assert model.load(tmp_path / "m.json") == m
-    with pytest.raises(ValueError):
-        model.load(tmp_path / "missing.json")
 
 
 def labels_table():
@@ -148,36 +103,6 @@ def test_session_features_measure_the_eyes_and_the_bands_as_the_training_tables(
         predict.session_features("data", "P002", 1, labels_table(), wanted, [])
 
 
-def test_process_predicts_every_held_out_trial_even_when_a_session_fails(tmp_path, monkeypatch):
-    data, out = tmp_path / "data", tmp_path / "out"
-    data.mkdir()
-    labels_table().to_csv(data / "labels_train.csv", index=False)
-    m = model.fit(people(seed=6), ["dhr", "eda"])
-    model.save(m, tmp_path / "m.json")
-
-    def session(data_dir, pid, day, labels, settings):
-        if pid == "P003":
-            raise OSError("no recording")
-        return fake_session(data_dir, pid, day, labels, settings)
-
-    monkeypatch.setattr(predict, "extract_session", session)
-    monkeypatch.setattr(predict, "peripheral_session", fake_periph)
-    predict.process(data, out, tmp_path / "m.json", combined_file=tmp_path / "none.npz")
-    p = pd.read_csv(out / "predictions.csv")
-    assert len(p) == 9 and set(p.participant_id) == {"P002", "P003"}
-    assert (p[p.participant_id == "P003"].p_high_arousal == 0.5).all() and (p[p.participant_id == "P003"].n_signals == 0).all()
-    summary = json.loads((out / "predictions_summary.json").read_text(encoding="utf-8"))
-    assert summary["n_trials"] == 9 and summary["failed_sessions"] == ["P003_day-1"] and summary["model"]["features"] == ["dhr", "eda"]
-    assert "P003_day-1" in (out / "failed.tsv").read_text(encoding="utf-8")
-
-
-def test_process_without_any_held_out_session_writes_an_empty_table(tmp_path):
-    m = model.fit(people(seed=7), ["dhr", "eda"])
-    model.save(m, tmp_path / "m.json")
-    predict.process(tmp_path, tmp_path / "out", tmp_path / "m.json")     # no labels_train.csv, as in docs/starter_kit/sample/
-    assert pd.read_csv(tmp_path / "out" / "predictions.csv").empty
-
-
 def test_entry_point_predicts_by_default_and_extracts_on_request(monkeypatch):
     calls = []
     monkeypatch.setattr(entry, "predict_process", lambda d, o: calls.append(("predict", d, o)))
@@ -192,12 +117,52 @@ def test_entry_point_predicts_by_default_and_extracts_on_request(monkeypatch):
         entry.process("d", "o")
 
 
-def test_rehearsal_sets_participants_aside_and_scores_them_as_held_out():
-    from model.train import rehearse
-    t = people(seed=8, n_participants=50)
-    r = rehearse(t, ["dhr", "eda"], n=15, n_boot=100)
-    assert r["n_participants"] == 15 and r["n_trials"] == 15 * 40 and r["share_trials_without_signal"] == 0
-    assert r["balanced_accuracy"] > 0.65 and r["ci"][0] > 0.55
-    assert rehearse(t, ["dhr", "eda"], n=15, n_boot=100) == r                 # the same participants every time
-    noise = rehearse(people(seed=9, n_participants=50, slope=0.0), ["dhr", "eda"], n=15, n_boot=100)
-    assert abs(noise["balanced_accuracy"] - 0.5) < 0.06
+def combined_file(tmp_path):
+    """A combined model whose `logistic` and `boosting` read dhr, eda and place."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    features = ["dhr", "eda", combined.PLACE]
+    x = np.random.default_rng(0).standard_normal((40, 3))
+    trees = HistGradientBoostingClassifier(max_iter=5).fit(x, (x[:, 0] > 0).astype(int))
+    blend = {"features": features, "scaler_mean": [0, 0, 0], "scaler_scale": [1, 1, 1], "coef": [1.0, 0.5, 0.0],
+             "intercept": 0.0}
+    from test_model_combined import _member
+    rng = np.random.default_rng(1)
+    combined.save([_member(rng)], [_member(rng)], trees, {"blend": blend}, tmp_path / "c.npz",
+                  tmp_path / combined.BOOSTING_FILE.name)
+    return tmp_path / "c.npz"
+
+
+def test_process_predicts_every_held_out_trial_even_when_a_session_fails(tmp_path, monkeypatch):
+    data, out = tmp_path / "data", tmp_path / "out"
+    data.mkdir()
+    labels_table().to_csv(data / "labels_train.csv", index=False)
+
+    def session(data_dir, pid, day, labels, settings):
+        if pid == "P003":
+            raise OSError("no recording")
+        return fake_session(data_dir, pid, day, labels, settings)
+
+    def no_windows(*args):
+        raise ValueError("the heart or the EEG of the session cannot be used")
+
+    monkeypatch.setattr(predict, "extract_session", session)
+    monkeypatch.setattr(predict, "peripheral_session", fake_periph)
+    monkeypatch.setattr(predict.fusion, "session_of", no_windows)
+    monkeypatch.setattr(predict, "load_encoders", lambda out_dir: None)
+    monkeypatch.setattr(predict, "source_of", lambda *a: "PREPROCESSED")
+    predict.process(data, out, model_file=combined_file(tmp_path))
+    p = pd.read_csv(out / "predictions.csv")
+    assert len(p) == 9 and set(p.participant_id) == {"P002", "P003"}
+    p3 = p[p.participant_id == "P003"]
+    assert (p3.p_high_arousal == 0.5).all() and (p3.n_signals == 0).all() and (p3.model == "none").all()
+    for day in (1, 2):                                # only the first trial has every measure
+        assert list(p[(p.participant_id == "P002") & (p.day == day)].model) == ["combined", "none", "none"]
+    summary = json.loads((out / "predictions_summary.json").read_text(encoding="utf-8"))
+    assert summary["n_trials"] == 9 and summary["failed_sessions"] == ["P003_day-1"]
+    assert summary["windows_failed_sessions"] == ["P002_day-1", "P002_day-2"] and summary["encoders_available"] is False
+    assert "P003_day-1" in (out / "failed.tsv").read_text(encoding="utf-8")
+
+
+def test_process_without_any_held_out_session_writes_an_empty_table(tmp_path):
+    predict.process(tmp_path, tmp_path / "out", model_file=combined_file(tmp_path))   # no labels_train.csv
+    assert pd.read_csv(tmp_path / "out" / "predictions.csv").empty

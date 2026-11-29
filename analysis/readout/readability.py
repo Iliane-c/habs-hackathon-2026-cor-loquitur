@@ -275,9 +275,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     results = {"exploratory": True, "confirmation": res,
                "age_gender": exploratory(mean_rho, pd.read_csv(a.participants))}
     if a.replication_seeds:
-        import negatives
+        import pretrain
         fx, bx = (stack.load(f) for f in a.replication_seeds.split(","))
-        tx, sx = negatives.labelled_extra(a.extra, a.split, a.participants)
+        tx, sx = pretrain.labelled_extra(a.extra, a.split, a.participants)
         y_x, who_x, hand_x = stack.scored_measures(tx, sx)
         r0 = next(iter(fx.values()))
         assert np.array_equal(r0["x_y"], y_x) and np.array_equal(r0["x_who"], who_x), "not the exploration trials"

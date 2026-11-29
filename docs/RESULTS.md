@@ -51,7 +51,7 @@ Bayes factors (BF01, smaller = more in favour of the effect):
 Size of the H1 effect: +0.0107 exponent units per standard deviation of person-centred arousal,
 CI [+0.0030 ; +0.0184]. It is a small effect.
 
-Power and type S and M errors (Gelman and Carlin, `analysis/hypotheses/multiplicity.py`):
+Power and type S and M errors (Gelman and Carlin, `analysis/hypotheses/multiplicity.py`, git tag `archive-2026-11-29`):
 
 | | Assumed true effect | Power | Expected exaggeration | Interpretation |
 |---|---|---|---| --- |
@@ -155,7 +155,7 @@ Breathing does not follow arousal within people (rate +0.026 [−0.012 ; +0.064]
 
 Key points:
 - The brain predicts the heart a little, beyond the video, but most of it goes through muscle.
-- The HEP and the SDG model show nothing.
+- The HEP and the SDG model show nothing (their extraction: git tag `archive-2026-11-29-extraction`).
 
 **Does the brain–heart co-movement carry the person's part?** (`analysis/hypotheses/coupling_personal.py`,
 rule written before the computation on 25/11). H3 trials (13,940, 229 people). Per person: exponent e and
@@ -203,14 +203,14 @@ permutation null.
 Balanced accuracy on the same 10,247 trials (215 people), folds of whole people; two values separated by
 "/": seeds 1 to 5, then seeds 6 to 10. The details of the first 44 changes tested, each with its rule
 written before the computation, are in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (in French);
-their code in `analysis/archive/analysis/stack_variants.py`.
+their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag `archive-2026-11-28`).
 
 ### 8.1 How the delivered model was built
 
 | Step | Date | Balanced accuracy | Why delivered |
 |---|---|---|---|
 | Multimodal (brain, heart, breathing, skin) | 12/11 | 0.536 [0.526 ; 0.546] | |
-| Two signals (heart and skin): the fallback | 13/11 | 0.526 [0.516 ; 0.536] | backup model |
+| Two signals (heart and skin): the fallback | 13/11 | 0.526 [0.516 ; 0.536] | backup model until 29/11 (git tag `archive-2026-11-29-fallbacks`) |
 | Alignment on more recordings, mean of five seeds | 13/11 | 0.554 | rule met (+0.012 then +0.009) |
 | Mean with the regression on the measures, rating order | 14/11 | 0.559 [0.549 ; 0.569] | team decision |
 | Combined model: four models of different kinds, including the body read by pre-trained encoders, then recentring per session | 19/11 | 0.561 [0.550 ; 0.571] | rule met on both series (+0.008 and +0.010) |
@@ -218,12 +218,13 @@ their code in `analysis/archive/analysis/stack_variants.py`.
 | Fifth member, predictive (JEPA-inspired) | 24/11 | difference +0.001 / +0.000 | author's decision |
 | Without eye data, four members | 25/11 | 0.570 / 0.572 | organisers' request |
 | Five members, without the eyes | 25/11 | 0.567 / 0.565 | without the eyes, the predictive member lowers the score: −0.003 [−0.008 ; +0.002] / −0.007 [−0.012 ; −0.002] |
-| **Delivered: the predictive member reads the body 6 s after the brain, fusion C chosen** | 27/11 | **0.571 / 0.569** (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
+| The predictive member reads the body 6 s after the brain, fusion C chosen | 27/11 | 0.571 / 0.569 (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
+| **Delivered: the muscle seen in the EEG among the measures** | 28/11 | **0.572 / 0.572** | author's decision, no rule met (8.2, test 54) |
 
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.
 
-### 8.2 The 53 changes tested
+### 8.2 The 57 changes tested
 
 Three meet their rule: alignment on more recordings (+0.012 [+0.001 ; +0.023]), the mean of five seeds
 (+0.009 [+0.004 ; +0.014]) and the combined model. The pre-trained body alone met it once against a
@@ -240,6 +241,10 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
 | Predictive, 27/11 (tests 45 to 49) | body read 2, 4, 5, 6 or 8 s after the brain; VICReg and SIGReg regularisers; one lag per modality (withdrawn before any result) | nothing; at 6 s, the predictive member gains +0.007 / +0.008 but the model does not: five minus four +0.001 [−0.005 ; +0.007] / −0.003 [−0.008 ; +0.002]; delivered by decision |
 | Fusion, 27/11 (tests 50 to 52) | body read 6 s later; regression C chosen by inner validation; regression without the brain | nothing: 6 s +0.003 / −0.002; C chosen +0.002 [−0.000 ; +0.004] / −0.001 [−0.003 ; +0.001], delivered by decision; without the brain −0.006 / **−0.009 [−0.017 ; −0.002]**: the brain helps in the fusion |
 | Members, 27/11 (test 53) | each member removed in turn (99 % intervals) | none shown useful or harmful; the body helps most (+0.006 / +0.007), logistic and boosting slightly negative, each redundant with the other |
+| Muscle, 28/11 (test 54, `analysis/experiments/emg_member.py` (git tag `archive-2026-11-29`)) | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, three regions) among the measures of `logistic` and `boosting` | rule not met: +0.001 [−0.003 ; +0.005] / +0.003 [−0.001 ; +0.008]; it adds neither to the clip's part (−0.001 [−0.023 ; +0.023]) nor to the person's part (+0.005 [−0.014 ; +0.024]); delivered by decision |
+| Coupling, 28/11 (test 55, `analysis/experiments/coupling_member.py` (git tag `archive-2026-11-29`)) | the brain–body agreement of each trial in the alignment (cosine of each signal's embedding with the sum of the three others) among the measures of `logistic` and `boosting` | rule not met, sign unstable: −0.002 [−0.006 ; +0.003] / +0.002 [−0.003 ; +0.006]; neither part of the rating (clip −0.001 [−0.026 ; +0.024], person −0.004 [−0.022 ; +0.016]); not delivered |
+| Consensus teacher, 28/11 (test 56, `analysis/experiments/consensus_teacher.py` (git tag `archive-2026-11-29`)) | the five heads fitted on soft targets, 0.5 × the hard target + 0.5 × sigmoid of the video's consensus among the other training participants (training only; the video is never an input) | rule not met, both negative: −0.003 [−0.008 ; +0.003] / −0.002 [−0.009 ; +0.004]; the candidate reads the clip's part (0.203) and the person's part (0.035) as the reference does (0.199, 0.037); not delivered |
+| Riemannian EEG, 29/11 (test 57, `analysis/experiments/eeg_cov.py`, `analysis/experiments/riemann_member.py`, git tag `archive-2026-11-29`) | a sixth member: logistic regression on the 19 × 19 EEG covariances during the video (4-13 and 13-30 Hz) in tangent space, re-centred on each participant's own log-Euclidean mean (380 values; raw EEG downloaded again, every scored trial covered) | rule not met: −0.002 [−0.008 ; +0.005] / 0.000 [−0.007 ; +0.007]; the member alone reaches 0.515 / 0.514; not delivered |
 
 ### 8.3 What these tests teach
 
@@ -308,7 +313,9 @@ stimulus module) or among the other confirmation participants (`components.py`),
 10,247 trials. Q3, re-run as registered, gives back the slopes of the stimulus module to the third
 decimal. Passed through the same regression, the model's probability follows the clip's part
 (+0.19 [+0.15 ; +0.23] standard deviation per rating point) five times more than the person's part
-(+0.04 [+0.02 ; +0.05]); no signal follows the person's part.
+(+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 28 November
+(`analysis/reproduce/delivered_figures.py`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
++0.04 [+0.02 ; +0.06].
 
 Sources of the external encoders: HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328;
 weights `Edoardo-BS/hubert-ecg-base`, CC BY-NC 4.0); Mantis (Feofanov et al. 2025, arXiv:2502.15637;

@@ -71,8 +71,8 @@ def full() -> Path:
     heading(ax, 0.3, 10.3, "1 · Inputs of one trial")
     box(ax, 0.3, 7.0, 2.9, 3.0, "Signal window\n15 s: from 5 s before\nthe clip to its end\n\nEEG band power (1 Hz)\n"
         "heart (ECG)\nbreathing\nskin conductance (EDA)", "input")
-    box(ax, 0.3, 3.4, 2.9, 3.0, "19 per-trial measures\n\nskin, heart and breathing\nchanges during the clip\n"
-        "EEG 1/f exponent, offset\ntheta, alpha, beta by region\n+ place in the session", "measure")
+    box(ax, 0.3, 3.4, 2.9, 3.0, "22 per-trial measures\n\nskin, heart and breathing\nchanges during the clip\n"
+        "EEG 1/f exponent, offset\ntheta, alpha, beta, muscle\nby region\n+ place in the session", "measure")
     ax.text(0.3, 3.1, "All centred within the participant\nor the session. Never read: the\nperson's ratings, eye data, video.",
             fontsize=13, color=GREY, va="top", linespacing=1.4)
 
@@ -131,18 +131,18 @@ def full() -> Path:
             prev_y = steps[i - 1][1]
             arrow(ax, (15.25, prev_y), (15.25, y + hh))
 
-    # 4. fallbacks
-    heading(ax, 3.8, 1.75, "4 · Fallbacks, so that every trial gets an answer", size=12)
-    fallbacks = ["combined model\n(above)", "earlier multimodal model\nfusion_model.npz",
-                 "two-signal model\nheart + skin", "0.5\nno signal at all"]
+    # 4. when something is missing
+    heading(ax, 3.8, 1.75, "4 · When something is missing, the mean of the models a trial has", size=12)
+    fallbacks = ["the five models\n(above)", "no encoder weights:\nwithout body",
+                 "no window:\nlogistic + boosting", "0.5\nnone of the five"]
     xs, fw = [3.8, 7.25, 10.7, 14.15], 2.55
     for i, (text, x) in enumerate(zip(fallbacks, xs)):
         box(ax, x, 0.55, fw, 0.95, text, "out" if i == 0 else "fallback", size=10)
         if i:
             arrow(ax, (xs[i - 1] + fw, 1.025), (x, 1.025), GREY)
-            ax.text((xs[i - 1] + fw + x) / 2, 1.12, "fails", fontsize=12, color=GREY, ha="center")
+            ax.text((xs[i - 1] + fw + x) / 2, 1.12, "missing", fontsize=12, color=GREY, ha="center")
     ax.text(0.3, 1.5, "Training: 240 confirmation\nparticipants, 14,849 rated trials.\nOn people never seen:\n"
-            "balanced accuracy 0.571 / 0.569\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
+            "balanced accuracy 0.572 / 0.572\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
             linespacing=1.4)
     ax.text(3.8, 0.3, NOTE, fontsize=12, color=GREY, va="top")
     return save(fig, "architecture.png")
@@ -152,7 +152,7 @@ def compact() -> Path:
     fig, ax = canvas(11, 4.6)
     heading(ax, 0.2, 4.2, "Inputs", 11)
     box(ax, 0.2, 2.35, 2.2, 1.6, "15 s signal window\nEEG, heart, breathing,\nskin conductance", "input", 9.5)
-    box(ax, 0.2, 0.4, 2.2, 1.6, "19 per-trial measures\n(body changes, EEG\nrhythms, place in session)", "measure", 9.5)
+    box(ax, 0.2, 0.4, 2.2, 1.6, "22 per-trial measures\n(body changes, EEG\nrhythms, muscle, place)", "measure", 9.5)
 
     heading(ax, 3.0, 4.2, "Five members", 11)
     members = [("fusion (inspired by CLIP)*:\nsignals aligned by contrastive learning", "embed"),

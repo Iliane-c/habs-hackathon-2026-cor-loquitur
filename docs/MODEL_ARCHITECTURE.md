@@ -98,16 +98,16 @@ the same measures, which makes them partly redundant.
 
 The result is `p_high_arousal`, written to `predictions.csv`.
 
-## 4 · Fallbacks
+## 4 · When something is missing
 
-So that every trial gets an answer, `model/predict.py` goes down a chain of fallbacks and records in the
-`model` column which one answered:
+A trial gets the mean of the models it has (`combined` in the `model` column):
 
-1. **`combined`**, the model described above;
-2. if torch is missing, if the pre-trained weights cannot be downloaded, or if the session is unreadable
-   for it: **`fusion_measures`** or **`fusion`**, the earlier multimodal model (`model/fusion_model.npz`);
-3. **`heart_eda`**, a two-signal model, heart and skin (`model/arousal_model.json`);
-4. **`none`**: 0.5 when the trial has no signal.
+1. if torch is missing or the pre-trained weights cannot be downloaded, `body` is left out of every trial;
+2. if a session's windows cannot be read, its trials keep `logistic` and `boosting` on their measures;
+3. a trial with none of the five gets 0.5 (**`none`**).
+
+The fallback models used before 29 November 2026 (the earlier multimodal model and a two-signal model,
+heart and skin) are at the git tag `archive-2026-11-29-fallbacks`.
 
 ## Training
 
@@ -127,7 +127,7 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model** (seeds 1 to 5 / 6 to 10) | **0.571 / 0.569** |
+| **Delivered model** (seeds 1 to 5 / 6 to 10) | **0.572 / 0.572** |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 
@@ -138,10 +138,10 @@ little of the person's own part (0.06). The details are in the notebook
 ## How the architecture was chosen
 
 Each change was tested with a rule written before the computation: the gain had to be positive, with an
-interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 53 changes tested, three met
+interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 57 changes tested, three met
 the rule: alignment on more recordings, the mean of five seeds, and the combined model. The other elements
 of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
-the predictive member, the 6 s lag, the choice of C) were delivered by the author's decision, without showing a
+the predictive member, the 6 s lag, the choice of C, the muscle among the measures) were delivered by the author's decision, without showing a
 gain: their intervals contain zero. They are listed with their differences in `model/MODEL_CARD.md`, and
 all tests in section 8 of [`docs/RESULTS.md`](RESULTS.md).
 
@@ -154,7 +154,7 @@ all tests in section 8 of [`docs/RESULTS.md`](RESULTS.md).
 | Fusion encoders (prediction in numpy, without torch) | `model/fusion.py` |
 | Pre-trained body encoders | `model/body.py`, `model/third_party/mantis` |
 | Combination, smoothing, recentring | `model/combined.py` |
-| Training and successive decisions | `model/train_combined.py`, `model/reweight_combined.py` |
+| Training, every decision in one pass | `model/train_combined.py` |
 | Model files | `model/combined_model.npz`, `model/combined_boosting.pkl` |
 
 ## References

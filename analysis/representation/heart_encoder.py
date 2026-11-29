@@ -1,14 +1,7 @@
-"""A pre-trained encoder of the electrocardiogram in place of our heart encoder. EXPLORATORY.
+"""The frozen pre-trained encoder of the electrocardiogram in the body member: HuBERT-ECG.
 
     python analysis/representation/heart_raw.py --split analysis/config/split_v1.json --out out/ecg
-    python analysis/representation/heart_encoder.py embed --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
-    python analysis/representation/pretrain_seeds.py ... --heart-encoder out/ecg_emb --out out/confirmation/pretrain_seeds_hubert.json
-    python analysis/representation/heart_encoder.py compare --base out/confirmation/pretrain_seeds
-        --with out/confirmation/pretrain_seeds_hubert --out out/confirmation/variant_hubert.json
-
-Run after the one-shot confirmatory analysis: every number here is exploratory. This is the last
-change of analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md that had not been tried: an encoder trained on many
-electrocardiograms, kept frozen, instead of an encoder of the heart rate trained on our data alone.
+    python analysis/representation/heart_encoder.py --ecg out/ecg --weights out/hubert_ecg --out out/ecg_emb
 
 The encoder is HuBERT-ECG base (Coppola et al. 2024, medRxiv, doi:10.1101/2024.11.14.24317328;
 weights `Edoardo-BS/hubert-ecg-base` on Hugging Face, CC BY-NC 4.0: non-commercial, never
@@ -16,27 +9,15 @@ committed, cited at every use). Its weights are read into the HuBERT model of `t
 no code of the authors is run.
 
 What it reads. It was trained on clinical recordings of 12 leads, 5 s at 100 Hz, the leads one
-after the other in one sequence (public code of the authors: 500 Hz decimated to 100 Hz, the first
-5 s, the leads flattened). We have one lead. A segment of 5 s of our lead is given alone, as a
-sequence of 500 samples: what the encoder saw at the start of each of its sequences. The band-pass
-(BAND) and the scaling of each segment to [-1, 1] are those we read in the paper; the public code
-does not show them, so they are an assumption.
+after the other in one sequence. We have one lead: a segment of 5 s of our lead is given alone, as a
+sequence of 500 samples. The band-pass (BAND) and the scaling of each segment to [-1, 1] are those we
+read in the paper; the public code does not show them, so they are an assumption.
 
-`embed`: for every session and every second t, the mean over time of the last layer for the
-segment t .. t + 5 s (768 values), written to `<out>/<session>.npy`.
-In the model: the heart window of a trial (-5 s to +10 s) becomes the three segments that cover it,
-768 channels x 3 steps, each channel z-scored within the session as the other inputs are. A small
-trainable encoder (the one of the brain: three convolutions) maps it to the shared space; the
-pre-trained encoder is never trained. Only `fusion_pre` is run: same seeds (1 to 5), same groups of
-participants, same brain, respiration and skin, same epochs, same regression, same scored trials.
-A trial whose session has no trace keeps a heart window of zeros, so the scored trials do not change.
-
-Only this setting is tried: one encoder, its last layer, the mean over time, written here before
-any run.
-Rule, written before the runs, the same as analysis/representation/variants.py: the change is delivered only if
-the ensemble with it minus the ensemble without it is positive and its interval excludes zero
-(participants resampled). It is the fourth change of the alignment tested this way.
-The output of `compare` holds no value of a single participant or session.
+For every session and every second t, the mean over time of the last layer for the segment
+t .. t + 5 s (768 values) is written to `<out>/<session>.npy`. In the model, the heart window of a trial
+(-5 s to +10 s) becomes the three segments that cover it, 768 channels x 3 steps, each channel z-scored
+within the session; a small trainable encoder maps it to the shared space, and the pre-trained encoder
+is never trained.
 """
 import argparse
 import json
@@ -53,8 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 sys.path.insert(0, str(ROOT))
-import confirm  # noqa: E402
-from inputs import MODALITIES, POST, PRE, trial_windows  # noqa: E402
+from inputs import POST, PRE  # noqa: E402
 
 FS = 100                        # Hz, what the encoder reads
 SEGMENT = 5                     # s, what the encoder reads
@@ -145,54 +125,26 @@ def trial_heart(trials: pd.DataFrame, sessions: list[dict]) -> tuple[np.ndarray,
     return win, has
 
 
-def dense_with(s: dict, step: int = STEP) -> dict[str, torch.Tensor]:
-    """pretrain.dense_windows with the heart of the pre-trained encoder; a window without a trace is left out."""
-    starts = np.arange(PRE, len(s["clean"]) - POST + 2, step)
-    win, ok = trial_windows(s, starts)
-    win["heart"], has = heart_windows(s, starts)
-    return {m: torch.from_numpy(win[m][ok & has]) for m in MODALITIES}
-
-
-def compare(base: dict[int, dict], changed: dict[int, dict], n_boot: int = 2000, seed: int = 0) -> dict:
-    from variants import compare as rule
-    return rule(base, changed, "heart_encoder", n_boot, seed)
-
-
 def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    sub = p.add_subparsers(dest="command", required=True)
-    e = sub.add_parser("embed")
-    e.add_argument("--ecg", required=True, help="folder of analysis/representation/heart_raw.py")
-    e.add_argument("--weights", required=True, help="folder with config.json and model.safetensors")
-    e.add_argument("--out", required=True)
-    c = sub.add_parser("compare")
-    c.add_argument("--base", required=True, help="folder of the seed files of the delivered alignment")
-    c.add_argument("--with", dest="changed", required=True, help="folder of the seed files with the change")
-    c.add_argument("--out", required=True)
+    p.add_argument("--ecg", required=True, help="folder of analysis/representation/heart_raw.py")
+    p.add_argument("--weights", required=True, help="folder with config.json and model.safetensors")
+    p.add_argument("--out", required=True)
     a = p.parse_args(argv)
-    if a.command == "embed":
-        from align import DEVICE
-        out = Path(a.out)
-        out.mkdir(parents=True, exist_ok=True)
-        todo = [f for f in sorted(Path(a.ecg).glob("*.npz")) if not (out / f"{f.stem}.npy").exists()]
-        print(f"{len(todo)} session(s) to embed", flush=True)
-        model = load_model(a.weights).to(DEVICE) if todo else None
-        for f in todo:
-            with np.load(f) as z:
-                emb = embed_trace(model, prepare(z["ecg"], int(z["fs"])), DEVICE)
-            tmp = out / f"{f.stem}.npy.tmp"
-            with open(tmp, "wb") as h:
-                np.save(h, emb)
-            tmp.replace(out / f"{f.stem}.npy")
-        print(f"embeddings in {out}")
-        return
-    from longer import load
-    results = {"code_version": confirm.code_version(), "status": "complete", "exploratory": True,
-               "settings": {"encoder": "HuBERT-ECG base (Edoardo-BS/hubert-ecg-base, CC BY-NC 4.0)", "fs": FS,
-                            "segment_s": SEGMENT, "band_hz": list(BAND), "layer": "last", "pooling": "mean over time"},
-               **compare(load(a.base), load(a.changed))}
-    Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
-    print(f"wrote {a.out}")
+    from align import DEVICE
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [f for f in sorted(Path(a.ecg).glob("*.npz")) if not (out / f"{f.stem}.npy").exists()]
+    print(f"{len(todo)} session(s) to embed", flush=True)
+    model = load_model(a.weights).to(DEVICE) if todo else None
+    for f in todo:
+        with np.load(f) as z:
+            emb = embed_trace(model, prepare(z["ecg"], int(z["fs"])), DEVICE)
+        tmp = out / f"{f.stem}.npy.tmp"
+        with open(tmp, "wb") as h:
+            np.save(h, emb)
+        tmp.replace(out / f"{f.stem}.npy")
+    print(f"embeddings in {out}")
 
 
 if __name__ == "__main__":

@@ -1,25 +1,29 @@
-"""Train the combined model (model/combined.py) on the training participants. Needs torch and a GPU.
+"""Train the delivered combined model (model/combined.py) in one pass. Needs torch and a GPU (several hours).
 
     python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json
         --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg
         --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
 
-Decision of 19 November 2026: the combined candidate of analysis/representation/stack.py met its rule, written before
-its run (combined minus the delivered blend positive with an interval excluding zero on seeds 1 to 5 AND
-on seeds 6 to 10). The script refuses to run unless both result files say so.
-
-It is trained as it was tested, now on every training participant of the confirmation set:
-  fusion   five members (seeds 1 to 5), aligned on the windows taken every 5 s through the recordings
-           of the training participants and of the exploration participants (no rating read), then the
-           two-class regression on the embeddings of the rated trials (fusion_pre of analysis/representation/pretrain.py);
-  body     the same with the heart read by HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328,
-           CC BY-NC 4.0) and the respiration and the skin by Mantis (Feofanov et al. 2025, arXiv:2502.15637,
-           Apache-2.0), both frozen, and the negatives from every session except the same video;
-  logistic the regression on the 24 per-trial measures (model/model.fit), as `blend` of the delivered file;
-  boosting gradient-boosted trees on the same measures, centred within the participant (analysis/measures/decode.py).
-The expected performance stored is that of analysis/representation/stack.py on seeds 1 to 5 (cross-validated). No
-dress rehearsal is run: the combined model was scored on participants left out of training only by
-that cross-validation. The weights of the pre-trained encoders are not in the files.
+The combined model met its rule on 19 November 2026 (analysis/representation/stack.py --session-shift:
+combined minus the blend delivered before positive with an interval excluding zero on seeds 1 to 5 AND on
+seeds 6 to 10); the script refuses to run unless both result files say so. It applies, on every training
+participant of the confirmation set, the recipe as delivered on 28 November:
+  fusion   five encoders (seeds 1 to 5) aligned on windows taken every 5 s through the recordings of the
+           training and exploration participants (no rating read); the regression reads the peak-end
+           summary of the trial's window and of the windows moved by +2 and +4 s, its C chosen by an inner
+           cross-validation over C_GRID (27 Nov);
+  body     the same, the heart read by HuBERT-ECG (Coppola et al. 2024, CC BY-NC 4.0) and the breathing and
+           the skin by Mantis (Feofanov et al. 2025, Apache-2.0), both frozen, negatives from every session
+           except the same video; C = 1;
+  jepa     five encoders trained by analysis/representation/jepa.py (160 epochs) on the same recordings, the
+           body read JEPA_LAG s after the brain (24 and 27 Nov); the regression reads the trial's own window;
+  logistic and boosting on the per-trial measures without the eye data (25 Nov), plus `place` (21 Nov) and
+           the muscle seen in the EEG (EMG, 28 Nov).
+Every regression and the boosting weigh a trial by |rating - median of the participant's ratings|, scaled
+to a mean of 1 (20 Nov). Each change after the rule was a decision of the author, no rule met; its test is
+in docs/RESULTS.md and in model/MODEL_CARD.md. The model of 28 November was built by these steps applied
+one after the other (model/reweight_combined.py, git tag archive-2026-11-29). The weights of the pre-trained
+encoders are not in the files; no participant data.
 """
 import argparse
 import datetime
@@ -28,25 +32,151 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+import numpy as np
+import pandas as pd
+import torch
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 import decode  # noqa: E402
-from align import DEVICE, load_session  # noqa: E402
+from align import DEVICE, EPOCHS, load_session  # noqa: E402
 from model import combined  # noqa: E402
-from model import model as two_signals  # noqa: E402
-from model.train_fusion import MEASURES, fit  # noqa: E402
-from fusion import all_windows  # noqa: E402
-from pretrain import dense_windows, load_extra  # noqa: E402
+from model import fusion as delivered  # noqa: E402
+from fusion import all_windows, train_encoders  # noqa: E402
+from inputs import MODALITIES  # noqa: E402
 
+MEASURES = decode.SETS["all"]
 SEEDS = (1, 2, 3, 4, 5)
+HEAD = ("scaler_mean", "scaler_scale", "coef", "intercept")
+EMG = ("emg_frontal_video", "emg_central_video", "emg_posterior_video")
+FEATURES = [*MEASURES, combined.PLACE, *EMG]
+JEPA_EPOCHS, JEPA_LAG = 160, 6
+C_GRID, C_INNER = (0.1, 0.3, 1.0, 3.0, 10.0), 3
 
 
-def boosting_fit(trials, features: Sequence[str] = MEASURES):
-    data = decode.centre(trials.dropna(subset=[*features, "y"]).reset_index(drop=True), list(features))
-    return decode._model("boosting").fit(data[list(features)].to_numpy(float), data.y.to_numpy(float))
+def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCHS, seed: int = 0,
+        align: list[dict] | None = None, cross_session: bool = False) -> tuple[dict, dict]:
+    """Encoder weights (analysis/representation/fusion.train_encoders, no rating read) and the two-class
+    regression on the embeddings of the rated trials, centred within each participant.
+
+    `align`: the windows of the alignment, one dict per session; by default the usable trial windows.
+    `cross_session`: the negatives come from every session of the batch except the same video (each dict of
+    `align` then holds `v`).
+    """
+    torch.set_num_threads(4)
+    torch.manual_seed(seed)
+    sess = trials.session.to_numpy()
+    data = align if align is not None else [{m: torch.from_numpy(win[m][usable & (sess == s)]) for m in MODALITIES}
+                                            for s in pd.unique(sess[usable])]
+    enc = train_encoders(data, epochs, np.random.default_rng(seed), **({"cross_session": True} if cross_session else {}))
+    weights = {f"{m}.{k}": v.numpy() for m, e in enc.items() for k, v in e.state_dict().items()}
+    e = pd.DataFrame(delivered.embed(weights, {m: win[m][usable] for m in MODALITIES}))
+    e["participant_id"] = trials.participant_id.to_numpy()[usable]
+    cols = [c for c in e if c != "participant_id"]
+    rated = trials.y.notna().to_numpy()[usable]
+    x, y = decode.centre(e, cols)[cols].to_numpy(float)[rated], trials.y.to_numpy(float)[usable][rated]
+    scaler = StandardScaler().fit(x)
+    lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y)
+    return weights, {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
+                     "intercept": float(lr.intercept_[0])}
+
+
+def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
+    """|rating - median of the participant|, scaled to a mean of 1 (ones if all are 0)."""
+    w = np.zeros(len(rating))
+    for p in pd.unique(who):
+        m = who == p
+        w[m] = np.abs(rating[m] - np.median(rating[m]))
+    return w / w.mean() if w.mean() > 0 else np.ones(len(rating))
+
+
+def head(x: np.ndarray, y: np.ndarray, w: np.ndarray, c: float = 1.0) -> dict:
+    scaler = StandardScaler().fit(x)
+    lr = LogisticRegression(C=c, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y, sample_weight=w)
+    return {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
+            "intercept": float(lr.intercept_[0])}
+
+
+def choose_c(x: np.ndarray, y: np.ndarray, rating: np.ndarray, who: np.ndarray, seed: int = 0) -> float:
+    """The C of C_GRID with the best balanced accuracy over C_INNER folds of whole participants, the weights
+    recomputed on each inner training part; 1 on a tie."""
+    people = np.unique(who)
+    group = dict(zip(people, np.random.default_rng(seed).permutation(len(people)) % C_INNER))
+    g = np.array([group[p] for p in who])
+    acc = {}
+    for c in C_GRID:
+        hit = np.zeros(len(y), bool)
+        for k in range(C_INNER):
+            tr, te = g != k, g == k
+            h = head(x[tr], y[tr], weights_of(rating[tr], who[tr]), c)
+            z = (x[te] - h["scaler_mean"]) / h["scaler_scale"] @ h["coef"] + h["intercept"]
+            hit[te] = (z > 0) == (y[te] == 1)
+        acc[c] = 0.5 * (hit[y == 1].mean() + hit[y == 0].mean())
+    return 1.0 if acc[1.0] == max(acc.values()) else max(acc, key=acc.get)
+
+
+def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarray,
+                 moved: list[dict] | None = None, tune_c: bool = False) -> tuple[dict, dict]:
+    """The encoder of a member unchanged, its regression fitted on the weighted rated trials; with `moved`,
+    on the peak-end summary of the trial's window and of these (model/fusion.peak_end)."""
+    enc = {k: v for k, v in member.items() if k not in HEAD}
+    own = {m: win[m][usable] for m in MODALITIES}
+    e = pd.DataFrame(delivered.embed(enc, own) if moved is None else
+                     delivered.peak_end(enc, [own, *[{m: v[m][usable] for m in MODALITIES} for v in moved]]))
+    e["participant_id"] = trials.participant_id.to_numpy()[usable]
+    cols = [c for c in e if c != "participant_id"]
+    rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
+    x = decode.centre(e, cols)[cols].to_numpy(float)[rated]
+    y = trials.y.to_numpy(float)[usable][rated]
+    rating, who = trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated]
+    w = weights_of(rating, who)
+    if not tune_c:
+        return enc, head(x, y, w)
+    c = choose_c(x, y, rating, who)
+    return enc, {**head(x, y, w, c), "c": c}
+
+
+def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of=None) -> list[dict]:
+    """The windows of the trials moved by fusion.PEAK_END_SHIFTS, an unusable one replaced by the trial's own
+    (`win`); with `body_of` (body_encoders.trial_body), the body windows of the moved trials too."""
+    out = []
+    for d in delivered.PEAK_END_SHIFTS:
+        moved = trials.assign(onset=trials.onset + d)
+        _, w, ok = all_windows(moved, sessions)
+        if body_of is not None:
+            w = {**w, **body_of(moved, sessions, w)[0]}
+        out.append({m: np.where(ok.reshape(-1, *[1] * (v.ndim - 1)), w[m], v) for m, v in win.items()})
+    return out
+
+
+def jepa_members(trials, sessions, extra, win, usable) -> tuple[list, list]:
+    """Five JEPA members reading the body JEPA_LAG s after the brain, in training and in their regression."""
+    import torch
+    import jepa
+    from inputs import lagged, lagged_windows
+    from pretrain import dense_windows
+    win = {m: v.copy() for m, v in win.items()}
+    by_session = {s["session"]: s for s in sessions}
+    for name, tr in trials.groupby("session", sort=False):
+        w, _ = lagged_windows(by_session[name], tr.onset.to_numpy(float), JEPA_LAG)
+        for m in win:
+            win[m][tr.index.to_numpy()] = w[m]
+    align = [dense_windows(lagged(s, JEPA_LAG)) for s in [*sessions, *extra]]
+    members = []
+    for k in SEEDS:
+        torch.manual_seed(k)
+        enc = jepa.train_jepa(align, JEPA_EPOCHS, np.random.default_rng(k))
+        weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
+        members.append(refit_member(weights, trials, win, usable))
+        print(f"jepa member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+    spread = jepa.COLLAPSE[-len(SEEDS):]
+    assert not jepa.collapsed(spread), "a jepa member collapsed"
+    return members, spread
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -68,6 +198,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         raise SystemExit("the rule of analysis/representation/stack.py does not ask for the combined model")
     import body_encoders
     import heart_encoder
+    from pretrain import dense_windows, load_extra
     folder = Path(a.sessions) / "sessions"
     trials, _ = decode.prepare(a.sessions, a.split, a.participants)
     ecg_ok = confirm.session_ecg_ok(folder)
@@ -80,36 +211,57 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"{len(sessions)} sessions, {len(extra)} extra sessions", flush=True)
 
     align = [dense_windows(s) for s in [*sessions, *extra]]
-    fusion_members = []
+    encoders, lg = [], None
     for k in SEEDS:
-        fusion_members.append(fit(trials, win, usable, seed=k, align=align))
-        print(f"fusion member {k} done", flush=True)
-    del align
+        weights, lg = fit(trials, win, usable, seed=k, align=align)
+        encoders.append(weights)
+        print(f"fusion encoder {k} done", flush=True)
+    del align                                 # the windows below do not fit in memory beside it
+    moved = moved_windows(trials, sessions, win)
+    fusion_members, chosen = [], []
+    for weights in encoders:
+        enc, h = refit_member(weights, trials, win, usable, moved, tune_c=True)
+        chosen.append(h.pop("c"))
+        fusion_members.append((enc, h))
+        print(f"fusion member refitted, C = {chosen[-1]}", flush=True)
+    del moved, encoders
+
+    jepa, spread = jepa_members(trials, sessions, extra, win, usable)
 
     heart_encoder.attach(sessions, a.heart_encoder), heart_encoder.attach(extra, a.heart_encoder)
     embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
     body_encoders.attach(sessions, embed), body_encoders.attach(extra, embed)
-    body, _ = body_encoders.trial_body(trials, sessions, win)
-    body_win = {**win, **body}
+    body_win = {**win, **body_encoders.trial_body(trials, sessions, win)[0]}
     align = [body_encoders.dense_with(s, videos=True) for s in [*sessions, *extra]]
-    body_members = []
+    encoders = []
     for k in SEEDS:
-        body_members.append(fit(trials, body_win, usable, seed=k, align=align, cross_session=True))
-        print(f"body member {k} done", flush=True)
+        encoders.append(fit(trials, body_win, usable, seed=k, align=align, cross_session=True)[0])
+        print(f"body encoder {k} done", flush=True)
+    del align
+    body_moved = moved_windows(trials, sessions, body_win, body_encoders.trial_body)
+    body_members = [refit_member(weights, trials, body_win, usable, body_moved) for weights in encoders]
+    del body_moved, encoders
 
-    blend = two_signals.fit(trials, MEASURES)
-    boosting = boosting_fit(trials)
+    trials[combined.PLACE] = combined.place(trials.onset.to_numpy(float), trials.session.to_numpy())
+    data = decode.centre(trials.dropna(subset=[*FEATURES, "y", "arousal"]).reset_index(drop=True), FEATURES)
+    w = weights_of(data.arousal.to_numpy(float), data.participant_id.to_numpy())
+    x, y = data[FEATURES].to_numpy(float), data.y.to_numpy(float)
+    blend = {"features": FEATURES, **{k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in head(x, y, w).items()},
+             "n_trials": len(data), "n_participants": int(data.participant_id.nunique())}
+    boosting = decode._model("boosting").fit(x, y, sample_weight=w)
+
     r = rule[0]
-    lg = fusion_members[0][1]
+    by_author = "by the author, without a rule asking for it; test in docs/RESULTS.md"
     meta = {"model": "combined", "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
             "decision": "delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift)",
             "member_seeds": list(SEEDS), "uses_video": False,
             "target": "video rated above the participant's own median arousal",
-            "models": ["fusion", "body", "logistic", "boosting"], "then": "shift by the median of the session",
+            "models": ["fusion", "body", "logistic", "boosting", "jepa"], "then": "shift by the median of the session",
             "expected": {"balanced_accuracy": r["models"]["combined"]["balanced_accuracy"],
                          "ci": r["models"]["combined"]["ci"], "scheme": "participants", "seeds": "1 to 5",
                          "source": Path(a.rule[0]).name,
-                         "minus_reference": [x["combined_minus_reference"] for x in rule]},
+                         "minus_reference": [x["combined_minus_reference"] for x in rule],
+                         "note": "that of the combined model; the later changes were not shown to beat it"},
             "encoders": {"heart": "HuBERT-ECG base, Edoardo-BS/hubert-ecg-base (CC BY-NC 4.0), Coppola et al. 2024, "
                                   "doi:10.1101/2024.11.14.24317328",
                          "general": "Mantis-8M, paris-noah/Mantis-8M (Apache-2.0), Feofanov et al. 2025, "
@@ -118,10 +270,26 @@ def main(argv: Sequence[str] | None = None) -> None:
             "blend": blend,
             "trained_on": {"subset": "confirmation", "n_participants": lg["n_participants"], "n_trials": lg["n_trials"],
                            "n_alignment_sessions": lg["n_alignment_sessions"]},
-            "fallback": "model/fusion_model.npz, then model/arousal_model.json, then 0.5"}
-    combined.save(fusion_members, body_members, boosting, meta, Path(a.out), Path(a.boosting_out))
-    print(f"wrote {a.out} and {a.boosting_out}: expected balanced accuracy "
-          f"{100 * meta['expected']['balanced_accuracy']:.1f} %")
+            "fallback": "the mean of the models a trial has; without the pre-trained encoders, no `body`; 0.5 without any",
+            "trial_weights": {"rule": "|rating - median of the participant|, mean 1, on every regression and the "
+                                      "boosting", "decision": f"20 November 2026, {by_author}"},
+            "place": {"input": "rank of the onset in the session / (number of trials - 1), centred within the "
+                               "participant", "decision": f"21 November 2026, {by_author}"},
+            "peak_end": {"input": "mean of the maximum of the embeddings of the windows moved by 0, +2, +4 s and of "
+                                  "the +4 s one, for every fusion and body member",
+                         "shifts_s": list(delivered.PEAK_END_SHIFTS), "decision": f"22 November 2026, {by_author}"},
+            "jepa": {"input": f"embeddings of the trial's window, the body read {JEPA_LAG} s after the brain "
+                              "(inputs.lagged_windows), by encoders trained by analysis/representation/jepa.py",
+                     "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS), "lag_s": JEPA_LAG, "spread": spread,
+                     "decision": f"24 and 27 November 2026, {by_author}"},
+            "no_eye_data": {"why": "gaze and pupil are aligned neither with the other signals nor with the video "
+                                   "timestamps (announcement of the organisers, 25 November 2026)"},
+            "fusion_c": {"grid": list(C_GRID), "inner_folds": C_INNER, "chosen": chosen,
+                         "decision": f"27 November 2026, {by_author}"},
+            "emg": {"input": "mean log10 EEG power 30-45 Hz during the video, frontal, central and posterior "
+                             "regions, centred within the participant", "decision": f"28 November 2026, {by_author}"}}
+    combined.save(fusion_members, body_members, boosting, meta, Path(a.out), Path(a.boosting_out), jepa)
+    print(f"wrote {a.out} and {a.boosting_out} ({len(FEATURES)} measures)")
 
 
 if __name__ == "__main__":

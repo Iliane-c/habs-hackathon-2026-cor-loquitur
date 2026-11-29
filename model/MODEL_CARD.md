@@ -22,7 +22,7 @@ personal.
 - **Metric**: balanced accuracy computed within each participant, then averaged over participants.
 - **Output** (`out_dir/predictions.csv`, one row per trial): `participant_id, day, start_marker, video,
   p_high_arousal, high_arousal (p > 0.5), n_signals, model`. `model` names what answered:
-  `combined`, then the fallbacks `fusion_measures`, `fusion`, `heart_eda`, or `none` (0.5, no signal).
+  `combined`, or `none` (0.5) for a trial without any of its models.
 - **Entry point**: `process.py` (mode `predict`, the default), which calls `model/predict.py`.
 
 ## How it works
@@ -33,7 +33,7 @@ Five models, averaged:
 |---|---|---|
 | `fusion` | windows of EEG, heart, breathing and skin from 5 s before the video to its end, encoded by an alignment trained on the recordings (contrastive, no rating) | logistic regression on the embeddings, its strength C chosen by an inner cross-validation over whole participants, 5 seeds |
 | `body` | the same, with heart read by the frozen HuBERT-ECG and breathing and skin by the frozen Mantis | logistic regression on the embeddings, 5 seeds |
-| `logistic` | 19 per-trial measures (skin, heart and breathing changes, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region) and the place of the trial in its session | logistic regression |
+| `logistic` | 22 per-trial measures (skin, heart and breathing changes, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region, muscle seen in the EEG by region) and the place of the trial in its session | logistic regression |
 | `boosting` | the same measures | gradient-boosted trees |
 | `jepa` | the windows of `fusion` with heart, breathing and skin read 6 s after the EEG, encoded by encoders trained by joint-embedding prediction on such windows (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 
@@ -49,10 +49,11 @@ Every input is centred within the participant or the session from the recording 
 the participant is ever read. Training trials are weighted by how far their rating is from the
 participant's median.
 
-**Fallbacks**, so that every trial gets an answer: when the combined model cannot run (no torch, the
-encoder weights cannot be downloaded, a session it cannot read), the earlier multimodal model
-(`model/fusion_model.npz`) answers, then the two-signal model (heart and skin,
-`model/arousal_model.json`), then 0.5. `predictions_summary.json` counts the trials of each.
+**When something is missing**, a trial gets the mean of the models it has: without torch or the encoder
+weights (no download), `body` is left out of every trial; a session whose windows cannot be read keeps
+`logistic` and `boosting` on its measures; a trial with none of the five gets 0.5. `predictions_summary.json`
+says whether the encoders were available and lists the sessions concerned. The fallback models used
+before 29 November 2026 (the earlier multimodal model and the two-signal model) are at the git tag `archive-2026-11-29-fallbacks`.
 
 ## Training data
 
@@ -74,14 +75,15 @@ groups, and each group is predicted by models trained on the others.
 | With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
 | Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
-| Delivered now: the same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
+| The same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
+| Delivered now: the same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Fifty-three changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
-with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md`.
++0.010 over the previous model). Fifty-seven changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
+with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (git tag `archive-2026-11-28`).
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
 includes zero; the expected performance stays that of the combined model):
@@ -96,7 +98,8 @@ includes zero; the expected performance stays that of the combined model):
 | 24 Nov | fifth model `jepa` (joint-embedding prediction, 160 epochs) | +0.001 [−0.004 ; +0.006] | +0.000 [−0.005 ; +0.006] |
 | 25 Nov | the same `jepa`, kept once the eye data was withdrawn | −0.003 [−0.008 ; +0.002] | **−0.007 [−0.012 ; −0.002]** |
 | 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
-| 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
+| 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1 in the test; 1.0, 1.0, 0.3, 0.1, 0.3 in the weights retrained on 29 Nov) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
+| 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`, git tag `archive-2026-11-29`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
 
 ## What the model reads, and why it stops at 0.57
 
@@ -123,13 +126,13 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   folder under the data root (`extraction/locate.py`) and logs where it found it (`data_sources`). Recordings
   that are raw (`CURATED`) rather than cleaned would differ from what the model was trained on.
 - **Trials without signal** (outside the released recording segment) get 0.5.
-- **The encoder weights are downloaded at run time** from Hugging Face; without network access the
-  fallbacks answer.
+- **The encoder weights are downloaded at run time** from Hugging Face; without network access the model
+  runs without `body`, the most useful member.
 - **Small gains.** The decisions above were not shown to help; the real performance on new people may
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
   nor any other member is shown to help: left out one at a time, no member changes the score with an
-  interval excluding zero (`analysis/experiments/members_loo.py`); the body is the most useful (+0.006 on both series).
+  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
@@ -140,8 +143,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 The organisers announced that the gaze and pupil recordings are aligned neither with the other signals nor
 with the video timestamps, and asked teams not to use them. Five measures were removed from every model
 that read them: `pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`. The
-`logistic` and `boosting` members of the combined model and the regression on the measures of the first
-fallback (`model/fusion_model.npz`) were refitted without them (`model/reweight_combined.py --no-eyes`);
+`logistic` and `boosting` members of the combined model and the regression on the measures of the
+fallback of that time (`model/fusion_model.npz`, git tag `archive-2026-11-29-fallbacks`) were refitted without them (`model/reweight_combined.py --no-eyes`, git tag `archive-2026-11-29`);
 the embedding members never read the eyes. The trials scored in the cross-validation stay those chosen
 before the announcement, so the numbers above remain comparable.
 
@@ -154,28 +157,17 @@ habs run --data <data root> --out <out dir>                      # the held-out 
 COR_PREDICT_PIDS=P001,P002 habs run --data ./data --out ./out   # chosen participants instead
 ```
 
-Train the delivered model, in order (each script documents its inputs; the extraction is in the
-README's "Reproduce"):
+Train the delivered model (the script documents its inputs; the extraction is in
+`analysis/reproduce/README.md`):
 
 ```bash
-python -m model.train --sessions out/confirmation --split analysis/config/split_v1.json \
-    --decode out/confirmation/decode.json --out model/arousal_model.json
-python -m model.train_fusion --sessions out/confirmation --split analysis/config/split_v1.json \
-    --fusion out/confirmation/fusion.json --extra out/exploration_v2 \
-    --pretrain out/confirmation/pretrain_seeds.json --ensemble out/confirmation/ensemble.json \
-    --out model/fusion_model.npz
 python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json \
     --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg \
     --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
-python -m model.reweight_combined --sessions out/confirmation --split analysis/config/split_v1.json \
-    --heart-encoder out/ecg_emb --body-encoder out/mantis            # trial weights
-python -m model.reweight_combined ... --place                       # place in the session
-python -m model.reweight_combined ... --peak-end                    # peak-end summary
-python -m model.reweight_combined ... --jepa --extra out/exploration_v2   # fifth model jepa
-python -m model.reweight_combined ... --no-eyes out/confirmation/no_eyes.json out/confirmation/no_eyes_new.json
-python -m model.reweight_combined ... --jepa-lag 6 --extra out/exploration_v2   # jepa read 6 s later
-python -m model.reweight_combined ... --fusion-c                    # C of the fusion chosen
 ```
+
+`train_combined` applies every change of the table above in one pass (weights, place, peak-end, `jepa` read
+6 s later, no eye data, C of the fusion, EMG).
 
 ## Licences and citations
 

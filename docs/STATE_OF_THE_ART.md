@@ -114,8 +114,8 @@ delays (15 to 30 s) exceed a 10 s video.
 | Family | Measure | Direction | What it needs | On our 10 s trials? |
 |---|---|---|---|---|
 | **Across-trial coupling** (our `coupling.py`) | Out-of-sample R² of one organ predicted by the other, trial to trial | "predicts", not "causes" | One value per trial and per organ | Yes (done) |
-| **Heartbeat-evoked potential (HEP)** | EEG response averaged after each R wave | Heart → brain | Beats (already stored) and EEG | Yes: about 10 beats per trial (done, `hep.py`) |
-| **SDG model** (Candia-Rivera, Catrambone) | Heart → brain (sympathetic, vagal) and brain → heart coefficients, second by second | Both | Continuous EEG power and RR intervals | Yes, aggregating per trial, with 15 s windows that overflow the video (done, `sdg.py`) |
+| **Heartbeat-evoked potential (HEP)** | EEG response averaged after each R wave | Heart → brain | Beats (already stored) and EEG | Yes: about 10 beats per trial (done, `extraction/hep.py`, git tag `archive-2026-11-29-extraction`) |
+| **SDG model** (Candia-Rivera, Catrambone) | Heart → brain (sympathetic, vagal) and brain → heart coefficients, second by second | Both | Continuous EEG power and RR intervals | Yes, aggregating per trial, with 15 s windows that overflow the video (done, `extraction/sdg.py`, git tag `archive-2026-11-29-extraction`) |
 | **Granger causality** | Prediction gain from the other series' past | Both | Regular, long series | Limited (about 10 RR) |
 | **Transfer entropy, partial information decomposition (PID)** | Transmitted information, non-linear | Both | Long series, sensitive to length | No; possible over the session |
 | **Maximal information coefficient (MIC)** | Any dependence | None | Two series | Yes, without direction |
@@ -209,16 +209,16 @@ The four metrics chosen are coded and run (12 November 2026). Their results are 
 
 1. **Across-trial coupling** (`coupling.py`) is the base measure. The version without EMG is reported as
    the main result.
-2. **The heartbeat-evoked potential per trial** (`hep.py`), heart → brain direction: fronto-central
+2. **The heartbeat-evoked potential per trial** (`extraction/hep.py`, git tag `archive-2026-11-29-extraction`), heart → brain direction: fronto-central
    amplitude between 250 and 600 ms against rated arousal, with randomly drawn beats, the ECG's T wave and
    heart rate as controls, and EMG as a covariate.
-3. **The SDG model** (`sdg.py`), both directions: coefficients aggregated per trial, compared with the
+3. **The SDG model** (`extraction/sdg.py`, git tag `archive-2026-11-29-extraction`), both directions: coefficients aggregated per trial, compared with the
    same cardiac series shifted by at least 60 s (see 4.2). It replicates the method of Candia-Rivera 2022
    on about 250 participants, against 62.
 4. **The coupling of EEG and cardiac 1/f exponents** (`exponents.py`), per session, from one day to the
    next and per 3-minute block, never per trial.
 5. **Still to do**: the replication on FACED (Chen et al. 2023), and bringing these four measures together
-   in the article, with the count of all tests (`multiplicity.py`).
+   in the article, with the count of all tests (`multiplicity.py`, git tag `archive-2026-11-29`).
 6. **Gaps our data can fill**:
    - a replication of Borah outside DEAP, at scale;
    - the exponent and body signals in a single model;
@@ -229,7 +229,7 @@ The four metrics chosen are coded and run (12 November 2026). Their results are 
 
 From 12 to 24 November, each lead of the multimodal model was searched in the literature before being
 tested. The full text of these searches (the former parts 10 to 17, with their sources and reading level)
-is in `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` (in French); the test results are in
+is in `analysis/archive/journal/ETAT_DE_L_ART_MODELE_DETAIL.md` (in French, at the git tag `archive-2026-11-28`); the test results are in
 `docs/RESULTS.md`, section 8.
 
 | Lead | What the literature says | Result for us |
@@ -252,7 +252,7 @@ than one point cannot be read alone.
 
 Targeted search on 25/11, read from abstracts and records ("abstract" level), not full texts.
 
-**A crowd's physiology rates the clip** (`crowd.py`). The idea has precedents, under the name
+**A crowd's physiology rates the clip** (`crowd.py`, git tag `archive-2026-11-29`). The idea has precedents, under the name
 *neuroforecasting*:
 
 | Study | What it shows | What we add |
@@ -266,7 +266,7 @@ What seems new with us: the N → r curve against human ratings held apart, and 
 for one rating". These studies measure a synchrony between viewers; we average the output of a model
 trained on other people.
 
-**The brain–heart co-movement and the person's part** (`coupling_personal.py`). No study found tests
+**The brain–heart co-movement and the person's part** (`coupling_personal.py`, git tag `archive-2026-11-29`). No study found tests
 whether trial-by-trial brain–heart coupling carries a person's deviation from the consensus.
 
 - [Candia-Rivera et al. 2022, *PNAS*](https://pmc.ncbi.nlm.nih.gov/articles/PMC9173754): the heart → brain

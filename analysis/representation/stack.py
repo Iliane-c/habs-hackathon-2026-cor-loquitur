@@ -36,12 +36,8 @@ balanced accuracy, participants resampled 2000 times), and the rule says whether
 with an interval excluding zero on these seeds; a change was delivered by rule only if it was so on seeds
 1 to 5 AND on seeds 6 to 10.
 
-Every other change tested against these models (from the fifteenth to the forty-fourth test: learned
-weights, ranked ratings, more seeds, smoothing, shrunk shift, auxiliary tasks, self-training, signed
-measures, the JEPA tests, ...), each with its rule written before its run, is kept with its code in
-analysis/archive/analysis/stack_variants.py, which is this file as it stood on 25 November 2026 and gives the same
-numbers for the options kept here. Their results are summed up in docs/RESULTS.md (section 8)
-and given in full in analysis/archive/journal/RESULTATS_MODELE_DETAIL.md.
+Every other change tested against these models (tests 15 to 44), each with its rule, is in
+analysis/archive/analysis/stack_variants.py at the git tag archive-2026-11-28; results in docs/RESULTS.md.
 The output holds no value of a single participant or session.
 """
 import argparse
@@ -60,8 +56,8 @@ import confirm  # noqa: E402
 import decode  # noqa: E402
 from blend import scored_measures  # noqa: E402
 from fusion import _stats, paired_difference  # noqa: E402
-from longer import load  # noqa: E402
-from negatives import load as load_sessions  # noqa: E402
+from pretrain_seeds import load_runs as load  # noqa: E402
+from pretrain import load as load_sessions  # noqa: E402
 from pretrain_seeds import _balanced  # noqa: E402
 from threshold import shift  # noqa: E402
 
@@ -156,7 +152,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             parts = [refit(runs, emb, kind, xm, weighted, y, who, rating) for runs, emb, kind in members]
             if name == "jepa":
                 proba["jepa_member"], proba["fusion_member"] = parts[4], parts[0]
-                if keep is not None:      # the five members before the shift (analysis/experiments/members_loo.py)
+                if keep is not None:      # the five members before the shift (analysis/experiments/members_loo.py, git tag archive-2026-11-28)
                     keep["parts"] = dict(zip(("fusion", "body", "logistic", "boosting", "jepa"), parts))
             proba[name] = shift(np.mean(parts, axis=0), session)
     ids, codes = np.unique(who, return_inverse=True)
@@ -241,7 +237,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         stats = [json.loads(f.read_text()) for f in sorted(Path(a.jepa).glob("seed*.collapse.json"))]
         assert len(stats) == len(fusion), "a seed of the JEPA has no collapse statistic"
         if any(s["collapsed"] for s in stats):
-            raise SystemExit("the JEPA collapsed: rerun with --jepa-variance, once (rule of the forty-second test)")
+            raise SystemExit("the JEPA collapsed (rule of the forty-second test)")
         mine = {}
         got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
                         weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa))
