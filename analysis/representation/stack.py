@@ -5,6 +5,8 @@
         --session-shift --trial-weights --position --jepa out/confirmation/pretrain_seeds_jepa160 \
         --out out/reproduce/score.json
     # the same with the seed files *_new for seeds 6 to 10 (analysis/reproduce/model_findings.py runs both)
+    # test 58: --jepa out/confirmation/pretrain_seeds_jepa160_lag6 --flow out/confirmation/pretrain_seeds_flow160_lag6
+    #          --out out/confirmation/flow.json (flow in place of jepa, and flow as a sixth member)
 
 The cross-validation behind every score of the delivered model (model/MODEL_CARD.md). Each member is
 fitted on groups of participants and predicts the others, with the groups of the seed files of
@@ -111,9 +113,11 @@ def refit(runs: dict[int, dict], emb: bool, kind: str, xm: np.ndarray, weighted:
 
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
               seed: int = 0, session: np.ndarray | None = None, weigh_trials: bool = False,
-              position: np.ndarray | None = None, jepa: dict | None = None, keep: dict | None = None) -> dict:
+              position: np.ndarray | None = None, jepa: dict | None = None, keep: dict | None = None,
+              flow: dict | None = None) -> dict:
     """The members, the steps of the delivered model and their comparison (see the module docstring).
-    `keep`, if given, receives the probabilities of every model with y and who."""
+    `keep`, if given, receives the probabilities of every model with y and who. `flow` (with `jepa`) adds
+    `flow_instead` (the five with flow in place of jepa) and `flow_sixth` (the five and flow)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
     y, who = np.asarray(first["y"], float), first["who"]
@@ -131,15 +135,19 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         proba["combined"] = shift(proba["stack"], session)
     if jepa is not None:
         assert weigh_trials and position is not None, "the fifth member joins `position`"
+    assert flow is None or jepa is not None, "flow is compared with jepa"
     if weigh_trials:
         assert session is not None, "the trial weights are compared after the session shift"
         rating = np.asarray(first["rating"], float)
         if jepa is not None:
             xm = np.column_stack([x, position])
             cases = (("position", True, xm), ("jepa", True, xm))
-            for k in fusion:
-                assert k in jepa and np.array_equal(jepa[k]["fold"], fusion[k]["fold"]), "not the groups of --fusion"
-                assert np.array_equal(jepa[k]["y"], first["y"]) and np.array_equal(jepa[k]["who"], who), "not the same trials"
+            if flow is not None:
+                cases += (("flow_instead", True, xm), ("flow_sixth", True, xm))
+            for runs in (jepa, *([flow] if flow is not None else [])):
+                for k in fusion:
+                    assert k in runs and np.array_equal(runs[k]["fold"], fusion[k]["fold"]), "not the groups of --fusion"
+                    assert np.array_equal(runs[k]["y"], first["y"]) and np.array_equal(runs[k]["who"], who), "not the same trials"
         elif position is not None:
             cases = (("trial_weighted", True, x), ("position", True, np.column_stack([x, position])))
         else:
@@ -147,8 +155,10 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         for name, weighted, xm in cases:
             members = [(fusion, True, "logistic"), (body, True, "logistic"),
                        (fusion, False, "logistic"), (fusion, False, "boosting")]
-            if name == "jepa":
+            if name in ("jepa", "flow_sixth"):
                 members.append((jepa, True, "logistic"))
+            if name in ("flow_instead", "flow_sixth"):
+                members.append((flow, True, "logistic"))
             parts = [refit(runs, emb, kind, xm, weighted, y, who, rating) for runs, emb, kind in members]
             if name == "jepa":
                 proba["jepa_member"], proba["fusion_member"] = parts[4], parts[0]
@@ -221,6 +231,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--trial-weights", action="store_true", help="trials weighted by |rating - median|")
     p.add_argument("--position", action="store_true", help="with --trial-weights: the place of the trial in its session")
     p.add_argument("--jepa", help="with --position: seed files of pretrain_seeds.py --jepa --embeddings, the fifth member")
+    p.add_argument("--flow", help="with --jepa: seed files of pretrain_seeds.py --flow --embeddings, the candidate")
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
     y, who, hand = scored_measures(trials, sessions)
@@ -250,6 +261,25 @@ def main(argv: Sequence[str] | None = None) -> None:
                    "rule": {"text": "deliver jepa only if jepa minus position is positive and its interval "
                                     "excludes zero, on seeds 1 to 5 and again on seeds 6 to 10",
                             "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
+    if a.flow:
+        assert a.jepa, "--flow is compared with --jepa"
+        import flow as flow_module
+        stats = [json.loads(f.read_text()) for f in sorted(Path(a.flow).glob("seed*.collapse.json"))]
+        assert len(stats) == len(fusion), "a seed of the flow member has no collapse statistic"
+        if any(s["collapsed"] for s in stats):
+            raise SystemExit("the flow member collapsed")
+        mine = {}
+        got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
+                        weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa), flow=load(a.flow))
+        diffs = {c: paired_difference(y, mine["proba"][c], mine["proba"]["jepa"], who, 2000, 0)
+                 for c in ("flow_instead", "flow_sixth")}
+        results = {**results, "candidate": "flow", "flow_models": got["models"],
+                   **{f"{c}_minus_jepa": d for c, d in diffs.items()},
+                   "min_spread": min(v for s in stats for f in s["spread_per_fold"] for v in f.values()),
+                   "collapse_level": flow_module.COLLAPSE_LEVEL,
+                   "rule": {"text": "deliver flow only if the candidate minus jepa is positive and its interval "
+                                    "excludes zero on seeds 1 to 5, and positive on seeds 6 to 10",
+                            "passes_on_these_seeds": {c: bool(d["ci"][0] > 0) for c, d in diffs.items()}}}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

@@ -7,6 +7,10 @@
         --body-encoder out/mantis --cross-session --out out/confirmation/pretrain_seeds_combined_emb.json
     python analysis/representation/pretrain_seeds.py $C --embeddings --jepa --epochs 160 --jepa-lag 6
         --out out/confirmation/pretrain_seeds_jepa160_lag6.json
+    python analysis/representation/pretrain_seeds.py $C --embeddings --flow --epochs 160 --jepa-lag 6
+        --out out/confirmation/pretrain_seeds_flow160_lag6.json
+    python analysis/representation/pretrain_seeds.py $C --embeddings --flow --flow-readout --epochs 160 --jepa-lag 6
+        --out out/confirmation/pretrain_seeds_flowread160_lag6.json
 
 Every number here is exploratory (after the one-shot confirmatory analysis). Without an option, `fusion`
 and `fusion_pre` (analysis/representation/pretrain.py) are trained with each seed and compared. Rule,
@@ -18,7 +22,8 @@ With an option, `fusion_pre` is trained alone and no summary is written: --embed
 of its regression in every fold (the fusion member of analysis/representation/stack.py); --heart-encoder
 and --body-encoder give the body as the outputs of the frozen pre-trained encoders, with --cross-session
 negatives (the body member); --jepa trains the predictive member (analysis/representation/jepa.py), with
---jepa-lag its body windows read that many seconds after the brain; --labelled-extra also keeps the
+--flow trains the flow member (analysis/representation/flow.py) the same way; --jepa-lag (with either) reads
+its body windows that many seconds after the brain; --labelled-extra also keeps the
 inputs of the exploration trials; --epochs changes the length of the alignment (40 by default).
 
 One file per seed (target, participant and probabilities of the scored trials) is kept next to the
@@ -88,7 +93,8 @@ def load_runs(folder: Path) -> dict[int, dict]:
     return runs
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def options(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    """The command line, checked."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--sessions", required=True)
     p.add_argument("--extra", required=True)
@@ -102,20 +108,31 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--cross-session", action="store_true", help="with the encoders: negatives from all the sessions of the batch")
     p.add_argument("--labelled-extra", action="store_true", help="with --embeddings: keep the inputs of the exploration trials")
     p.add_argument("--jepa", action="store_true", help="with --embeddings: the predictive member (analysis/representation/jepa.py)")
-    p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa: the body read this many seconds after the brain")
+    p.add_argument("--flow", action="store_true", help="with --embeddings: the flow member (analysis/representation/flow.py)")
+    p.add_argument("--flow-readout", action="store_true", help="with --flow: logit-normal times and the velocity network read (test 59)")
+    p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa or --flow: the body read this many seconds after the brain")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     body = bool(a.heart_encoder or a.body_encoder)
     assert not body or (a.heart_encoder and a.body_encoder), "--heart-encoder and --body-encoder go together"
     assert not a.cross_session or body, "--cross-session goes with the encoders"
-    assert not a.jepa or (a.embeddings and not body), "--jepa goes with --embeddings alone"
-    assert not a.jepa_lag or a.jepa, "--jepa-lag needs --jepa"
+    assert not (a.jepa and a.flow), "--jepa and --flow are run apart"
+    assert not (a.jepa or a.flow) or (a.embeddings and not body), "--jepa and --flow go with --embeddings alone"
+    assert not a.flow_readout or a.flow, "--flow-readout needs --flow"
+    assert not a.jepa_lag or a.jepa or a.flow, "--jepa-lag needs --jepa or --flow"
     assert not a.labelled_extra or a.embeddings, "--labelled-extra needs --embeddings"
+    return a
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    a = options(argv)
+    body = bool(a.heart_encoder or a.body_encoder)
     alone = a.embeddings or body
-    trainer = None
-    if a.jepa:
-        import jepa
-        trainer = jepa.trainer()
+    trainer = member = None
+    if a.jepa or a.flow:
+        import importlib
+        member = importlib.import_module("jepa" if a.jepa else "flow")
+        trainer = member.trainer(a.flow_readout) if a.flow else member.trainer()
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
@@ -141,11 +158,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n in ("who", "x_who") else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})
             (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
-            if a.jepa:
-                stats = jepa.COLLAPSE[-pretrain.K_FOLDS:]
+            if member is not None:
+                stats = member.COLLAPSE[-pretrain.K_FOLDS:]
                 (cache / f"seed{k}.collapse.json").write_text(json.dumps(
-                    {"spread_per_fold": stats, "level": jepa.COLLAPSE_LEVEL, "collapsed": jepa.collapsed(stats)}, indent=1))
-                print(f"seed {k} collapsed: {jepa.collapsed(stats)}", flush=True)
+                    {"spread_per_fold": stats, "level": member.COLLAPSE_LEVEL, "collapsed": member.collapsed(stats)}, indent=1))
+                print(f"seed {k} collapsed: {member.collapsed(stats)}", flush=True)
             print(f"seed {k} done", flush=True)
     if alone:
         print(f"seed files in {cache}")
