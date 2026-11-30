@@ -15,6 +15,10 @@ probability DROP, so that the velocity network also learns each signal alone; an
 returned gives, after its embedding, the hidden layer of its velocity network at t = 0.5 on its own target
 embedding without noise and without condition (Chefer et al. 2026, Self-Flow: the features of the network
 at an intermediate noise level). The read-out is per modality, as fusion.embed asks.
+
+`contrast=True` (test 60, docs/ETAT_DE_L_ART_FLOW.md 2.3): the loss of the fusion member (fusion.loo_loss,
+windows of one session against each other, learned temperature) is added to the flow loss with weight 1,
+so the encoders get a direct gradient besides the one through the condition.
 """
 import copy
 import math
@@ -28,7 +32,7 @@ from torch import nn
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from align import DEVICE, DIM, SESSIONS_PER_BATCH, WINDOWS_PER_SESSION, Encoder  # noqa: E402
-from fusion import MODALITIES  # noqa: E402
+from fusion import MODALITIES, loo_loss  # noqa: E402
 from jepa import COLLAPSE_LEVEL, momentum, spread  # noqa: E402,F401
 
 TIME_FEATURES = 16
@@ -98,7 +102,7 @@ def flow_loss(z: list[torch.Tensor], target: list[torch.Tensor], vel: list[nn.Mo
 
 
 def train_flow(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.Generator,
-               readout: bool = False) -> dict[str, nn.Module]:
+               readout: bool = False, contrast: bool = False) -> dict[str, nn.Module]:
     """jepa.train_jepa with the flow-matching objective (see the module docstring)."""
     data = [d for d in data if len(d["brain"]) >= 4]
     enc = {m: Encoder(data[0][m].shape[1], 3, 1) if m == "brain" or data[0][m].shape[1] > 1 else Encoder(1, 7, 2)
@@ -108,8 +112,10 @@ def train_flow(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.
     for e in tgt.values():
         e.requires_grad_(False)
     vel = [velocity().to(DEVICE) for _ in MODALITIES]
+    log_t = nn.Parameter(torch.tensor(math.log(10.0), device=DEVICE))
     opt = torch.optim.AdamW([*(p for e in enc.values() for p in e.parameters()),
-                             *(p for v in vel for p in v.parameters())], 1e-3, weight_decay=1e-4)
+                             *(p for v in vel for p in v.parameters()), *([log_t] if contrast else [])],
+                            1e-3, weight_decay=1e-4)
     gen = torch.Generator(device=DEVICE).manual_seed(int(rng.integers(2 ** 31)))
     total, step = epochs * -(-len(data) // SESSIONS_PER_BATCH), 0
     for _ in range(epochs):
@@ -124,9 +130,14 @@ def train_flow(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.
             with torch.no_grad():
                 t = [tgt[m](x[m]) for m in MODALITIES]
             loss = flow_loss(z, t, vel, gen, *(("logit_normal", DROP) if readout else ()))
+            if contrast:
+                group = torch.cat([torch.full((len(pick),), j) for j, (_, pick) in enumerate(picks)]).to(DEVICE)
+                loss = loss + loo_loss(z, group, log_t)
             opt.zero_grad()
             loss.backward()
             opt.step()
+            with torch.no_grad():
+                log_t.clamp_(0, math.log(100.0))
             tau = momentum(step, total)
             with torch.no_grad():
                 for m in MODALITIES:
@@ -140,9 +151,9 @@ def train_flow(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.
     return enc
 
 
-def trainer(readout: bool = False):
+def trainer(readout: bool = False, contrast: bool = False):
     """The hook of pretrain.run(..., trainer=...)."""
-    return lambda data, epochs, rng: train_flow(data, epochs, rng, readout)
+    return lambda data, epochs, rng: train_flow(data, epochs, rng, readout, contrast)
 
 
 def collapsed(stats: list[dict[str, float]]) -> bool:

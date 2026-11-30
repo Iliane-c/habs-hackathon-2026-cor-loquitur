@@ -76,3 +76,13 @@ def test_pretrain_seeds_flow_readout_needs_flow():
     assert pretrain_seeds.options([*base, "--flow", "--flow-readout"]).flow_readout
     with pytest.raises((SystemExit, AssertionError)):
         pretrain_seeds.options([*base, "--flow-readout"])
+
+
+def test_contrast_adds_the_fusion_loss_and_trains():
+    enc = flow.train_flow([windows(6, 0), windows(6, 1), windows(6, 2)], 1, np.random.default_rng(0), contrast=True)
+    assert sorted(enc) == sorted(MODALITIES)
+    import pretrain_seeds
+    base = ["--sessions", "s", "--extra", "e", "--split", "p", "--out", "o", "--embeddings"]
+    assert pretrain_seeds.options([*base, "--flow", "--flow-contrast"]).flow_contrast
+    with pytest.raises((SystemExit, AssertionError)):
+        pretrain_seeds.options([*base, "--flow-contrast"])

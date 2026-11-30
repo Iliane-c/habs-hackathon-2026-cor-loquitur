@@ -11,6 +11,8 @@
         --out out/confirmation/pretrain_seeds_flow160_lag6.json
     python analysis/representation/pretrain_seeds.py $C --embeddings --flow --flow-readout --epochs 160 --jepa-lag 6
         --out out/confirmation/pretrain_seeds_flowread160_lag6.json
+    python analysis/representation/pretrain_seeds.py $C --embeddings --flow --flow-contrast --epochs 160 --jepa-lag 6
+        --out out/confirmation/pretrain_seeds_flowcon160_lag6.json
 
 Every number here is exploratory (after the one-shot confirmatory analysis). Without an option, `fusion`
 and `fusion_pre` (analysis/representation/pretrain.py) are trained with each seed and compared. Rule,
@@ -110,6 +112,7 @@ def options(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--jepa", action="store_true", help="with --embeddings: the predictive member (analysis/representation/jepa.py)")
     p.add_argument("--flow", action="store_true", help="with --embeddings: the flow member (analysis/representation/flow.py)")
     p.add_argument("--flow-readout", action="store_true", help="with --flow: logit-normal times and the velocity network read (test 59)")
+    p.add_argument("--flow-contrast", action="store_true", help="with --flow: the fusion loss added (test 60)")
     p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa or --flow: the body read this many seconds after the brain")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
@@ -119,6 +122,7 @@ def options(argv: Sequence[str] | None = None) -> argparse.Namespace:
     assert not (a.jepa and a.flow), "--jepa and --flow are run apart"
     assert not (a.jepa or a.flow) or (a.embeddings and not body), "--jepa and --flow go with --embeddings alone"
     assert not a.flow_readout or a.flow, "--flow-readout needs --flow"
+    assert not a.flow_contrast or a.flow, "--flow-contrast needs --flow"
     assert not a.jepa_lag or a.jepa or a.flow, "--jepa-lag needs --jepa or --flow"
     assert not a.labelled_extra or a.embeddings, "--labelled-extra needs --embeddings"
     return a
@@ -132,7 +136,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if a.jepa or a.flow:
         import importlib
         member = importlib.import_module("jepa" if a.jepa else "flow")
-        trainer = member.trainer(a.flow_readout) if a.flow else member.trainer()
+        trainer = member.trainer(a.flow_readout, a.flow_contrast) if a.flow else member.trainer()
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
