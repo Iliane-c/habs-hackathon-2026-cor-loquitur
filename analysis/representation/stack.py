@@ -31,8 +31,10 @@ delivered by decision, see model/MODEL_CARD.md):
                   same refit without weights)
   position        the same with the place of the trial in its session (rank of its onset over the number
                   of trials, centred within the participant) among the measures (--position)
-  jepa            the mean of five, with `jepa` (--jepa): the delivered model; `jepa_member` and
-                  `fusion_member` are the two members alone, before the shift
+  jepa            the mean of five, with `jepa` (--jepa); `jepa_member` and `fusion_member` are the
+                  two members alone, before the shift
+  flow_sixth      the mean of six, with `flow` (--flow, the seed files of --flow-contrast): the delivered
+                  model since 30 November 2026; `flow_instead` puts `flow` in place of `jepa`
 Each candidate is compared with the step before it ("<candidate>_minus_<reference>": paired difference of
 balanced accuracy, participants resampled 2000 times), and the rule says whether the difference is positive
 with an interval excluding zero on these seeds; a change was delivered by rule only if it was so on seeds

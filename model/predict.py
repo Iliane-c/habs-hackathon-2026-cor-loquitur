@@ -7,8 +7,8 @@ rules of analysis/measures/multimodal.py), the windows of its encoders are read 
 combined model of model/combined.py gives each trial the probability of being rated above the
 participant's own median arousal. No rating is read.
 
-The combined model is the mean of the models a trial has, then a shift by the session: `fusion` and `jepa`
-(numpy only), `body` (the pre-trained encoders of model/body.py, weights downloaded from Hugging Face at
+The combined model is the mean of the models a trial has, then a shift by the session: `fusion`, `jepa`
+and `flow` (numpy only), `body` (the pre-trained encoders of model/body.py, weights downloaded from Hugging Face at
 run time), `logistic` and `boosting` on the measures. When the encoders cannot be had (no torch, no
 download), `body` is left out for every trial; when a session's windows cannot be read, its trials keep
 the models on the measures; when its extra measures fail, the body measures alone are kept. A session that

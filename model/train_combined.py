@@ -17,6 +17,8 @@ participant of the confirmation set, the recipe as delivered on 28 November:
            except the same video; C = 1;
   jepa     five encoders trained by analysis/representation/jepa.py (160 epochs) on the same recordings, the
            body read JEPA_LAG s after the brain (24 and 27 Nov); the regression reads the trial's own window;
+  flow     five encoders trained by analysis/representation/flow.py with the loss of fusion added (test 60,
+           160 epochs), read as `jepa` (30 Nov, the rule of test 60 not met);
   logistic and boosting on the per-trial measures without the eye data (25 Nov), plus `place` (21 Nov) and
            the muscle seen in the EEG (EMG, 28 Nov).
 Every regression and the boosting weigh a trial by |rating - median of the participant's ratings|, scaled
@@ -83,7 +85,8 @@ def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCH
     scaler = StandardScaler().fit(x)
     lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y)
     return weights, {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
-                     "intercept": float(lr.intercept_[0])}
+                     "intercept": float(lr.intercept_[0]), "n_trials": int(rated.sum()),
+                     "n_participants": int(e.participant_id[rated].nunique()), "n_alignment_sessions": len(data)}
 
 
 def weights_of(rating: np.ndarray, who: np.ndarray) -> np.ndarray:
@@ -154,10 +157,12 @@ def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of
     return out
 
 
-def jepa_members(trials, sessions, extra, win, usable) -> tuple[list, list]:
-    """Five JEPA members reading the body JEPA_LAG s after the brain, in training and in their regression."""
+def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tuple[list, list]:
+    """Five JEPA members (`kind="flow"`: flow members, analysis/representation/flow.py with the loss of
+    fusion added, test 60) reading the body JEPA_LAG s after the brain, in training and in their regression."""
+    import importlib
     import torch
-    import jepa
+    jepa = importlib.import_module(kind)
     from inputs import lagged, lagged_windows
     from pretrain import dense_windows
     win = {m: v.copy() for m, v in win.items()}
@@ -170,12 +175,16 @@ def jepa_members(trials, sessions, extra, win, usable) -> tuple[list, list]:
     members = []
     for k in SEEDS:
         torch.manual_seed(k)
-        enc = jepa.train_jepa(align, JEPA_EPOCHS, np.random.default_rng(k))
+        rng = np.random.default_rng(k)
+        if kind == "jepa":
+            enc = jepa.train_jepa(align, JEPA_EPOCHS, rng)
+        else:
+            enc = jepa.train_flow(align, JEPA_EPOCHS, rng, contrast=True)
         weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
         members.append(refit_member(weights, trials, win, usable))
-        print(f"jepa member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+        print(f"{kind} member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
     spread = jepa.COLLAPSE[-len(SEEDS):]
-    assert not jepa.collapsed(spread), "a jepa member collapsed"
+    assert not jepa.collapsed(spread), f"a {kind} member collapsed"
     return members, spread
 
 
@@ -227,6 +236,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     del moved, encoders
 
     jepa, spread = jepa_members(trials, sessions, extra, win, usable)
+    flow, flow_spread = jepa_members(trials, sessions, extra, win, usable, "flow")
 
     heart_encoder.attach(sessions, a.heart_encoder), heart_encoder.attach(extra, a.heart_encoder)
     embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
@@ -256,7 +266,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "decision": "delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift)",
             "member_seeds": list(SEEDS), "uses_video": False,
             "target": "video rated above the participant's own median arousal",
-            "models": ["fusion", "body", "logistic", "boosting", "jepa"], "then": "shift by the median of the session",
+            "models": ["fusion", "body", "logistic", "boosting", "jepa", "flow"], "then": "shift by the median of the session",
             "expected": {"balanced_accuracy": r["models"]["combined"]["balanced_accuracy"],
                          "ci": r["models"]["combined"]["ci"], "scheme": "participants", "seeds": "1 to 5",
                          "source": Path(a.rule[0]).name,
@@ -282,13 +292,17 @@ def main(argv: Sequence[str] | None = None) -> None:
                               "(inputs.lagged_windows), by encoders trained by analysis/representation/jepa.py",
                      "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS), "lag_s": JEPA_LAG, "spread": spread,
                      "decision": f"24 and 27 November 2026, {by_author}"},
+            "flow": {"input": "as `jepa`, by encoders trained by analysis/representation/flow.py with the loss of "
+                              "fusion added (--flow-contrast)", "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS),
+                     "lag_s": JEPA_LAG, "spread": flow_spread,
+                     "decision": f"30 November 2026, {by_author}; test 60 did not meet its rule on seeds 1 to 5"},
             "no_eye_data": {"why": "gaze and pupil are aligned neither with the other signals nor with the video "
                                    "timestamps (announcement of the organisers, 25 November 2026)"},
             "fusion_c": {"grid": list(C_GRID), "inner_folds": C_INNER, "chosen": chosen,
                          "decision": f"27 November 2026, {by_author}"},
             "emg": {"input": "mean log10 EEG power 30-45 Hz during the video, frontal, central and posterior "
                              "regions, centred within the participant", "decision": f"28 November 2026, {by_author}"}}
-    combined.save(fusion_members, body_members, boosting, meta, Path(a.out), Path(a.boosting_out), jepa)
+    combined.save(fusion_members, body_members, boosting, meta, Path(a.out), Path(a.boosting_out), jepa, flow)
     print(f"wrote {a.out} and {a.boosting_out} ({len(FEATURES)} measures)")
 
 
