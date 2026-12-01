@@ -48,7 +48,7 @@ They are named by their file, because the main README and `analysis/reproduce/RE
 them the same way.
 
 1. `hypotheses.png`: H1 and its cardiac controls, FACED, H3 against its null.
-2. `score.png`: the model, 0.567 (mean over five seeds), between chance, the video (0.697) and the ceiling (0.75).
+2. `score.png`: the model and its six members, 0.574 (mean over five seeds), between chance, the video (0.697) and the ceiling (0.75).
 3. `two_parts.png`: each signal and the model on the two parts. This is the thread's figure.
 4. `shared_personal.png` (in reserve): the same conclusion for the model alone.
 5. `architecture.png` and `architecture_compact.png`: the delivered model (`docs/MODEL_ARCHITECTURE.md`).
@@ -60,7 +60,7 @@ them the same way.
 | Introduction | The question, the two parts | 316 people, 10 s per clip |
 | Method | Two groups never mixed, a rule before each computation | 63 exploration, 253 confirmation, 44 changes tested |
 | H1 to H3 | The brain barely follows arousal; it follows the heart, personally | H1 β = +0.0049; H3 β = +0.0050 per bpm, p = 3 × 10⁻⁶ |
-| The model | Predicting people never seen, modestly | 0.567 / 0.565; video 0.697; ceiling 0.75 |
+| The model | Predicting people never seen, modestly | 0.574; video 0.697; ceiling 0.75 |
 | The stimulus | What the clip shows sets its part | r = 0.66; CLIP without training r = 0.78 |
 | The two parts | The body and the model read the clip's part | model +0.19 against +0.04; definitions agree at 0.96 |
 | Limitations | Exponent noise, eyes removed, cohorts, H3 not controlled for muscle | exponent reliability ≈ 0.24 |

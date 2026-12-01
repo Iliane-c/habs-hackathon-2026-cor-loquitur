@@ -219,7 +219,9 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 | Without eye data, four members | 25/11 | 0.570 / 0.572 | organisers' request |
 | Five members, without the eyes | 25/11 | 0.567 / 0.565 | without the eyes, the predictive member lowers the score: −0.003 [−0.008 ; +0.002] / −0.007 [−0.012 ; −0.002] |
 | The predictive member reads the body 6 s after the brain, fusion C chosen | 27/11 | 0.571 / 0.569 (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
-| **Delivered: the muscle seen in the EEG among the measures** | 28/11 | **0.572 / 0.572** | author's decision, no rule met (8.2, test 54) |
+| The muscle seen in the EEG among the measures | 28/11 | 0.572 / 0.572 | author's decision, no rule met (8.2, test 54) |
+| Sixth member `flow` (conditional flow matching with the loss of `fusion`) | 30/11 | difference +0.003 [−0.002 ; +0.008] (seeds 1–5) | author's decision, no rule met (8.2, test 60) |
+| **Delivered: `jepa` and `flow` read the peak-end summary too** | 01/12 | **0.574** [0.563 ; 0.585] (seeds 1–5) | author's decision, no rule met (8.2, test 61: +0.002 / +0.003) |
 
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.

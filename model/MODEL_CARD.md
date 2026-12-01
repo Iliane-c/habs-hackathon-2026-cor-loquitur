@@ -74,10 +74,11 @@ groups, and each group is predicted by models trained on the others.
 |---|---|---|
 | Combined model, delivered by its rule (seeds 1–5) | 0.561 [0.550 ; 0.571] | `combined.json` |
 | With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
-| Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
+| Four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
 | The same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
-| Delivered now: the same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
+| The same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
+| Delivered now: six models, with `flow`, `jepa` and `flow` on the peak-end summary (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce/delivered_figures.py` |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
 
@@ -135,7 +136,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
   nor any other member is shown to help: left out one at a time, no member changes the score with an
-  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series).
+  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series). The sixth model `flow` (test 60) and the peak-end summary in `jepa` and `flow` (test 61) did not meet
+  their rules either (+0.003, and +0.002 / +0.003).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).

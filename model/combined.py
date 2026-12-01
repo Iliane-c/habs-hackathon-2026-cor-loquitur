@@ -19,9 +19,10 @@ the median of the session:
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
 
-Six changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
+Seven changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
 by the session's size, the smoothing with neighbouring trials, the peak-end summary, the fifth model
-`jepa`; 30 Nov: the sixth model `flow`, whose test did not meet its rule); each one, with its test on seeds 1 to 5 and 6 to 10, is in the table of model/MODEL_CARD.md.
+`jepa`; 30 Nov: the sixth model `flow`, whose test did not meet its rule; 1 Dec: the peak-end summary in `jepa`
+and `flow`, test 61, rule not met); each one, with its test on seeds 1 to 5 and 6 to 10, is in the table of model/MODEL_CARD.md.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the delivered
 path. Trained by model/train_combined.py; predictions by model/predict.py.
 

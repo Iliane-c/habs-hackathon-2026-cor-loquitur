@@ -3,9 +3,9 @@
 Every rule was written before its first run; the numbers are in [`docs/RESULTS.md`](../../docs/RESULTS.md),
 the model in [`model/MODEL_CARD.md`](../../model/MODEL_CARD.md).
 
-1. **Score.** The model delivered on 28 November reaches **0.572** [0.562 ; 0.582] (seeds 1–5) and **0.572**
-   (seeds 6–10, test 54) on participants never seen; chance is 0.5. On 25 November, before the `jepa` lag and
-   the muscle measures, it reached 0.567 and 0.565. Findings 2 to 4 read its first four members of
+1. **Score.** The model delivered now (six members, 1 December) reaches **0.574** [0.563 ; 0.585] (seeds 1–5)
+   on participants never seen; chance is 0.5. On 28 November, with five members, it reached 0.572 on both
+   seed series (test 54); on 25 November, before the `jepa` lag and the muscle measures, 0.567 and 0.565. Findings 2 to 4 read its first four members of
    25 November (0.570 and 0.572).
 2. **Ceiling.** About half of a centred rating is reliable; a perfect predictor of that part would reach
    about **0.75**. The video identity explains 34 % of a rating's variance, the model 4 %.
