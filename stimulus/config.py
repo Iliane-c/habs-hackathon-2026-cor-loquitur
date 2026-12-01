@@ -37,7 +37,7 @@ class Config:
     n_boot: int = 2000
     alphas: tuple[float, ...] = field(default_factory=lambda: tuple(10.0 ** k for k in range(-2, 5)))
     seed: int = 0
-    # Expectation (expectation.py)
+    # Expectation (stimulus/expectation.py, archived at the git tag archive-2026-12-01; kept for the frozen configs)
     expected_source: str | None = None  # keep only this expected_emotion_source (None: all)
     # Sound (audio.py, Q1b; stimulus_v2.json)
     audio_rate: int = 16000            # mono resampling rate of the soundtrack (Hz)

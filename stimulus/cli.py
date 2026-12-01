@@ -1,10 +1,8 @@
 """Command line of the stimulus module: python -m stimulus <step> [options].
 
 Steps (each writes into --out, default out/stimulus/, with a <step>.manifest.json):
-    audit      on-screen duration of the clips, from the session metadata found under --data
     features   low-level features of every clip           -> clip_features.csv
     embed      CLIP embedding of every clip (needs torch)  -> clip_embeddings.npz
-    expect     expected versus felt emotion               -> trial_expectation.csv, expectation.json
     predict    Q1: clip content -> clip arousal, unseen themes, and beyond the theme
                                                          -> stimulus_q1.json, clip_predictions.csv
     plot       figure of Q1 from the outputs of predict    -> stimulus_q1.png
@@ -22,26 +20,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stimulus import audio, audit, expectation, features, models, personal, semantic, targets
+from stimulus import audio, features, models, personal, semantic, targets
 from stimulus.config import Config
 from stimulus.tables import (REPO, load_labels, load_split, load_videos, rated, write_csv, write_json,
                              write_manifest)
 
 log = logging.getLogger("stimulus")
 DEFAULT_CONFIG = REPO / "analysis" / "config" / "stimulus_v1.json"
-
-
-def run_audit(a, cfg: Config) -> None:
-    files = sorted(Path(a.data).glob("PREPROCESSED/*/*_metadata.json")) or sorted(Path(a.data).glob("**/*_metadata.json"))
-    if not files:
-        raise SystemExit(f"no *_metadata.json under {a.data}")
-    events = audit.presentation_events(files)
-    table = audit.compare_with_files(events, load_videos(a.data))
-    write_csv(table, a.out / "clip_presentation.csv")
-    result = {"n_sessions": len(files), **audit.summary(table)}
-    write_json(result, a.out / "audit.json")
-    write_manifest(a.out, "audit", cfg, {"data": a.data, "n_metadata_files": len(files)})
-    log.info("audit: %s", result)
 
 
 def run_features(a, cfg: Config) -> None:
@@ -58,28 +43,6 @@ def run_embed(a, cfg: Config) -> None:
     semantic.save_embeddings(a.out / "clip_embeddings.npz", names, matrix, encoder.name)
     write_manifest(a.out, "embed", cfg, {"data": a.data}, {"model": encoder.name, "n_clips": len(names)})
     log.info("embeddings: %d clips, dimension %d", len(names), matrix.shape[1] if matrix.size else 0)
-
-
-def run_expect(a, cfg: Config) -> None:
-    table = expectation.congruence_table(rated(load_labels(a.data), cfg.rating), cfg.expected_source)
-    if table.empty:
-        raise SystemExit("no trial has both an expected and a reported emotion")
-    write_csv(table, a.out / "trial_expectation.csv")
-    result = {"n_trials": len(table), "n_participants": int(table.participant_id.nunique()),
-              "sources": table.expected_emotion_source.value_counts().to_dict()
-              if "expected_emotion_source" in table else {},
-              "congruence": expectation.chance_rate(table, n_perm=200, seed=cfg.seed),
-              "by_expected": expectation.summarise(table, "expected").to_dict("records"),
-              "by_theme": expectation.summarise(table, "video_theme").to_dict("records")
-              if "video_theme" in table else []}
-    write_json(result, a.out / "expectation.json")
-    write_manifest(a.out, "expect", cfg, {"data": a.data})
-    c = result["congruence"]
-    log.info("expect: %d trials; congruent %.3f vs chance %.3f (p=%.3g)", len(table), c["observed"],
-             c["chance_mean"], c["p"])
-
-
-FEATURE_SETS = ("lowlevel", "semantic", "both")
 
 
 def _design(name: str, clips, a) -> np.ndarray:
@@ -357,7 +320,7 @@ def run_q1bc(a, cfg: Config) -> None:
     log.info("Q1c zero-shot r=%.3f [%.3f, %.3f] p_holm=%.3g", r_zs, lo, hi, zero_shot["p_holm"])
 
 
-STEPS = {"audit": run_audit, "features": run_features, "embed": run_embed, "expect": run_expect,
+STEPS = {"features": run_features, "embed": run_embed,
          "predict": run_predict, "plot": run_plot,
          "audio": run_audio, "probe": run_probe, "q1bc": run_q1bc,
          "personal": run_personal}
@@ -384,7 +347,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     cfg = Config.load(a.config) if a.config.exists() else Config()
     a.out.mkdir(parents=True, exist_ok=True)
-    for step in (["features", "embed", "expect", "predict", "plot"] if a.step == "all" else [a.step]):
+    for step in (["features", "embed", "predict", "plot"] if a.step == "all" else [a.step]):
         STEPS[step](a, cfg)
 
 

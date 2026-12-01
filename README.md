@@ -71,7 +71,7 @@ No signal follows the person's part; the model reads the clip's part five times 
 
 | To see | Open |
 |---|---|
-| The project in five notebooks, without the data | [`notebooks/`](notebooks) |
+| Two notebooks, without the data: [brain and heart](notebooks/02_brain_heart_hypotheses.ipynb), [what the model reads](notebooks/04_what_the_model_reads.ipynb) | [`notebooks/`](notebooks) |
 | The commands behind each finding | [`analysis/reproduce/README.md`](analysis/reproduce/README.md) |
 | The delivered model | [`model/MODEL_CARD.md`](model/MODEL_CARD.md), [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 | Every result with its rule; the literature | [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md) |
@@ -91,7 +91,7 @@ model/       the delivered model, its training and its card
 extraction/  reads the recordings
 analysis/    one file per question; reproduce/ reruns the findings
 stimulus/    what in a clip carries its arousal
-notebooks/   five notebooks on aggregate results
+notebooks/   two notebooks on aggregate results
 tests/       python -m pytest
 docs/        results, literature, architecture
 ```
