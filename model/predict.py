@@ -34,7 +34,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-sys.path.insert(0, str(ROOT / "docs" / "starter_kit" / "starting_notebooks"))
 from extraction.extra import extra_session  # noqa: E402
 from extraction.extract import extract_session, log_failure, read_labels  # noqa: E402
 from extraction.locate import source_of  # noqa: E402

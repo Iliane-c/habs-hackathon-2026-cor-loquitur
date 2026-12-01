@@ -105,7 +105,7 @@ def test_flat_ecg_gives_nan_heart_rate_not_a_crash(pilot_dir, labels, monkeypatc
 
 
 def test_process_on_sample_runs(tmp_path):
-    process(ROOT / "docs" / "starter_kit" / "sample", tmp_path)
+    process(ROOT / "tests" / "sample", tmp_path)
     assert list((tmp_path / "sessions").glob("*.csv.gz"))
 
 

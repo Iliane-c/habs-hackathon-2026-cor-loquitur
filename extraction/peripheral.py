@@ -4,7 +4,6 @@ Exploratory only: written to a separate file per session, never into the confirm
 Windows are relative to video onset: pre [-5,0), video [0,10), late [10,20) s.
 """
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -12,10 +11,8 @@ import pandas as pd
 import pyedflib
 from scipy.signal import butter, find_peaks, sosfiltfilt
 
+from extraction.bdf_loader import uV_to_uS
 from extraction.trials import trial_table
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "starter_kit" / "starting_notebooks"))
-from bdf_loader import uV_to_uS  # noqa: E402
 
 WINDOWS = {"pre": (-5, 0), "video": (0, 10), "late": (10, 20)}
 SCR_WINDOW = (1, 5)          # skin conductance response search window (s)

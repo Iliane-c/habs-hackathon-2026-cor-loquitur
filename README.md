@@ -71,11 +71,12 @@ No signal follows the person's part; the model reads the clip's part five times 
 
 | To see | Open |
 |---|---|
-| The project in five notebooks, without the data | [`notebooks/`](notebooks) |
+| Five notebooks, one per part, run without the gated data: [1 · data and signals](notebooks/01_data_and_signals.ipynb), [2 · brain and heart](notebooks/02_brain_heart_hypotheses.ipynb), [3 · the model](notebooks/03_the_model.ipynb), [4 · performance](notebooks/04_performance.ipynb), [5 · what the model reads](notebooks/05_what_the_model_reads.ipynb) | [`notebooks/`](notebooks) |
 | The commands behind each finding | [`analysis/reproduce/README.md`](analysis/reproduce/README.md) |
 | The delivered model | [`model/MODEL_CARD.md`](model/MODEL_CARD.md), [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 | Every result with its rule; the literature | [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md) |
-| The clips | [`stimulus/README.md`](stimulus/README.md) |
+| The clip's part and the person's part of a rating | [`stimulus/README.md`](stimulus/README.md) |
+| The organisers' guidelines and dataset description | [`docs/starter_kit/`](docs/starter_kit) |
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt   # Python 3.12
@@ -90,10 +91,10 @@ process.py   entry point of the platform (calls model/predict.py)
 model/       the delivered model, its training and its card
 extraction/  reads the recordings
 analysis/    one file per question; reproduce/ reruns the findings
-stimulus/    what in a clip carries its arousal
-notebooks/   five notebooks on aggregate results
-tests/       python -m pytest
-docs/        results, literature, architecture
+stimulus/    splits each rating into the clip's part and the person's part
+notebooks/   five notebooks, one per part of the project
+tests/       python -m pytest (the delivered model, the extraction, H1 to H3)
+docs/        results, literature, architecture; starter_kit/ from the organisers
 ```
 
 ## Limitations

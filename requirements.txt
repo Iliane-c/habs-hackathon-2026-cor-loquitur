@@ -2,7 +2,7 @@
 # Pin versions, or a rebuild can change them under you.
 #
 # mne reads the BDF files; pandas and scipy are what the example uses. pyedflib
-# is what docs/starter_kit/starting_notebooks/bdf_loader.py needs, if you copy it in here.
+# is what extraction/bdf_loader.py needs.
 #
 # Don't add habs-hack here: the platform runs your code itself, and the CLI is
 # installed separately by the workflow.

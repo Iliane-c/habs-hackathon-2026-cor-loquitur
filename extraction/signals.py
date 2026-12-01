@@ -2,7 +2,6 @@
 import contextlib
 import io
 import json
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,9 +9,7 @@ import numpy as np
 import pyedflib
 from scipy.signal import butter, decimate, find_peaks, sosfiltfilt
 
-# Make docs/starter_kit/starting_notebooks importable, as process.py does.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs" / "starter_kit" / "starting_notebooks"))
-from bdf_loader import load_bdf  # noqa: E402
+from extraction.bdf_loader import load_bdf
 
 FS = 250                    # EEG output rate (Hz)
 RAW_FS = 1000               # master timeline of load_bdf (Hz)

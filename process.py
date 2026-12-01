@@ -30,7 +30,6 @@ for _var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "docs" / "starter_kit" / "starting_notebooks"))
 
 from extraction.extract import process as extract_process  # noqa: E402
 from model.predict import process as predict_process  # noqa: E402

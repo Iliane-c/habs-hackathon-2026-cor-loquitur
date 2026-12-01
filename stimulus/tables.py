@@ -30,32 +30,9 @@ def rated(labels: pd.DataFrame, rating: str = "rating_arousal") -> pd.DataFrame:
     return labels[labels[rating].notna()].copy()
 
 
-def load_videos(data_dir: Path) -> pd.DataFrame:
-    """videos/videos.csv: one row per stimulus clip (path, theme, duration...)."""
-    return pd.read_csv(Path(data_dir) / "videos" / "videos.csv")
-
-
 def load_split(path: Path) -> dict:
     """The frozen exploration / confirmation split of the team (analysis/config/split_v1.json)."""
     return json.loads(Path(path).read_text(encoding="utf-8"))
-
-
-def clip_path(path: str, data_dir: Path) -> Path:
-    """Resolve a path from videos.csv, relative to the dataset root or to data/videos/.
-
-    Falls back to a case-insensitive match of the file name in the same folder: the container
-    spells Injustice_2.mp4 where the tables say injustice_2.mp4, which only a case-insensitive file
-    system (macOS) forgives.
-    """
-    for base in (Path(data_dir), Path(data_dir) / "videos"):
-        candidate = base / path
-        if candidate.is_file():
-            return candidate
-        if candidate.parent.is_dir():
-            match = [p for p in candidate.parent.iterdir() if p.name.lower() == candidate.name.lower()]
-            if match:
-                return match[0]
-    raise FileNotFoundError(f"clip not found under {data_dir}: {path}")
 
 
 def _atomic(path: Path, write: Callable[[Path], None]) -> None:
@@ -67,10 +44,6 @@ def _atomic(path: Path, write: Callable[[Path], None]) -> None:
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
-
-
-def write_csv(df: pd.DataFrame, path: Path) -> None:
-    _atomic(path, lambda p: df.to_csv(p, index=False))
 
 
 def write_json(obj: dict, path: Path) -> None:

@@ -36,7 +36,7 @@ delivered by decision, see model/MODEL_CARD.md):
   jepa            the mean of five, with `jepa` (--jepa); `jepa_member` and `fusion_member` are the
                   two members alone, before the shift
   flow_sixth      the mean of six, with `flow` (--flow, the seed files of --flow-contrast): the delivered
-                  model since 30 November 2026; `flow_instead` puts `flow` in place of `jepa`
+                  model since 30 November 2026
 Each candidate is compared with the step before it ("<candidate>_minus_<reference>": paired difference of
 balanced accuracy, participants resampled 2000 times), and the rule says whether the difference is positive
 with an interval excluding zero on these seeds; a change was delivered by rule only if it was so on seeds
@@ -122,7 +122,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
               flow: dict | None = None, peak_end: bool = False) -> dict:
     """The members, the steps of the delivered model and their comparison (see the module docstring).
     `keep`, if given, receives the probabilities of every model with y and who. `flow` (with `jepa`) adds
-    `flow_instead` (the five with flow in place of jepa) and `flow_sixth` (the five and flow). `peak_end`
+    `flow_sixth` (the five and flow). `peak_end`
     (with `flow`) adds `flow_sixth_pe`: `flow_sixth` with jepa and flow on their peak-end inputs (test 61),
     and those two members alone before the shift (`jepa_pe_member`, `flow_pe_member`)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
@@ -150,7 +150,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             xm = np.column_stack([x, position])
             cases = (("position", True, xm), ("jepa", True, xm))
             if flow is not None:
-                cases += (("flow_instead", True, xm), ("flow_sixth", True, xm))
+                cases += (("flow_sixth", True, xm),)
                 if peak_end:
                     cases += (("flow_sixth_pe", True, xm),)
             for runs in (jepa, *([flow] if flow is not None else [])):
@@ -166,7 +166,7 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                        (fusion, False, "logistic", "emb_"), (fusion, False, "boosting", "emb_")]
             if name in ("jepa", "flow_sixth"):
                 members.append((jepa, True, "logistic", "emb_"))
-            if name in ("flow_instead", "flow_sixth"):
+            if name == "flow_sixth":
                 members.append((flow, True, "logistic", "emb_"))
             if name == "flow_sixth_pe":
                 members += [(jepa, True, "logistic", "emb_pe_"), (flow, True, "logistic", "emb_pe_")]
@@ -287,7 +287,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                         weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa), flow=load(a.flow),
                         peak_end=a.peak_end)
         diffs = {c: paired_difference(y, mine["proba"][c], mine["proba"]["jepa"], who, 2000, 0)
-                 for c in ("flow_instead", "flow_sixth")}
+                 for c in ("flow_sixth",)}
         results = {**results, "candidate": "flow", "flow_models": got["models"],
                    **{f"{c}_minus_jepa": d for c, d in diffs.items()},
                    "min_spread": min(v for s in stats for f in s["spread_per_fold"] for v in f.values()),

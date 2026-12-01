@@ -149,7 +149,7 @@ by models trained on the others.
 
 The model mostly reads **the clip's part**, what the video makes everyone feel (correlation 0.26), and very
 little of the person's own part (0.06). The details are in the notebook
-[4 · What the model reads](../notebooks/04_what_the_model_reads.ipynb).
+[5 · What the model reads](../notebooks/05_what_the_model_reads.ipynb).
 
 ## How the architecture was chosen
 

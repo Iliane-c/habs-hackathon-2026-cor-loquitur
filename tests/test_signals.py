@@ -41,7 +41,7 @@ def test_rr_outliers_are_rejected_and_counted():
 
 
 def test_load_session_on_sample():
-    s = load_session(ROOT / "docs/starter_kit/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf")
+    s = load_session(ROOT / "tests/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf")
     assert s.eeg.shape[0] == len(s.electrodes) == 62 and s.eeg.dtype == np.float32
     assert s.ecg_ok and 40 < 60 / np.median(np.diff(s.t_peaks)) < 150
 
@@ -53,7 +53,7 @@ def _old_load_session(bdf):
 
     from scipy.signal import decimate
 
-    from bdf_loader import load_bdf
+    from extraction.bdf_loader import load_bdf
     from extraction.signals import _TO_UV
     with contextlib.redirect_stdout(io.StringIO()):
         _, df, channels = load_bdf(bdf)
@@ -65,7 +65,7 @@ def _old_load_session(bdf):
 
 
 def test_load_session_matches_original_routine():
-    bdf = ROOT / "docs/starter_kit/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf"
+    bdf = ROOT / "tests/sample/PREPROCESSED/P001/P001_day-1_task-artefact_multimodal.bdf"
     eeg, electrodes, t_peaks = _old_load_session(bdf)
     s = load_session(bdf)
     assert s.electrodes == electrodes
