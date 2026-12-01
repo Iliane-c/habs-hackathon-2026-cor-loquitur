@@ -35,6 +35,26 @@ per-trial measures), then recentred per session. Never an input: the video, the 
 
 ![Balanced accuracy of the model and of its six members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
 
+**Against the state of the art**: binary arousal for people left out of training (leave-one-subject-out).
+
+| Dataset (people, signals) | Study | Accuracy | F1 | Trivial accuracy* |
+|---|---|---|---|---|
+| DEAP (32, EEG) | 4 networks, [Kukhilava et al. 2025](https://arxiv.org/abs/2505.18175) | 0.53–0.57 | 0.52–0.57 | 0.59 |
+| DEAP (32, EEG) | MAC-ETN, [Yang et al. 2026](https://pmc.ncbi.nlm.nih.gov/articles/PMC13796520/) | 0.61 | 0.58 | – |
+| AMIGOS (40, EEG) | 4 networks, Kukhilava et al. 2025 | 0.56–0.60 | 0.64–0.70 | 0.66 |
+| DREAMER (23, EEG) | 4 networks, Kukhilava et al. 2025 | 0.46–0.48 | 0.41–0.47 | 0.52 |
+| MAHNOB-HCI (27, EEG) | 4 networks, Kukhilava et al. 2025 | 0.52–0.54 | 0.43–0.49 | 0.34 |
+| MAHNOB-HCI (27, EEG) | MAC-ETN, Yang et al. 2026 | 0.63 | 0.63 | – |
+| **HABS (215, EEG, heart, breathing, skin)** | **ours** | **0.567** | **0.561** (macro) | 0.571 |
+
+\* Always answering the subject's majority class. Ours also gives **balanced accuracy 0.574** [0.563 ; 0.585]
+and **AUC 0.598** [0.582 ; 0.612] within each person, which a constant answer cannot reach (0.5), and beats
+chance for **82 %** of the people. Like most published models, ours does not beat the trivial answer on
+plain accuracy: our classes are not exactly equal within a person (ties at the median), and the trivial
+answer needs each person's ratings, which a new person does not give. The comparison is indicative
+(different data, signals, label thresholds and F1 definitions); higher published scores mostly come from
+leaks between trials of a person or a video ([Khan et al. 2025](https://arxiv.org/abs/2508.02417)), which our splits close.
+
 ## 3. What it reads
 
 ![Each signal and the delivered model on the clip's part and on the person's part of arousal](analysis/reproduce/figures/two_parts.png)

@@ -4,8 +4,9 @@ Numbers in [`docs/RESULTS.md`](../../docs/RESULTS.md); the model in [`model/MODE
 
 | Finding | Value |
 |---|---|
-| Score of the delivered model on people never seen (seeds 1–5) | **0.574** [0.563 ; 0.585]; chance 0.5 |
+| Score of the delivered model on people never seen (seeds 1–5) | **0.574** [0.563 ; 0.585]; chance 0.5; DEAP and AMIGOS, subject left out: 0.52–0.60 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about **0.75**; the video explains 34 % of the variance, the model 5 % |
+| Secondary, within each person | AUC 0.598 [0.582 ; 0.612]; accuracy 0.567, macro F1 0.561; above chance for 82 % |
 | What the model reads | the clip's part +0.20 [+0.15 ; +0.25], the person's part +0.04 [+0.02 ; +0.06] |
 | Is a person's readability stable across days? | not shown: −0.18 [−0.42 ; +0.07], 57 participants |
 
@@ -21,6 +22,7 @@ python analysis/reproduce/hypotheses.py          # H1 to H3 and FACED (~30 min)
 python analysis/reproduce/model_findings.py      # ceiling, readability, components (~1 h)
 python analysis/reproduce/delivered_figures.py   # score and two parts of the delivered model (~2 h)
 python analysis/reproduce/figures.py --results out/reproduce_delivered   # the figures
+python analysis/reproduce/secondary_metrics.py   # AUC, share of people above chance
 python analysis/reproduce/architecture.py        # the two diagrams
 ```
 
