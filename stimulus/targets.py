@@ -78,15 +78,3 @@ def clip_targets(labels: pd.DataFrame, participants, rating: str = "rating_arous
     out = per_person.groupby(level="video").agg(target="mean", target_sd="std", n_raters="size")
     out["n_trials"] = d.groupby("video").size()
     return out[out.n_raters >= min_raters]
-
-
-def rater_agreement(a: pd.DataFrame, b: pd.DataFrame) -> dict:
-    """How well one group's clip means predict another group's: the human benchmark.
-
-    Pearson and Spearman correlations of the two `target` columns over their shared clips. A model
-    trained on group a and scored on group b is bounded, in practice, by this agreement.
-    """
-    shared = a.join(b, lsuffix="_a", rsuffix="_b", how="inner")
-    x, y = shared.target_a.to_numpy(), shared.target_b.to_numpy()
-    return {"n_clips": int(len(shared)), "pearson": float(np.corrcoef(x, y)[0, 1]),
-            "spearman": float(pd.Series(x).corr(pd.Series(y), method="spearman"))}

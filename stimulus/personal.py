@@ -2,8 +2,7 @@
 
 Each rating of an evaluation trial (cfg.eval_subset) is split into two parts, in rating points:
   clip part      what the clip makes people feel: its mean among other raters (cfg.fit_subset,
-                 person-centred as in targets.clip_targets), or, with `clip_part="content"`, the
-                 arousal predicted from the clip's content for themes never seen (Q1, out of fold);
+                 person-centred as in targets.clip_targets);
   personal part  the trial's rating minus its clip part.
 Both parts are centred within each person, so only within-person variation is used, as in H1.
 
@@ -28,19 +27,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stimulus import models
 
 KEYS = ["participant_id", "day", "start_marker"]
 TEAM_SIGNALS = ("exponent", "dhr", "eda", "d_resp_rate", "d_resp_amp", "pupil")   # exponent first: primary
 # Q3c: physical properties of each clip, fixed on 20 Nov 2026 before any code (stimulus/README.md)
 LOWLEVEL = ("lum_mean", "lum_change", "contrast", "motion", "cuts_per_s", "loud_mean", "onset_rate")
-
-
-def add_lowlevel(trials: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
-    """The LOWLEVEL properties of each trial's clip, from clip_features.csv and clip_audio.csv."""
-    clips = pd.read_csv(Path(out_dir) / "clip_features.csv").set_index("video").join(
-        pd.read_csv(Path(out_dir) / "clip_audio.csv").set_index("video"), rsuffix="_audio")
-    return trials.join(clips[list(LOWLEVEL)], on="video")
 
 
 def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame:
@@ -128,12 +119,22 @@ def slopes(d: pd.DataFrame, signal: str, order: str | None, n_boot: int, seed: i
                                     "ci": [float(np.quantile(diff, 0.025)), float(np.quantile(diff, 0.975))]}}
 
 
+def holm(pvalues: dict[str, float]) -> dict[str, float]:
+    """Holm-adjusted p values, same keys."""
+    names = sorted(pvalues, key=pvalues.get)
+    m, out, running = len(names), {}, 0.0
+    for k, name in enumerate(names):
+        running = max(running, min(1.0, (m - k) * pvalues[name]))
+        out[name] = running
+    return out
+
+
 def analyse(d: pd.DataFrame, signals: list[str], primary: str, order: str | None, n_boot: int, seed: int,
             covariates: tuple[str, ...] = ()) -> dict:
     """All signals, Holm correction over signals, and the verdicts of the decision rule."""
     out = {name: slopes(d, name, order, n_boot, seed, covariates) for name in signals}
     for part in ("clip", "personal"):
-        adjusted = models.holm({name: r[part]["p_boot"] for name, r in out.items()})
+        adjusted = holm({name: r[part]["p_boot"] for name, r in out.items()})
         for name, r in out.items():
             r[part]["p_holm"] = adjusted[name]
     for name, r in out.items():

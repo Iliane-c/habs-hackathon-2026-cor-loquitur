@@ -11,10 +11,8 @@ This script, written on 25 November 2026 before its run, puts three things side 
              the clip's mean among the exploration raters (Q3), and OTHERS, among the other confirmation
              participants (analysis/readout/components.py). Pearson correlation of the two, each centred within
              the participant, on the scored confirmation trials. Descriptive.
-  q3         Q3 itself, rerun as registered: the steps of `python -m stimulus personal --sessions ...`
-             (stimulus/cli.run_personal, default settings of analysis/config/stimulus_v1.json), called directly
-             because stimulus/cli.py loads cv2 for the clip features, which Q3 never uses. The slope of each
-             of six signals on the two parts, Holm over the six; its verdicts are those of its rule.
+  q3         Q3 itself, as registered (stimulus/personal.py, settings of analysis/config/stimulus_v1.json).
+             The slope of each of six signals on the two parts, Holm over the six; its verdicts are those of its rule.
   model      the delivered model's out-of-fold probability (`position`, seeds 1 to 5, the file
              readability.proba.npy of model_findings.py) passed through the same regression, alone, on the
              trials it shares with Q3 (joined by session and trial). One reader, so no correction; it is
@@ -95,7 +93,7 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     from stimulus.config import Config
     from stimulus.tables import load_labels, load_split, rated
-    config = ROOT / "analysis" / "config" / "stimulus_v1.json"               # stimulus/cli.py's DEFAULT_CONFIG
+    config = ROOT / "analysis" / "config" / "stimulus_v1.json"               
     cfg = Config.load(config) if config.exists() else Config()
     split = load_split(Path(a.split))
     labels = rated(load_labels(Path(a.data)), cfg.rating)
