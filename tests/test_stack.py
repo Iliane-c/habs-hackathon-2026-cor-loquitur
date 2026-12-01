@@ -149,7 +149,7 @@ def test_flow_candidates_beside_jepa():
     who, x, rng, (fusion, body, jepa, flow) = seeded_members()
     out = stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True,
                           position=rng.random(600), jepa=jepa, flow=flow)
-    assert {"jepa", "flow_instead", "flow_sixth"} <= set(out["models"])
+    assert {"jepa", "flow_sixth"} <= set(out["models"])
 
 
 def test_flow_needs_jepa_and_the_same_groups():

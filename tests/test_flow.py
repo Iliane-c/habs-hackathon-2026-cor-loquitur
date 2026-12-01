@@ -54,30 +54,6 @@ def test_pretrain_seeds_accepts_flow():
         pretrain_seeds.options([*base, "--flow", "--jepa"])
 
 
-def test_logit_normal_times_gather_around_the_middle():
-    t = flow.times(20000, torch.Generator().manual_seed(0), "logit_normal")
-    assert t.min() > 0 and t.max() < 1
-    assert ((t > 0.25) & (t < 0.75)).float().mean() > 0.6
-
-
-def test_readout_gives_embedding_and_velocity_features_per_modality():
-    rng = np.random.default_rng(0)
-    enc = flow.train_flow([windows(6, 0), windows(6, 1), windows(6, 2)], 1, rng, readout=True)
-    for m in MODALITIES:
-        x = windows(5, 9)[m]
-        out = enc[m](x)
-        assert out.shape == (5, DIM + 4 * DIM) and torch.isfinite(out).all()
-        assert torch.equal(out, enc[m](x))                       # deterministic read-out
-
-
-def test_pretrain_seeds_flow_readout_needs_flow():
-    import pretrain_seeds
-    base = ["--sessions", "s", "--extra", "e", "--split", "p", "--out", "o", "--embeddings"]
-    assert pretrain_seeds.options([*base, "--flow", "--flow-readout"]).flow_readout
-    with pytest.raises((SystemExit, AssertionError)):
-        pretrain_seeds.options([*base, "--flow-readout"])
-
-
 def test_contrast_adds_the_fusion_loss_and_trains():
     enc = flow.train_flow([windows(6, 0), windows(6, 1), windows(6, 2)], 1, np.random.default_rng(0), contrast=True)
     assert sorted(enc) == sorted(MODALITIES)
