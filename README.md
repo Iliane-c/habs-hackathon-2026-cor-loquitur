@@ -19,12 +19,12 @@ never seen, and what sets the limit.
   far more than the person's own part. What the clip shows predicts its intensity (r = 0.66,
   [`stimulus/`](stimulus/README.md)), and 20 viewers' bodies averaged rate a clip at r = 0.56 (exploratory).
 
-![Balanced accuracy of the model and of its five members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
+![Balanced accuracy of the model and of its six members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
 
-*Figure 1. The model and its five members on people never seen in training (mean of five seeds). The
+*Figure 1. The model and its six members on people never seen in training (mean of five seeds). The
 video identity is a reference, never an input.*
 
-![The delivered model: inputs of a trial, five members, combination](analysis/reproduce/figures/architecture_compact.png)
+![The delivered model: inputs of a trial, six members, combination](analysis/reproduce/figures/architecture_compact.png)
 
 *The delivered model; full diagram in [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md).*
 

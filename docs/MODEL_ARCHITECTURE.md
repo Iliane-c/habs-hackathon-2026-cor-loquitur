@@ -143,7 +143,7 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model** (seeds 1 to 5 / 6 to 10) | **0.572 / 0.572** |
+| **Delivered model**, six members (seeds 1 to 5; `analysis/reproduce/delivered_figures.py`) | **0.574** |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 

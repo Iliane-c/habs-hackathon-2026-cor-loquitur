@@ -123,7 +123,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
     """The members, the steps of the delivered model and their comparison (see the module docstring).
     `keep`, if given, receives the probabilities of every model with y and who. `flow` (with `jepa`) adds
     `flow_instead` (the five with flow in place of jepa) and `flow_sixth` (the five and flow). `peak_end`
-    (with `flow`) adds `flow_sixth_pe`: `flow_sixth` with jepa and flow on their peak-end inputs (test 61)."""
+    (with `flow`) adds `flow_sixth_pe`: `flow_sixth` with jepa and flow on their peak-end inputs (test 61),
+    and those two members alone before the shift (`jepa_pe_member`, `flow_pe_member`)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
     y, who = np.asarray(first["y"], float), first["who"]
@@ -174,6 +175,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
                 proba["jepa_member"], proba["fusion_member"] = parts[4], parts[0]
                 if keep is not None:      # the five members before the shift (analysis/experiments/members_loo.py, git tag archive-2026-11-28)
                     keep["parts"] = dict(zip(("fusion", "body", "logistic", "boosting", "jepa"), parts))
+            if name == "flow_sixth_pe":
+                proba["jepa_pe_member"], proba["flow_pe_member"] = parts[4], parts[5]
             proba[name] = shift(np.mean(parts, axis=0), session)
     ids, codes = np.unique(who, return_inverse=True)
     draws = np.random.default_rng(seed).integers(0, len(ids), (n_boot, len(ids)))

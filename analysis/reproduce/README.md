@@ -29,13 +29,13 @@ python analysis/reproduce/two_parts.py        # every signal on the two parts, a
 python analysis/reproduce/figures.py          # the four figures, from out/reproduce/*.json
 python analysis/reproduce/architecture.py     # the two diagrams of the model
 
-# score.png and two_parts.png, for the model delivered on 28 November (seeds 1-5, ~1 h 20)
+# score.png and two_parts.png, for the model delivered now (six members, seed files of test 61; seeds 1-5, ~2 h)
 python analysis/reproduce/delivered_figures.py
 python analysis/reproduce/figures.py --results out/reproduce_delivered
 ```
 
 The committed `score.png` and `two_parts.png` come from these last two lines: the delivered model reaches
-0.572 [0.562 ; 0.582] and reads the clip's part at +0.20 [+0.15 ; +0.25], the person's part at
+0.574 [0.563 ; 0.585] and reads the clip's part at +0.20 [+0.15 ; +0.25], the person's part at
 +0.04 [+0.02 ; +0.06]; it explains 5 % of the variance of centred ratings.
 
 FACED (Chen et al. 2023) needs its tables first: `python analysis/hypotheses/faced.py extract --data <BIDS

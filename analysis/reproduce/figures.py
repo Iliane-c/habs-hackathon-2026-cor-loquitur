@@ -10,7 +10,7 @@ Figure 3 shows H1 and its two cardiac controls, the replication of H1 on FACED i
 and the H3 slope against its 200 "same video, other person" permutations (analysis/hypotheses/confirm.py,
 analysis/hypotheses/faced.py).
 
-Figure 1 places the delivered model and its five members between chance and the two references:
+Figure 1 places the delivered model and its members (six since 30 November) between chance and the two references:
 the video identity (out/confirmation/decode.json, analysis/measures/decode.py; never a model input) and the
 ceiling of a perfect predictor of the reliable part of a rating (analysis/readout/ceiling.py). Figure 2 shows
 how the model's prediction correlates with the clip's part and with the person's part of arousal
@@ -46,11 +46,13 @@ def _style(ax) -> None:
 
 
 def score_figure(score: dict, ceiling: dict, video: dict, path: Path) -> None:
+    six = "delivered" in score["jepa_models"]       # delivered_figures.py: six members; model_findings.py: five
     rows = [("fusion", "Fusion (contrastive alignment)"), ("body", "Body (pre-trained encoders)"),
             ("jepa_member", "JEPA (predictive alignment)"),
+            *([("flow_member", "Flow (generative alignment)")] if six else []),
             ("logistic", "Per-trial measures, regression"), ("boosting", "Per-trial measures, trees"),
-            ("jepa", "Delivered model (mean of five)")]
-    fig, ax = plt.subplots(figsize=(7.2, 3.9), facecolor=SURFACE)
+            ("delivered", "Delivered model (mean of six)") if six else ("jepa", "Delivered model (mean of five)")]
+    fig, ax = plt.subplots(figsize=(7.2, 3.9 + 0.35 * six), facecolor=SURFACE)
     _style(ax)
     for i, (key, label) in enumerate(rows[::-1]):
         m = score["jepa_models"][key]

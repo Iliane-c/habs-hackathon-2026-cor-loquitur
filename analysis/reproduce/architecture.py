@@ -19,7 +19,8 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
 NOTE = ("* CLIP: Radford et al. (2021), Learning Transferable Visual Models From Natural Language Supervision, ICML.\n"
         "** JEPA: Assran et al. (2023), Self-Supervised Learning from Images with a Joint-Embedding Predictive "
-        "Architecture, CVPR.")
+        "Architecture, CVPR.\n"
+        "*** Flow matching: Lipman et al. (2023), Flow Matching for Generative Modeling, ICLR.")
 FIGURES = Path(__file__).resolve().parent / "figures"
 INK, GREY, LINE = "#1f2933", "#6b7280", "#9aa5b1"
 FILL = {"input": "#e3ecf7", "embed": "#ddf0e4", "measure": "#fcecd8", "head": "#efe2f4", "out": "#fbe1e1",
@@ -77,20 +78,22 @@ def full() -> Path:
             fontsize=13, color=GREY, va="top", linespacing=1.4)
 
     # 2. members
-    heading(ax, 3.8, 10.3, "2 · Five members, each gives a probability of high arousal")
+    heading(ax, 3.8, 10.3, "2 · Six members, each gives a probability of high arousal")
     for x, w, label in ((5.1, 3.6, "encoder (no rating)"), (8.9, 1.9, "trial summary"), (11.0, 2.0, "head")):
         ax.text(x + w / 2, 9.95, label, fontsize=13, color=GREY, ha="center", style="italic")
     rows = [
         ("fusion\n(inspired\nby CLIP)*", "4 small conv. encoders, one per signal\n(EEG, heart, breathing, skin), aligned\n"
          "across signals by contrastive learning\non 518 sessions", "peak-end:\nwindows at\n0, +2, +4 s",
-         "weighted\nlogistic regr.\nC chosen\n5 seeds", 8.3),
+         "weighted\nlogistic regr.\nC chosen\n5 seeds", 8.85),
         ("body", "same alignment; heart read by frozen\nHuBERT-ECG, breathing and skin by\nfrozen Mantis "
          "(pre-trained models\ndownloaded at prediction)", "peak-end:\nwindows at\n0, +2, +4 s",
-         "weighted\nlogistic regr.\n5 seeds", 6.65),
+         "weighted\nlogistic regr.\n5 seeds", 7.6),
         ("predictive\n(inspired\nby JEPA)**", "4 encoders trained by joint-embedding\nprediction: each signal predicted from\nthe others "
-         "(EMA target, no negatives)", "body read\n6 s after\nthe EEG", "weighted\nlogistic regr.\n5 seeds", 5.0),
+         "(EMA target, no negatives)", "body 6 s after\nthe EEG;\npeak-end", "weighted\nlogistic regr.\n5 seeds", 6.35),
+        ("flow\n(flow\nmatching)***", "4 encoders trained by conditional flow\nmatching: each signal generated from noise,\n"
+         "conditioned on the others, + the loss of fusion", "body 6 s after\nthe EEG;\npeak-end", "weighted\nlogistic regr.\n5 seeds", 5.1),
     ]
-    h = 1.45
+    h = 1.1
     for name, enc, summ, head, y in rows:
         box(ax, 3.8, y, 1.1, h, name, "embed", size=12, bold=True)
         box(ax, 5.1, y, 3.6, h, enc, "embed", size=10)
@@ -107,8 +110,8 @@ def full() -> Path:
             "each training trial weighs |rating - person's median|.", fontsize=13, color=GREY, va="top")
 
     # inputs -> members
-    for y in (9.025, 7.375, 5.725):
-        arrow(ax, (3.2, 8.5), (3.8, y), LINE, 1.1)
+    for name, enc, summ, head, y in rows:
+        arrow(ax, (3.2, 8.5), (3.8, y + h / 2), LINE, 1.1)
     for y in (4.375, 3.275):
         arrow(ax, (3.2, 4.9), (3.8, y), LINE, 1.1)
 
@@ -119,7 +122,7 @@ def full() -> Path:
     ax.plot([13.4, 13.4], [min(ys), max(ys)], color=INK, lw=1.3)
 
     heading(ax, 13.8, 10.3, "3 · Combination")
-    steps = [("mean of the five\nprobabilities", 8.475, "out", False),
+    steps = [("mean of the six\nprobabilities", 8.475, "out", False),
              ("smoothing with neighbouring\ntrials of the session:\n0.9 own + 0.1 neighbours\n(if < 120 s apart)", 6.6, "out", False),
              ("recentring: on the person's\nmedian, then on the session's,\nthe session shift shrunk\nby n / (n + 32)", 4.6, "out", False),
              ("p_high_arousal\n> 0.5: rated above the\nperson's own median", 2.85, "result", True)]
@@ -133,8 +136,8 @@ def full() -> Path:
 
     # 4. when something is missing
     heading(ax, 3.8, 1.75, "4 · When something is missing, the mean of the models a trial has", size=12)
-    fallbacks = ["the five models\n(above)", "no encoder weights:\nwithout body",
-                 "no window:\nlogistic + boosting", "0.5\nnone of the five"]
+    fallbacks = ["the six models\n(above)", "no encoder weights:\nwithout body",
+                 "no window:\nlogistic + boosting", "0.5\nnone of the six"]
     xs, fw = [3.8, 7.25, 10.7, 14.15], 2.55
     for i, (text, x) in enumerate(zip(fallbacks, xs)):
         box(ax, x, 0.55, fw, 0.95, text, "out" if i == 0 else "fallback", size=10)
@@ -142,7 +145,7 @@ def full() -> Path:
             arrow(ax, (xs[i - 1] + fw, 1.025), (x, 1.025), GREY)
             ax.text((xs[i - 1] + fw + x) / 2, 1.12, "missing", fontsize=12, color=GREY, ha="center")
     ax.text(0.3, 1.5, "Training: 240 confirmation\nparticipants, 14,849 rated trials.\nOn people never seen:\n"
-            "balanced accuracy 0.572 / 0.572\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
+            "balanced accuracy 0.574 (seeds 1-5)\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
             linespacing=1.4)
     ax.text(3.8, 0.3, NOTE, fontsize=12, color=GREY, va="top")
     return save(fig, "architecture.png")
@@ -154,22 +157,23 @@ def compact() -> Path:
     box(ax, 0.2, 2.35, 2.2, 1.6, "15 s signal window\nEEG, heart, breathing,\nskin conductance", "input", 9.5)
     box(ax, 0.2, 0.4, 2.2, 1.6, "22 per-trial measures\n(body changes, EEG\nrhythms, muscle, place)", "measure", 9.5)
 
-    heading(ax, 3.0, 4.2, "Five members", 11)
+    heading(ax, 3.0, 4.2, "Six members", 11)
     members = [("fusion (inspired by CLIP)*:\nsignals aligned by contrastive learning", "embed"),
                ("body: frozen HuBERT-ECG and Mantis encoders", "embed"),
                ("predictive (inspired by JEPA)**:\ncross-signal prediction, body read 6 s later", "embed"),
+               ("flow (flow matching)***: each signal generated\nfrom the others, body read 6 s later", "embed"),
                ("logistic regression on the measures", "measure"),
                ("gradient-boosted trees on the measures", "measure")]
     for i, (text, kind) in enumerate(members):
-        y = 3.4 - i * 0.75
-        box(ax, 3.0, y, 4.0, 0.6, text, kind, 9.5, pad=0.08)
-        src = (2.4, 3.15) if i < 3 else (2.4, 1.2)
-        arrow(ax, src, (3.0, y + 0.3), LINE, 1.0)
-        ax.plot([7.0, 7.25], [y + 0.3, y + 0.3], color=INK, lw=1.1)
-    ax.plot([7.25, 7.25], [0.7, 3.7], color=INK, lw=1.1)
+        y = 3.45 - i * 0.62
+        box(ax, 3.0, y, 4.0, 0.52, text, kind, 9.5, pad=0.06)
+        src = (2.4, 3.15) if i < 4 else (2.4, 1.2)
+        arrow(ax, src, (3.0, y + 0.26), LINE, 1.0)
+        ax.plot([7.0, 7.25], [y + 0.26, y + 0.26], color=INK, lw=1.1)
+    ax.plot([7.25, 7.25], [3.45 - 5 * 0.62 + 0.26, 3.71], color=INK, lw=1.1)
 
     heading(ax, 7.6, 4.2, "Combination", 11)
-    box(ax, 7.6, 1.6, 3.2, 2.35, "mean of the five\n↓\nsmoothing with\nneighbouring trials\n↓\n"
+    box(ax, 7.6, 1.6, 3.2, 2.35, "mean of the six\n↓\nsmoothing with\nneighbouring trials\n↓\n"
         "recentring on the person\nand the session", "out", 9.5)
     arrow(ax, (7.25, 2.575), (7.6, 2.575))
     box(ax, 7.6, 0.4, 3.2, 0.9, "p_high_arousal\n(above the person's median)", "result", 10, bold=True, pad=0.08)

@@ -1,4 +1,4 @@
-"""The score and the two parts of the model delivered on 28 November, for figures 2 and 4.
+"""The score and the two parts of the delivered model (six members, 1 December 2026), for figures 2 and 4.
 
     python analysis/reproduce/delivered_figures.py                                    # about 1 h 20, CPU
     python analysis/reproduce/figures.py --results out/reproduce_delivered            # the figures
@@ -6,10 +6,11 @@
 model_findings.py computed the findings on 25 November, with the `jepa` member read without lag and
 without the muscle measures (0.567). This script recomputes, for the delivered model (`jepa` read 6 s
 later, the muscle seen in the EEG among the measures of `logistic` and `boosting`, as in test 54,
-analysis/experiments/emg_member.py at the git tag archive-2026-11-29), on seeds 1 to 5:
+analysis/experiments/emg_member.py at the git tag archive-2026-11-29; the sixth member `flow`, test 60;
+`jepa` and `flow` on the peak-end summary, test 61, with the seed files of test 61), on seeds 1 to 5:
 
-  score.json                   balanced accuracy of the delivered model and of its five members
-                               (analysis/representation/stack.py), under "jepa_models" as figures.py reads it
+  score.json                   balanced accuracy of the delivered model ("delivered") and of its six
+                               members (analysis/representation/stack.py), under "jepa_models" as figures.py reads it
   delivered.proba.npy          its out-of-fold probability, one value per scored trial
   two_parts.json               every signal and this probability on the clip's part and the person's part
                                (analysis/reproduce/two_parts.py)
@@ -67,14 +68,15 @@ def main() -> None:
     print("[1/3] score of the delivered model and its members (seeds 1-5)", flush=True)
     res = summarise(load(O / "pretrain_seeds_gpu"), load(O / "pretrain_seeds_combined_emb"), x,
                     session=sessions_of(trials, sessions), weigh_trials=True,
-                    position=position_of(trials, sessions), jepa=load(O / "pretrain_seeds_jepa160_lag6"),
-                    keep=keep)
-    res["jepa_models"] = res["models"]
+                    position=position_of(trials, sessions), jepa=load(O / "pretrain_seeds_jepa160_lag6_pe"),
+                    flow=load(O / "pretrain_seeds_flowcon160_lag6_pe"), peak_end=True, keep=keep)
+    m = res["models"]
+    res["jepa_models"] = {**m, "jepa_member": m["jepa_pe_member"], "flow_member": m["flow_pe_member"],
+                          "delivered": m["flow_sixth_pe"]}
     (OUT / "score.json").write_text(json.dumps(res, indent=1, default=_plain), encoding="utf-8")
     proba = OUT / "delivered.proba.npy"
-    np.save(proba, keep["proba"]["jepa"])
-    print("delivered model:", round(res["models"]["jepa"]["balanced_accuracy"], 4), res["models"]["jepa"]["ci"],
-          flush=True)
+    np.save(proba, keep["proba"]["flow_sixth_pe"])
+    print("delivered model:", round(m["flow_sixth_pe"]["balanced_accuracy"], 4), m["flow_sixth_pe"]["ci"], flush=True)
     for f in ("ceiling.json", "components.json", "hypotheses.json", "faced.json"):
         if (REPRO / f).exists():
             shutil.copy(REPRO / f, OUT / f)
