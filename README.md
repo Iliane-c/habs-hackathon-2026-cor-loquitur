@@ -76,6 +76,7 @@ No signal follows the person's part; the model reads the clip's part five times 
 | The delivered model | [`model/MODEL_CARD.md`](model/MODEL_CARD.md), [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 | Every result with its rule; the literature | [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md) |
 | The clips | [`stimulus/README.md`](stimulus/README.md) |
+| The organisers' guidelines and dataset description | [`docs/starter_kit/`](docs/starter_kit) |
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt   # Python 3.12
@@ -93,7 +94,7 @@ analysis/    one file per question; reproduce/ reruns the findings
 stimulus/    what in a clip carries its arousal
 notebooks/   two notebooks on aggregate results
 tests/       python -m pytest (the delivered model, the extraction, H1 to H3)
-docs/        results, literature, architecture
+docs/        results, literature, architecture; starter_kit/ from the organisers
 ```
 
 ## Limitations
