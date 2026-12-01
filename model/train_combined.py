@@ -274,7 +274,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     r = rule[0]
     by_author = "by the author, without a rule asking for it; test in docs/RESULTS.md"
     meta = {"model": "combined", "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
-            "decision": "delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift)",
+            "decision": "the combined model delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift); the later changes, up to the sixth model flow (30 Nov) and the peak-end summary in jepa and flow (1 Dec), by the author's decision, no rule met",
             "member_seeds": list(SEEDS), "uses_video": False,
             "target": "video rated above the participant's own median arousal",
             "models": ["fusion", "body", "logistic", "boosting", "jepa", "flow"], "then": "shift by the median of the session",
@@ -282,7 +282,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                          "ci": r["models"]["combined"]["ci"], "scheme": "participants", "seeds": "1 to 5",
                          "source": Path(a.rule[0]).name,
                          "minus_reference": [x["combined_minus_reference"] for x in rule],
-                         "note": "that of the combined model; the later changes were not shown to beat it"},
+                         "delivered_now": {"balanced_accuracy": 0.5741, "ci": [0.5633, 0.5849], "seeds": "1 to 5", "source": "analysis/reproduce/delivered_figures.py (out/reproduce_delivered/score.json)"},
+                         "note": "balanced_accuracy: that of the combined model, delivered by its rule; delivered_now: the model delivered now, whose later changes were not shown to beat it"},
             "encoders": {"heart": "HuBERT-ECG base, Edoardo-BS/hubert-ecg-base (CC BY-NC 4.0), Coppola et al. 2024, "
                                   "doi:10.1101/2024.11.14.24317328",
                          "general": "Mantis-8M, paris-noah/Mantis-8M (Apache-2.0), Feofanov et al. 2025, "
