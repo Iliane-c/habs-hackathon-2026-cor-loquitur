@@ -1,6 +1,7 @@
 """Tests of model/combined.py and model/train_combined.py: simulated data only."""
 import numpy as np
 import pandas as pd
+import pytest
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from model import combined, predict
@@ -54,6 +55,21 @@ def test_the_combined_file_round_trips_and_predicts_every_trial(tmp_path):
     q, members = combined.predict(with_jepa, table, win, usable, body, usable)
     assert set(members) == {"fusion", "body", "logistic", "boosting", "jepa"}
     assert np.isfinite(q).all() and not np.allclose(q, combined.predict(model, table, win, usable, body, usable)[0])
+    combined.save([_member(rng)] * 2, [_member(rng)], trees, {"blend": blend}, tmp_path / "w.npz", tmp_path / "w.pkl",
+                  [_member(rng)] * 3, [_member(rng)] * 2)
+    with_flow = combined.load(tmp_path / "w.npz", tmp_path / "w.pkl")
+    assert len(with_flow["jepa"]["members"]) == 3 and len(with_flow["flow"]["members"]) == 2
+    r, members = combined.predict(with_flow, table, win, usable, body, usable)
+    assert set(members) == {"fusion", "body", "logistic", "boosting", "jepa", "flow"}
+    assert np.isfinite(r).all() and not np.allclose(r, q)
+    with_flow["meta"]["jepa"] = {"peak_end": True}
+    with_flow["meta"]["flow"] = {"peak_end": True}
+    late = [{m: v + 1.0 for m, v in win.items()}, {m: v - 1.0 for m, v in win.items()}]
+    peak, members = combined.predict(with_flow, table, win, usable, body, usable, jepa_moved=late)
+    assert not np.allclose(members["jepa"], combined.predict(with_flow, table, win, usable, body, usable,
+                                                            jepa_moved=[win, win])[1]["jepa"])
+    with pytest.raises(AssertionError):
+        combined.predict(with_flow, table, win, usable, body, usable)
 
 
 def test_when_the_encoders_cannot_be_had_body_is_left_out(tmp_path, monkeypatch):
@@ -213,3 +229,17 @@ def test_choose_c_picks_from_the_grid_and_keeps_one_on_a_tie():
     x = np.c_[y + rng.normal(0, 1, len(y)), rng.normal(0, 1, (len(y), 5))]
     assert rc.choose_c(x, y, rating, who) in rc.C_GRID
     assert rc.choose_c(np.zeros((len(y), 3)), y, rating, who) == 1.0
+
+
+def test_fit_reports_what_the_meta_of_train_combined_reads():
+    pytest.importorskip("torch")
+    from model import train_combined
+    rng = np.random.default_rng(0)
+    n = 24
+    trials = pd.DataFrame({"session": np.repeat(["s1", "s2", "s3"], 8), "participant_id": np.repeat(["P1", "P2", "P3"], 8),
+                           "y": np.tile([0.0, 1.0], 12)})
+    win = {"brain": rng.standard_normal((n, 4, 30)).astype("float32"),
+           **{m: rng.standard_normal((n, 1, 120)).astype("float32") for m in ("heart", "resp", "eda")}}
+    _, lg = train_combined.fit(trials, win, np.ones(n, bool), epochs=1)
+    assert {"n_participants", "n_trials", "n_alignment_sessions"} <= set(lg)
+    assert lg["n_participants"] == 3 and lg["n_trials"] == n and lg["n_alignment_sessions"] == 3

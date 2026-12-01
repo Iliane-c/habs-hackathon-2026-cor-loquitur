@@ -1,7 +1,7 @@
 # Architecture of the delivered arousal model
 
 This document describes the model submitted on 7 December 2026 end to end: what it reads, how each of its
-five members turns a trial into a probability, how these probabilities are combined, and what answers when
+six members turns a trial into a probability, how these probabilities are combined, and what answers when
 it cannot run. The model card, with the figures and the licences, is
 [`model/MODEL_CARD.md`](../model/MODEL_CARD.md); the prediction code is in [`model/`](../model/).
 
@@ -34,7 +34,7 @@ All inputs are centred within the person or within the session, from the recordi
 neither the video nor the eye data: the organisers announced that gaze and pupil are not aligned with the
 other signals.
 
-## 2 · The five members
+## 2 · The six members
 
 Each member gives its own probability of high arousal. Three members learn a representation of the
 signals, and two read the per-trial measures.
@@ -74,9 +74,25 @@ others, with small convolutional encoders instead of Vision Transformers.
    (exponential moving average). There are no negative examples, and no ratings.
 2. **The lag.** Heart, breathing and skin are read **6 s after** the EEG, in training as in prediction, to
    follow the slow response of the body (`analysis/representation/inputs.py`, `lagged_windows`).
-3. **The regression**, weighted the same way, over five copies.
+3. **The regression**, weighted the same way, over five copies, on the peak-end summary of the windows
+   (as `fusion`; since 30 November 2026, by the author's decision: test 61, rule not met, +0.002 and +0.003).
 
 This member was delivered by the author's decision, without meeting the project's rule (see below).
+
+### generative: flow matching across signals
+
+Called `flow` in the code and in `model/combined_model.npz` (`analysis/representation/flow.py`, test 60).
+The same encoders, windows and 6 s lag as `jepa`; only the training objective changes:
+
+1. **Conditional flow matching** (Lipman et al. 2023): for each signal, a small network learns to carry
+   Gaussian noise to that signal's vector, guided by the mean of the vectors of the other signals. The
+   encoders learn through that guide what describes the distribution of the other signals.
+2. **The contrastive loss of `fusion`** is added with weight 1, so the encoders also get a direct
+   signal. No ratings.
+3. **The regression**, weighted the same way, over five copies, on the peak-end summary of the windows.
+
+This sixth member was delivered on 30 November 2026 by the author's decision. Its test did not meet the
+rule: +0.003 [−0.002 ; +0.008] over the five others on seeds 1 to 5; seeds 6 to 10 were not run.
 
 ### `logistic` and `boosting`: the per-trial measures
 
@@ -86,7 +102,7 @@ the same measures, which makes them partly redundant.
 
 ## 3 · The combination
 
-1. **The mean** of the five probabilities.
+1. **The mean** of the six probabilities.
 2. **Smoothing with neighbours.** The ratings of two consecutive trials are slightly correlated (0.118):
    each probability becomes 0.9 × its own + 0.1 × the mean of the previous and next trials, if they are
    less than 120 s apart.
@@ -104,7 +120,7 @@ A trial gets the mean of the models it has (`combined` in the `model` column):
 
 1. if torch is missing or the pre-trained weights cannot be downloaded, `body` is left out of every trial;
 2. if a session's windows cannot be read, its trials keep `logistic` and `boosting` on their measures;
-3. a trial with none of the five gets 0.5 (**`none`**).
+3. a trial with none of the six gets 0.5 (**`none`**).
 
 The fallback models used before 29 November 2026 (the earlier multimodal model and a two-signal model,
 heart and skin) are at the git tag `archive-2026-11-29-fallbacks`.
@@ -127,7 +143,7 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model** (seeds 1 to 5 / 6 to 10) | **0.572 / 0.572** |
+| **Delivered model**, six members (seeds 1 to 5; `analysis/reproduce/delivered_figures.py`) | **0.574** |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 
@@ -138,7 +154,7 @@ little of the person's own part (0.06). The details are in the notebook
 ## How the architecture was chosen
 
 Each change was tested with a rule written before the computation: the gain had to be positive, with an
-interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 57 changes tested, three met
+interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 62 changes tested, three met
 the rule: alignment on more recordings, the mean of five seeds, and the combined model. The other elements
 of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
 the predictive member, the 6 s lag, the choice of C, the muscle among the measures) were delivered by the author's decision, without showing a

@@ -128,3 +128,58 @@ def test_jepa_member_joins_position_and_needs_the_same_groups():
     except AssertionError:
         return
     raise AssertionError("other groups were accepted")
+
+
+def seeded_members(n_members=4, seed=7):
+    rng = np.random.default_rng(seed)
+    who = np.repeat([f"P{i:03d}" for i in range(30)], 20)
+    y = np.tile([0.0, 1.0], 300)
+    x = rng.standard_normal((600, len(stack.decode.SETS["all"]))) + y[:, None]
+
+    def seeded():
+        r = runs(who, y, rng)
+        for v in r.values():
+            v["rating"] = y + rng.random(600)
+            v["emb_fusion_pre"] = [rng.standard_normal((600, 4)) for _ in range(5)]
+        return r
+    return who, x, rng, [seeded() for _ in range(n_members)]
+
+
+def test_flow_candidates_beside_jepa():
+    who, x, rng, (fusion, body, jepa, flow) = seeded_members()
+    out = stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True,
+                          position=rng.random(600), jepa=jepa, flow=flow)
+    assert {"jepa", "flow_instead", "flow_sixth"} <= set(out["models"])
+
+
+def test_flow_needs_jepa_and_the_same_groups():
+    import pytest
+    who, x, rng, (fusion, body, jepa, flow) = seeded_members(seed=8)
+    with pytest.raises(AssertionError):
+        stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600), flow=flow)
+    flow[1]["fold"] = (np.arange(600) + 1) % 5
+    with pytest.raises(AssertionError):
+        stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600),
+                        jepa=jepa, flow=flow)
+
+
+def test_peak_end_reads_the_peak_end_inputs_of_jepa_and_flow():
+    who, x, rng, (fusion, body, jepa, flow) = seeded_members(seed=9)
+    for runs_ in (jepa, flow):
+        for v in runs_.values():
+            v["emb_pe_fusion_pre"] = [e + y_shift for e, y_shift in
+                                      zip(v["emb_fusion_pre"], [np.asarray(v["y"])[:, None]] * 5)]
+    keep = {}
+    out = stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600),
+                          jepa=jepa, flow=flow, peak_end=True, keep=keep)
+    assert "flow_sixth_pe" in out["models"]
+    assert not np.allclose(keep["proba"]["flow_sixth_pe"], keep["proba"]["flow_sixth"])
+
+
+def test_pretrain_seeds_peak_end_needs_embeddings():
+    import pytest
+    import pretrain_seeds
+    base = ["--sessions", "s", "--extra", "e", "--split", "p", "--out", "o"]
+    assert pretrain_seeds.options([*base, "--embeddings", "--jepa", "--peak-end"]).peak_end
+    with pytest.raises((SystemExit, AssertionError)):
+        pretrain_seeds.options([*base, "--peak-end"])

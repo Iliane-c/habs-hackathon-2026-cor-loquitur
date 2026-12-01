@@ -8,7 +8,7 @@ Every number below comes from `docs/RESULTS.md` or from the metadata of `model/c
 For each emotional video a participant watched, the model gives the probability that the participant
 rated the video **above their own median arousal**. It reads the EEG, the heart (ECG), the breathing,
 and the skin conductance recorded during the trial, **never the eyes** (see below) and **never the video**. It is the mean of
-five models of different kinds, then corrected for the level of each session. On participants it never
+six models of different kinds, then corrected for the level of each session. On participants it never
 saw, its balanced accuracy is about **0.56–0.57** (chance 0.5). This is in line with the literature on
 cross-subject arousal and well below what the video identity alone would give (0.697), for a reason we
 measured: the body reads mostly the part of arousal that everyone shares, and only a little of what is
@@ -27,7 +27,7 @@ personal.
 
 ## How it works
 
-Five models, averaged:
+Six models, averaged:
 
 | Member | Input | Model |
 |---|---|---|
@@ -36,12 +36,13 @@ Five models, averaged:
 | `logistic` | 22 per-trial measures (skin, heart and breathing changes, EEG aperiodic exponent and offset, theta/alpha/beta oscillations by region, muscle seen in the EEG by region) and the place of the trial in its session | logistic regression |
 | `boosting` | the same measures | gradient-boosted trees |
 | `jepa` | the windows of `fusion` with heart, breathing and skin read 6 s after the EEG, encoded by encoders trained by joint-embedding prediction on such windows (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
+| `flow` | the windows of `jepa`, encoded by encoders trained by conditional flow matching between the signals (each signal's embedding generated from noise, conditioned on the mean of the others) with the contrastive loss of `fusion` added (160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 
-The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` reads one window per
-trial, its body part 6 s late): the mean of the maximum of the
+The four members with encoders (`fusion`, `body`, `jepa`, `flow`) summarise each trial by its peak and its
+end (in `jepa` and `flow` every window has its body part 6 s late): the mean of the maximum of the
 embeddings of the windows moved by 0, +2 and +4 s and of the +4 s one (the body answers late).
 
-The mean of the five probabilities is then, in this order:
+The mean of the six probabilities is then, in this order:
 1. mixed with that of its neighbouring trials in the session (0.9 / 0.1, neighbours within 120 s);
 2. shifted by the median of the session, the shift shrunk by the session's size (K = 32).
 
@@ -51,7 +52,7 @@ participant's median.
 
 **When something is missing**, a trial gets the mean of the models it has: without torch or the encoder
 weights (no download), `body` is left out of every trial; a session whose windows cannot be read keeps
-`logistic` and `boosting` on its measures; a trial with none of the five gets 0.5. `predictions_summary.json`
+`logistic` and `boosting` on its measures; a trial with none of the six gets 0.5. `predictions_summary.json`
 says whether the encoders were available and lists the sessions concerned. The fallback models used
 before 29 November 2026 (the earlier multimodal model and the two-signal model) are at the git tag `archive-2026-11-29-fallbacks`.
 
@@ -73,16 +74,17 @@ groups, and each group is predicted by models trained on the others.
 |---|---|---|
 | Combined model, delivered by its rule (seeds 1–5) | 0.561 [0.550 ; 0.571] | `combined.json` |
 | With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
-| Delivered now: four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
+| Four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
 | The same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
-| Delivered now: the same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
+| The same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
+| Delivered now: six models, with `flow`, `jepa` and `flow` on the peak-end summary (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce/delivered_figures.py` |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Fifty-seven changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
++0.010 over the previous model). Sixty-two changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
 with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (git tag `archive-2026-11-28`).
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
@@ -100,6 +102,8 @@ includes zero; the expected performance stays that of the combined model):
 | 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
 | 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1 in the test; 1.0, 1.0, 0.3, 0.1, 0.3 in the weights retrained on 29 Nov) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
 | 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`, git tag `archive-2026-11-29`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
+| 30 Nov | the peak-end summary read by `jepa` and `flow` too (test 61, `stack.py --peak-end`); kept by the author's decision, its rule not met | +0.002 [−0.004 ; +0.007] | +0.003 [−0.002 ; +0.008] |
+| 30 Nov | sixth model `flow` (conditional flow matching plus the loss of `fusion`, test 60, `analysis/representation/flow.py`); its rule was not met on seeds 1–5, so seeds 6–10 were not run | +0.003 [−0.002 ; +0.008] | not run |
 
 ## What the model reads, and why it stops at 0.57
 
@@ -132,7 +136,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   be closer to 0.56. Without the eye data, the fifth model `jepa` lowered the cross-validated score, by an
   amount whose interval excluded zero on seeds 6 to 10. Read 6 s later it no longer does, but neither it
   nor any other member is shown to help: left out one at a time, no member changes the score with an
-  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series).
+  interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series). The sixth model `flow` (test 60) and the peak-end summary in `jepa` and `flow` (test 61) did not meet
+  their rules either (+0.003, and +0.002 / +0.003).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
@@ -167,7 +172,7 @@ python -m model.train_combined --sessions out/confirmation --split analysis/conf
 ```
 
 `train_combined` applies every change of the table above in one pass (weights, place, peak-end, `jepa` read
-6 s later, no eye data, C of the fusion, EMG).
+6 s later, no eye data, C of the fusion, EMG, `flow`, peak-end for `jepa` and `flow`).
 
 ## Licences and citations
 

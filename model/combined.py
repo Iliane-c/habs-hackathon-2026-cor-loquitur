@@ -1,7 +1,7 @@
 """The combined model, delivered by the rule of analysis/representation/stack.py (decision of 19 November 2026).
 
 On the training participants it beat the blend delivered before on seeds 1 to 5 and again on seeds 6
-to 10, each interval excluding zero (docs/RESULTS.md). It is the mean of five models, then a shift by
+to 10, each interval excluding zero (docs/RESULTS.md). It is the mean of six models, then a shift by
 the median of the session:
   fusion    the alignment of the four signals (model/fusion.py), five members, two-class regression;
   body      the same alignment where heart, respiration and skin are read first by the frozen
@@ -9,16 +9,20 @@ the median of the session:
             same video; five members, two-class regression;
   jepa      five members whose encoders are trained on the recordings of `fusion` by the joint-embedding
             predictive objective of analysis/representation/jepa.py (160 epochs), then the weighted
-            two-class regression on the trial's own window;
+            two-class regression on the peak-end summary of its windows;
+  flow      five members whose encoders are trained by conditional flow matching between the signals, with
+            the loss of `fusion` added (analysis/representation/flow.py --flow-contrast, test 60, 160 epochs,
+            the body read 6 s after the brain as for `jepa`), then the weighted regression;
   logistic  the regression on the per-trial measures (`blend` of model/fusion.py; 19 since the eye data
             was withdrawn on 25 November 2026, 22 since the muscle seen in the EEG was added on
             28 November 2026);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
   then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
 
-Five changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
+Seven changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
 by the session's size, the smoothing with neighbouring trials, the peak-end summary, the fifth model
-`jepa`); each one, with its test on seeds 1 to 5 and 6 to 10, is in the table of model/MODEL_CARD.md.
+`jepa`; 30 Nov: the sixth model `flow`, whose test did not meet its rule; 1 Dec: the peak-end summary in `jepa`
+and `flow`, test 61, rule not met); each one, with its test on seeds 1 to 5 and 6 to 10, is in the table of model/MODEL_CARD.md.
 A trial missing a model gets the mean of the models it has; a trial with none is left to the delivered
 path. Trained by model/train_combined.py; predictions by model/predict.py.
 
@@ -42,7 +46,7 @@ from model import fusion  # noqa: E402
 
 MODEL_FILE = ROOT / "model" / "combined_model.npz"
 BOOSTING_FILE = ROOT / "model" / "combined_boosting.pkl"
-GROUPS = {"fusion": "f", "body": "b", "jepa": "j"}
+GROUPS = {"fusion": "f", "body": "b", "jepa": "j", "flow": "w"}
 
 
 PLACE = "place"
@@ -60,8 +64,8 @@ def place(onset: np.ndarray, session: np.ndarray) -> np.ndarray:
 
 
 def save(fusion_members: list, body_members: list, boosting, meta: dict, path: Path = MODEL_FILE,
-         boosting_path: Path = BOOSTING_FILE, jepa_members: list = ()) -> None:
-    groups = (("fusion", fusion_members), ("body", body_members), ("jepa", jepa_members))
+         boosting_path: Path = BOOSTING_FILE, jepa_members: list = (), flow_members: list = ()) -> None:
+    groups = (("fusion", fusion_members), ("body", body_members), ("jepa", jepa_members), ("flow", flow_members))
     arrays = {f"{GROUPS[g]}{k}.{name}": v for g, members in groups
               for k, (w, lg) in enumerate(members) for name, v in fusion._arrays(w, lg).items()}
     np.savez_compressed(path, meta=np.array(json.dumps(meta, ensure_ascii=False)), **arrays)
@@ -149,12 +153,15 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
 
 def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, body_win: dict,
             body_usable: np.ndarray, moved: list[dict] | None = None, body_moved: list[dict] | None = None,
-            jepa_win: dict | None = None) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+            jepa_win: dict | None = None, jepa_moved: list[dict] | None = None
+            ) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     """The probability of the combined model for every row of `table` (one row per trial, with
     `participant_id`, `session` and the measures), and that of each of its models (four, five with
-    `jepa`). `moved`, `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds
-    `peak_end` (never by `jepa`, which reads the trial's own window). `jepa_win`: the windows of `jepa` when
-    its meta holds `lag_s` (inputs.lagged_windows: the body read lag_s s after the brain), required then."""
+    `jepa`, six with `flow`). `moved`, `body_moved`: the windows moved by fusion.PEAK_END_SHIFTS, used when `meta` holds
+    `peak_end`. `jepa_win`: the windows of `jepa` when
+    its meta holds `lag_s` (inputs.lagged_windows: the body read lag_s s after the brain), required then.
+    `jepa_moved`: those windows moved by fusion.PEAK_END_SHIFTS, read by `jepa` and `flow` when their meta
+    holds `peak_end` (30 November 2026), required then."""
     if "peak_end" not in model["meta"]:
         moved = body_moved = None
     who = table.participant_id.to_numpy()
@@ -166,6 +173,14 @@ def predict(model: dict, table: pd.DataFrame, win: dict, usable: np.ndarray, bod
     if model.get("jepa", {}).get("members"):
         lag = model["meta"].get("jepa", {}).get("lag_s", 0)
         assert not lag or jepa_win is not None, "this jepa reads the body lag_s s after the brain: give jepa_win"
-        members["jepa"] = fusion.predict_windows(model["jepa"], jepa_win if lag else win, usable, who)
+    for g in ("jepa", "flow"):                        # flow is trained on the windows of jepa, the same lag
+        if not model.get(g, {}).get("members"):
+            continue
+        lag = model["meta"].get("jepa", {}).get("lag_s", 0)
+        assert not lag or jepa_win is not None, f"this {g} reads the body lag_s s after the brain: give jepa_win"
+        peak = model["meta"].get(g, {}).get("peak_end", False)
+        assert not peak or jepa_moved is not None, f"this {g} reads the peak-end summary: give jepa_moved"
+        members[g] = fusion.predict_windows(model[g], jepa_win if lag else win, usable, who,
+                                            jepa_moved if peak else None)
     onset = table.onset.to_numpy(float) if "onset" in table else None
     return stacked(members, table.session.to_numpy(), who, onset), members

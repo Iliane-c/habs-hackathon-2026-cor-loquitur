@@ -28,6 +28,7 @@ from align import EPOCHS, K_FOLDS, load_session  # noqa: E402
 from fusion import (DELIVERED, MODALITIES, _logistic, all_windows, centre_rows, embed,  # noqa: E402
                     paired_difference, train_encoders)
 from inputs import POST, PRE, lagged, trial_windows  # noqa: E402
+from model.fusion import PEAK_END_SHIFTS  # noqa: E402
 
 STEP = 5                        # s between two windows of the dense alignment
 NAMES = ("fusion", "fusion_pre")
@@ -99,7 +100,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
         summaries: Sequence[str] = decode.SETS["all"], epochs: int = EPOCHS, n_boot: int = 2000, seed: int = 0,
         names: Sequence[str] = NAMES, keep: dict | None = None, keep_embeddings: bool = False,
         trainer: Callable | None = None, lag: int = 0, body: bool = False, cross_session: bool = False,
-        labelled: tuple | None = None) -> dict:
+        labelled: tuple | None = None, peak_end: bool = False) -> dict:
     """Cross-validated scores of `fusion` and `fusion_pre` and their paired difference.
 
     `names` restricts the models (each keeps the random draws it has in the full run); `keep`, a dict,
@@ -118,10 +119,14 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
     receives the input of every fold's regression for their scored trials (`emb_x_<model>`), their target,
     participant and rating (`x_y`, `x_who`, `x_rating`). The probabilities of the run do not use them.
     With `trainer`, `lag` or `body`, `names` must be `fusion_pre` alone; `lag` and `body` do not go together.
+    `peak_end` (with `keep_embeddings`, test 61): `keep` also receives `emb_pe_<model>`, the same input made of
+    the peak-end summary (model/fusion.peak_end) of the trial's window and of its windows moved by
+    PEAK_END_SHIFTS (an unusable moved window replaced by the trial's own, read with the lag as the trial's).
     """
     names = [n for n in NAMES if n in names]
     assert not (trainer or lag or body) or names == ["fusion_pre"], "a variant is run for fusion_pre alone"
     assert not (lag and body), "the lag and the pre-trained body are run apart"
+    assert not peak_end or (keep_embeddings and not body and labelled is None), "--peak-end goes with the embeddings alone"
     assert not cross_session or body, "the cross-session negatives go with the pre-trained body"
     torch.set_num_threads(4)
     torch.manual_seed(seed)
@@ -138,6 +143,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
     scored = usable & trials[columns].notna().all(axis=1).to_numpy()   # as fusion.py
     n_without_lag = n_without_trace = 0
     dense_of = dense_windows
+    plain = sessions
     if lag:
         sessions, extra = [lagged(s, lag) for s in sessions], [lagged(s, lag) for s in extra]
         _, later, usable_later = all_windows(trials, sessions)
@@ -152,6 +158,16 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
                 return train_encoders(data, epochs, rng, cross_session=True)
         pretrained, has = source.trial_body(trials, sessions, win)
         win, n_without_trace = {**win, **pretrained}, int((scored & ~has).sum())
+    moved = []
+    if peak_end:
+        for d in PEAK_END_SHIFTS:
+            shifted = trials.assign(onset=trials.onset + d)
+            _, w, ok = all_windows(shifted, plain)
+            if lag:
+                _, wl, okl = all_windows(shifted, sessions)
+                w = {m: np.where(okl[:, None, None], wl[m], w[m]) for m in MODALITIES}
+            moved.append({m: np.where(ok[:, None, None], w[m], win[m]) for m in MODALITIES})
+        inputs_pe = {n: [] for n in names}
     if labelled is not None:
         assert not lag, "the exploration trials go without lag"
         tx, wx, ux = all_windows(*labelled)
@@ -181,6 +197,11 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
             proba[name][test] = _logistic(x, y, train, test)
             if keep_embeddings:
                 inputs[name].append(x[scored].astype("float32"))
+                if peak_end:
+                    views = [emb, *(embed(enc, mv) for mv in moved)]
+                    pe = {m: (np.max([v[m] for v in views], axis=0) + views[-1][m]) / 2 for m in MODALITIES}
+                    inputs_pe[name].append(np.hstack([centre_rows(np.where(scored[:, None], pe[m], np.nan), who)
+                                                      for m in MODALITIES])[scored].astype("float32"))
                 if labelled is not None:
                     ex = embed(enc, wx)
                     inputs_x[name].append(np.hstack([centre_rows(np.where(scored_x[:, None], ex[m], np.nan), who_x)
@@ -201,6 +222,8 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
         if keep_embeddings:
             keep.update(fold=fold[rows], rating=trials.arousal.to_numpy(float)[rows],
                         **{f"emb_{n}": np.stack(v) for n, v in inputs.items()})
+            if peak_end:
+                keep.update(**{f"emb_pe_{n}": np.stack(v) for n, v in inputs_pe.items()})
             if labelled is not None:
                 keep.update(x_y=tx.y.to_numpy(float)[scored_x], x_who=who_x[scored_x],
                             x_rating=tx.arousal.to_numpy(float)[scored_x],
