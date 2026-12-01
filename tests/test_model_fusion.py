@@ -1,4 +1,4 @@
-"""Tests of model/fusion.py (the numpy encoders of the combined model), simulated data only."""
+"""Tests of model/fusion.py and of the trial windows it reads, simulated data only."""
 import json
 import sys
 
@@ -14,8 +14,61 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from align import Encoder  # noqa: E402
 from model import fusion  # noqa: E402
-from fusion import MODALITIES, all_windows  # noqa: E402
-from test_fusion import table  # noqa: E402
+from fusion import BODY_FS, MODALITIES, POST, PRE, all_windows, trial_windows  # noqa: E402
+
+
+def session(pid="P000", n_trials=30, seed=0, effect=None):
+    """A session of noise; `effect` (one value per trial) is added to every signal during the video."""
+    rng = np.random.default_rng(seed)
+    T = n_trials * 22 + 30
+    onset = 10 + 22 * np.arange(n_trials)
+    fast = {k: rng.standard_normal(T * BODY_FS) for k in ("h", "resp", "eda")}
+    clean = rng.standard_normal((T, 20))
+    for a, e in zip(onset, np.zeros(n_trials) if effect is None else effect):
+        clean[a:a + POST] += e
+        for v in fast.values():
+            v[a * BODY_FS:(a + POST) * BODY_FS] += e
+    return {"pid": pid, "session": f"{pid}_day-1", "onset": onset.astype(float), "clean": clean.astype("float32"),
+            "bad": np.zeros(T * BODY_FS, bool), "eda_bad": np.zeros(T * BODY_FS, bool),
+            **{k: v.astype("float32") for k, v in fast.items()}}
+
+
+def test_trial_windows_cover_the_seconds_before_the_video_and_the_video_only():
+    s = session()
+    s["clean"][:] = np.arange(len(s["clean"]))[:, None]
+    s["h"][:] = np.arange(len(s["h"])) / BODY_FS
+    win, ok = trial_windows(s, s["onset"])
+    assert ok.all() and set(win) == set(MODALITIES)
+    assert win["brain"].shape == (30, 20, PRE + POST - 1) and win["heart"].shape == (30, 1, (PRE + POST) * BODY_FS)
+    a = int(s["onset"][3])
+    assert win["brain"][3, 0, 0] == a - PRE and win["brain"][3, 0, -1] == a + POST - 2     # row j covers j..j+2 s
+    assert win["heart"][3, 0, 0] == a - PRE and win["heart"][3, 0, -1] == a + POST - 1 / BODY_FS
+
+
+def test_trial_windows_drop_a_trial_at_an_edge_or_on_an_unusable_sample():
+    s = session()
+    a = int(s["onset"][5])
+    s["bad"][(a + 2) * BODY_FS] = True
+    s["eda_bad"][(int(s["onset"][7]) - 1) * BODY_FS] = True
+    onsets = np.concatenate([[2.0], s["onset"], [len(s["clean"]) - 3.0]])
+    win, ok = trial_windows(s, onsets)
+    assert list(np.flatnonzero(~ok)) == [0, 6, 8, 31]
+    assert len(win["eda"]) == len(onsets) and np.isfinite(win["eda"]).all()
+
+
+def table(n_people, informative, seed=0):
+    rng = np.random.default_rng(seed)
+    sessions, rows = [], []
+    for p in range(n_people):
+        effect = rng.standard_normal(30)
+        s = session(f"P{p:03d}", seed=seed * 1000 + p, effect=effect if informative else None)
+        sessions.append(s)
+        rows.append(pd.DataFrame({"participant_id": s["pid"], "session": s["session"], "onset": s["onset"],
+                                  "video": [f"v{k}" for k in rng.permutation(30)],
+                                  "y": (effect > np.median(effect)).astype(float), "arousal_c": effect,
+                                  "dhr": rng.standard_normal(30), "eda": rng.standard_normal(30),
+                                  "s3": informative * effect + 2 * rng.standard_normal(30)}))
+    return pd.concat(rows, ignore_index=True), sessions
 
 
 def encoders(seed=0):

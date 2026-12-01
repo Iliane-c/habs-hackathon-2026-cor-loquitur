@@ -252,7 +252,7 @@ def process(data_dir: Path, out_dir: Path) -> None:
     else CANDIDATES. Participants: the optional analysis/config/run.json may hold `pids` (a list)
     and/or `slice` ("i/n": every n-th participant from the i-th, in sorted order); the
     environment variables COR_PIDS ("P001,P002") and COR_SLICE override them.
-    Without labels_train.csv (docs/starter_kit/sample/) only the P001 artefact recording is run:
+    Without labels_train.csv (tests/sample/) only the P001 artefact recording is run:
     it has no emotion-video events, so it yields zero trial rows, which still
     checks the chain from BDF to files.
     """

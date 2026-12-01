@@ -1,5 +1,6 @@
 """Reading the HABS recordings into per-trial tables, for the analyses and for the delivered model.
 
+  bdf_loader.py  the organisers' BDF loader (starter kit, unchanged)
   signals.py     loads one BDF session (EEG at 250 Hz, in uV) and finds its heartbeats
   locate.py      finds where the recordings of a session are (PREPROCESSED, CURATED or elsewhere)
   trials.py      the trial table: one row per emotion video, timed within its segment

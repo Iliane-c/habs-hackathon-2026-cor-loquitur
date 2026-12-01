@@ -1,3 +1,4 @@
+"""BDF loader of the HABS starter kit (organisers' code, kept unchanged)."""
 import json
 from pathlib import Path
 

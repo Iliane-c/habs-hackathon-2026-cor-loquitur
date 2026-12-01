@@ -1,6 +1,7 @@
 """Copy the aggregate result files the notebooks read into notebooks/results/, with no participant in them.
 
-    python analysis/reproduce/summaries.py      # after hypotheses.py, model_findings.py and two_parts.py
+    python analysis/reproduce/summaries.py      # after hypotheses.py, model_findings.py, delivered_figures.py
+                                                # and secondary_metrics.py
 
 The result files of the project live in out/ (git-ignored, as the data). The notebooks of notebooks/ read
 a copy of the aggregate ones, so that they run without the data. `scrub` removes from a result every
@@ -18,13 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 PID = re.compile(r"^P\d{3}$")
 MAX_LIST = 200                   # longer lists are vectors of trials or participants, not aggregates
 
-FILES = {
-    "out/reproduce": ["hypotheses", "faced", "coupling_equivalence", "score", "score_new",
-                      "ceiling", "components", "readability", "two_parts"],
-    "out/confirmation": ["jepa_lag", "jepa_lag_long", "jepa_lag6_new",
-                         "variant_lag", "variant_lag6", "variant_lag6_new", "fusion_c",
-                         "fusion_c_weighted", "fusion_c_weighted_new", "fusion_nobrain", "fusion_nobrain_new",
-                         "members_loo", "members_loo_new"],
+FILES = {        # source folder: {file name there: name in notebooks/results/}
+    "out/reproduce": {n: n for n in ("hypotheses", "faced", "coupling_equivalence", "ceiling", "components",
+                                     "readability")},
+    "out/reproduce_delivered": {"score": "score_delivered", "two_parts": "two_parts", "secondary": "secondary",
+                                "ceiling_delivered": "ceiling_delivered"},
 }
 
 
@@ -61,12 +60,12 @@ def export(dest: Path = ROOT / "notebooks" / "results") -> list[str]:
     dest.mkdir(parents=True, exist_ok=True)
     done = []
     for folder, names in FILES.items():
-        for name in names:
+        for name, copy in names.items():
             src = ROOT / folder / f"{name}.json"
             if src.exists():
                 data = scrub(json.loads(src.read_text(encoding="utf-8")))
-                (dest / f"{name}.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-                done.append(name)
+                (dest / f"{copy}.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                done.append(copy)
     return done
 
 
