@@ -7,6 +7,8 @@
     # the same with the seed files *_new for seeds 6 to 10 (analysis/reproduce/model_findings.py runs both)
     # test 58: --jepa out/confirmation/pretrain_seeds_jepa160_lag6 --flow out/confirmation/pretrain_seeds_flow160_lag6
     #          --out out/confirmation/flow.json (flow in place of jepa, and flow as a sixth member)
+    # test 61: --jepa out/confirmation/pretrain_seeds_jepa160_lag6_pe --flow out/confirmation/pretrain_seeds_flowcon160_lag6_pe
+    #          --peak-end --out out/confirmation/peak_end.json (jepa and flow on the peak-end summary)
 
 The cross-validation behind every score of the delivered model (model/MODEL_CARD.md). Each member is
 fitted on groups of participants and predicts the others, with the groups of the seed files of
@@ -98,15 +100,16 @@ def fit_proba(kind: str, x: np.ndarray, y: np.ndarray, train: np.ndarray, test: 
 
 
 def refit(runs: dict[int, dict], emb: bool, kind: str, xm: np.ndarray, weighted: bool,
-          y: np.ndarray, who: np.ndarray, rating: np.ndarray) -> np.ndarray:
+          y: np.ndarray, who: np.ndarray, rating: np.ndarray, key: str = "emb_") -> np.ndarray:
     """One member refitted in the groups of every seed of `runs`, averaged over the seeds: on the seed's
-    embeddings of each group (emb) or on the measures `xm`, with the trial weights if `weighted`."""
+    embeddings of each group (emb; `key` "emb_pe_": the peak-end ones) or on the measures `xm`, with the
+    trial weights if `weighted`."""
     ps = []
     for r in runs.values():
         p, fold = np.full(len(y), np.nan), r["fold"].astype(int)
         for k in np.unique(fold):
             train, test = np.flatnonzero(fold != k), np.flatnonzero(fold == k)
-            xk = r["emb_" + MODEL][k].astype(float) if emb else xm
+            xk = r[key + MODEL][k].astype(float) if emb else xm
             w = trial_weights(rating, who, train) if weighted else None
             p[test] = fit_proba(kind, xk, y, train, test, w)
         ps.append(p)
@@ -116,10 +119,11 @@ def refit(runs: dict[int, dict], emb: bool, kind: str, xm: np.ndarray, weighted:
 def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_boot: int = 2000,
               seed: int = 0, session: np.ndarray | None = None, weigh_trials: bool = False,
               position: np.ndarray | None = None, jepa: dict | None = None, keep: dict | None = None,
-              flow: dict | None = None) -> dict:
+              flow: dict | None = None, peak_end: bool = False) -> dict:
     """The members, the steps of the delivered model and their comparison (see the module docstring).
     `keep`, if given, receives the probabilities of every model with y and who. `flow` (with `jepa`) adds
-    `flow_instead` (the five with flow in place of jepa) and `flow_sixth` (the five and flow)."""
+    `flow_instead` (the five with flow in place of jepa) and `flow_sixth` (the five and flow). `peak_end`
+    (with `flow`) adds `flow_sixth_pe`: `flow_sixth` with jepa and flow on their peak-end inputs (test 61)."""
     assert sorted(fusion) == sorted(body), "not the same seeds"
     first = next(iter(fusion.values()))
     y, who = np.asarray(first["y"], float), first["who"]
@@ -146,6 +150,8 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
             cases = (("position", True, xm), ("jepa", True, xm))
             if flow is not None:
                 cases += (("flow_instead", True, xm), ("flow_sixth", True, xm))
+                if peak_end:
+                    cases += (("flow_sixth_pe", True, xm),)
             for runs in (jepa, *([flow] if flow is not None else [])):
                 for k in fusion:
                     assert k in runs and np.array_equal(runs[k]["fold"], fusion[k]["fold"]), "not the groups of --fusion"
@@ -155,13 +161,15 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
         else:
             cases = (("unweighted", False, x), ("trial_weighted", True, x))
         for name, weighted, xm in cases:
-            members = [(fusion, True, "logistic"), (body, True, "logistic"),
-                       (fusion, False, "logistic"), (fusion, False, "boosting")]
+            members = [(fusion, True, "logistic", "emb_"), (body, True, "logistic", "emb_"),
+                       (fusion, False, "logistic", "emb_"), (fusion, False, "boosting", "emb_")]
             if name in ("jepa", "flow_sixth"):
-                members.append((jepa, True, "logistic"))
+                members.append((jepa, True, "logistic", "emb_"))
             if name in ("flow_instead", "flow_sixth"):
-                members.append((flow, True, "logistic"))
-            parts = [refit(runs, emb, kind, xm, weighted, y, who, rating) for runs, emb, kind in members]
+                members.append((flow, True, "logistic", "emb_"))
+            if name == "flow_sixth_pe":
+                members += [(jepa, True, "logistic", "emb_pe_"), (flow, True, "logistic", "emb_pe_")]
+            parts = [refit(runs, emb, kind, xm, weighted, y, who, rating, key) for runs, emb, kind, key in members]
             if name == "jepa":
                 proba["jepa_member"], proba["fusion_member"] = parts[4], parts[0]
                 if keep is not None:      # the five members before the shift (analysis/experiments/members_loo.py, git tag archive-2026-11-28)
@@ -234,6 +242,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--position", action="store_true", help="with --trial-weights: the place of the trial in its session")
     p.add_argument("--jepa", help="with --position: seed files of pretrain_seeds.py --jepa --embeddings, the fifth member")
     p.add_argument("--flow", help="with --jepa: seed files of pretrain_seeds.py --flow --embeddings, the candidate")
+    p.add_argument("--peak-end", action="store_true", help="with --flow (seed files of --peak-end): test 61")
     a = p.parse_args(argv)
     trials, sessions, _ = load_sessions(a.sessions, a.extra, a.split, a.participants)
     y, who, hand = scored_measures(trials, sessions)
@@ -272,7 +281,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             raise SystemExit("the flow member collapsed")
         mine = {}
         got = summarise(fusion, body, hand["measures"], keep=mine, session=sessions_of(trials, sessions),
-                        weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa), flow=load(a.flow))
+                        weigh_trials=True, position=position_of(trials, sessions), jepa=load(a.jepa), flow=load(a.flow),
+                        peak_end=a.peak_end)
         diffs = {c: paired_difference(y, mine["proba"][c], mine["proba"]["jepa"], who, 2000, 0)
                  for c in ("flow_instead", "flow_sixth")}
         results = {**results, "candidate": "flow", "flow_models": got["models"],
@@ -282,6 +292,13 @@ def main(argv: Sequence[str] | None = None) -> None:
                    "rule": {"text": "deliver flow only if the candidate minus jepa is positive and its interval "
                                     "excludes zero on seeds 1 to 5, and positive on seeds 6 to 10",
                             "passes_on_these_seeds": {c: bool(d["ci"][0] > 0) for c, d in diffs.items()}}}
+        if a.peak_end:
+            d = paired_difference(y, mine["proba"]["flow_sixth_pe"], mine["proba"]["flow_sixth"], who, 2000, 0)
+            results = {**results, "candidate": "flow_sixth_pe", "flow_sixth_pe_minus_flow_sixth": d,
+                       "rule": {"text": "keep the peak-end summary in jepa and flow only if flow_sixth_pe minus "
+                                        "flow_sixth is positive and its interval excludes zero on seeds 1 to 5, "
+                                        "and positive on seeds 6 to 10",
+                                "passes_on_these_seeds": bool(d["ci"][0] > 0)}}
     Path(a.out).write_text(json.dumps(confirm._json_safe(results), indent=1, allow_nan=False), encoding="utf-8")
     print(f"wrote {a.out}")
 

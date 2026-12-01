@@ -62,6 +62,14 @@ def test_the_combined_file_round_trips_and_predicts_every_trial(tmp_path):
     r, members = combined.predict(with_flow, table, win, usable, body, usable)
     assert set(members) == {"fusion", "body", "logistic", "boosting", "jepa", "flow"}
     assert np.isfinite(r).all() and not np.allclose(r, q)
+    with_flow["meta"]["jepa"] = {"peak_end": True}
+    with_flow["meta"]["flow"] = {"peak_end": True}
+    late = [{m: v + 1.0 for m, v in win.items()}, {m: v - 1.0 for m, v in win.items()}]
+    peak, members = combined.predict(with_flow, table, win, usable, body, usable, jepa_moved=late)
+    assert not np.allclose(members["jepa"], combined.predict(with_flow, table, win, usable, body, usable,
+                                                            jepa_moved=[win, win])[1]["jepa"])
+    with pytest.raises(AssertionError):
+        combined.predict(with_flow, table, win, usable, body, usable)
 
 
 def test_when_the_encoders_cannot_be_had_body_is_left_out(tmp_path, monkeypatch):

@@ -224,7 +224,7 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.
 
-### 8.2 The 60 changes tested
+### 8.2 The 61 changes tested
 
 Three meet their rule: alignment on more recordings (+0.012 [+0.001 ; +0.023]), the mean of five seeds
 (+0.009 [+0.004 ; +0.014]) and the combined model. The pre-trained body alone met it once against a
@@ -248,6 +248,7 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
 | Flow matching, 29/11 (test 58, `analysis/representation/flow.py`, `stack.py --flow`) | encoders trained by conditional flow matching between modalities (each signal's embedding generated from noise, conditioned on the mean of the three others; body read 6 s later, 160 epochs, otherwise as `jepa`), tested in place of `jepa` and as a sixth member | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.000 [−0.004 ; +0.005], sixth member +0.002 [−0.003 ; +0.007]; no collapse (lowest spread 0.032, level 0.018); not delivered |
 | Flow matching with read-out, 30/11 (test 59, `flow.py --flow-readout`) | test 58 with t drawn logit-normal around 0.5, the condition dropped with probability 0.15, and the hidden layer of each velocity network at t = 0.5 read beside the embedding (docs: Esser et al. 2024; Chefer et al. 2026, Self-Flow) | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.002 [−0.005 ; +0.008], sixth member −0.001 [−0.007 ; +0.005]; no collapse (lowest spread 0.027, level 0.018); not delivered |
 | Flow matching with the contrastive loss, 30/11 (test 60, `flow.py --flow-contrast`) | test 58 with the loss of the `fusion` member (`loo_loss`, learned temperature) added to the flow loss with weight 1, so the encoders get a direct gradient besides the one through the condition | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.002 [−0.004 ; +0.007], sixth member +0.003 [−0.002 ; +0.008]; no collapse (lowest spread 0.040, level 0.018); delivered on 30/11 as the sixth model by the author's decision, the rule not met |
+| Peak-end summary in `jepa` and `flow`, 30/11-01/12 (test 61, `stack.py --peak-end`, `pretrain_seeds.py --peak-end`) | the regressions of `jepa` and `flow` read the peak-end summary of the trial's window and of the windows moved by +2 and +4 s, as `fusion` and `body`; compared with the delivered six on the same encoders | flow_sixth_pe minus flow_sixth: seeds 1 to 5 +0.002 [−0.004 ; +0.007], seeds 6 to 10 +0.003 [−0.002 ; +0.008]; rule not met; no collapse; kept on 01/12 by the author's decision |
 
 ### 8.3 What these tests teach
 

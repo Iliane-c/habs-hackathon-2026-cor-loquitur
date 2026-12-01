@@ -74,7 +74,8 @@ others, with small convolutional encoders instead of Vision Transformers.
    (exponential moving average). There are no negative examples, and no ratings.
 2. **The lag.** Heart, breathing and skin are read **6 s after** the EEG, in training as in prediction, to
    follow the slow response of the body (`analysis/representation/inputs.py`, `lagged_windows`).
-3. **The regression**, weighted the same way, over five copies.
+3. **The regression**, weighted the same way, over five copies, on the peak-end summary of the windows
+   (as `fusion`; since 30 November 2026, by the author's decision: test 61, rule not met, +0.002 and +0.003).
 
 This member was delivered by the author's decision, without meeting the project's rule (see below).
 
@@ -88,7 +89,7 @@ The same encoders, windows and 6 s lag as `jepa`; only the training objective ch
    encoders learn through that guide what describes the distribution of the other signals.
 2. **The contrastive loss of `fusion`** is added with weight 1, so the encoders also get a direct
    signal. No ratings.
-3. **The regression**, weighted the same way, over five copies.
+3. **The regression**, weighted the same way, over five copies, on the peak-end summary of the windows.
 
 This sixth member was delivered on 30 November 2026 by the author's decision. Its test did not meet the
 rule: +0.003 [−0.002 ; +0.008] over the five others on seeds 1 to 5; seeds 6 to 10 were not run.
@@ -153,7 +154,7 @@ little of the person's own part (0.06). The details are in the notebook
 ## How the architecture was chosen
 
 Each change was tested with a rule written before the computation: the gain had to be positive, with an
-interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 60 changes tested, three met
+interval excluding zero, on seeds 1 to 5 **and** on five new seeds 6 to 10. Of 61 changes tested, three met
 the rule: alignment on more recordings, the mean of five seeds, and the combined model. The other elements
 of the architecture (trial weighting, place in the session, smoothing, shrunk recentring, peak-end summary,
 the predictive member, the 6 s lag, the choice of C, the muscle among the measures) were delivered by the author's decision, without showing a

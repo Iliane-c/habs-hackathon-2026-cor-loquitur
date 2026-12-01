@@ -13,6 +13,7 @@
         --out out/confirmation/pretrain_seeds_flowread160_lag6.json
     python analysis/representation/pretrain_seeds.py $C --embeddings --flow --flow-contrast --epochs 160 --jepa-lag 6
         --out out/confirmation/pretrain_seeds_flowcon160_lag6.json
+    # test 61: the same jepa and flow runs with --peak-end, out *_pe (and --seeds 6 7 8 9 10, out *_pe_new)
 
 Every number here is exploratory (after the one-shot confirmatory analysis). Without an option, `fusion`
 and `fusion_pre` (analysis/representation/pretrain.py) are trained with each seed and compared. Rule,
@@ -114,6 +115,7 @@ def options(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--flow-readout", action="store_true", help="with --flow: logit-normal times and the velocity network read (test 59)")
     p.add_argument("--flow-contrast", action="store_true", help="with --flow: the fusion loss added (test 60)")
     p.add_argument("--jepa-lag", type=int, default=0, help="with --jepa or --flow: the body read this many seconds after the brain")
+    p.add_argument("--peak-end", action="store_true", help="with --embeddings: also the peak-end inputs (test 61)")
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
     a = p.parse_args(argv)
     body = bool(a.heart_encoder or a.body_encoder)
@@ -125,6 +127,7 @@ def options(argv: Sequence[str] | None = None) -> argparse.Namespace:
     assert not a.flow_contrast or a.flow, "--flow-contrast needs --flow"
     assert not a.jepa_lag or a.jepa or a.flow, "--jepa-lag needs --jepa or --flow"
     assert not a.labelled_extra or a.embeddings, "--labelled-extra needs --embeddings"
+    assert not a.peak_end or (a.embeddings and not body and not a.labelled_extra), "--peak-end goes with --embeddings alone"
     return a
 
 
@@ -157,7 +160,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             keep = {}
             pretrain.run(trials, sessions, extra, seed=k, names=MODELS[1:] if alone else MODELS, n_boot=200,
                          keep=keep, epochs=a.epochs, keep_embeddings=a.embeddings, trainer=trainer, lag=a.jepa_lag,
-                         body=body, cross_session=a.cross_session, labelled=labelled)
+                         body=body, cross_session=a.cross_session, labelled=labelled,
+                         peak_end=a.peak_end)
             with open(cache / f"seed{k}.npz.tmp", "wb") as f:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n in ("who", "x_who") else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})

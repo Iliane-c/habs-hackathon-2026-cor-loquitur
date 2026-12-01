@@ -159,7 +159,9 @@ def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of
 
 def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tuple[list, list]:
     """Five JEPA members (`kind="flow"`: flow members, analysis/representation/flow.py with the loss of
-    fusion added, test 60) reading the body JEPA_LAG s after the brain, in training and in their regression."""
+    fusion added, test 60) reading the body JEPA_LAG s after the brain, in training and in their regression;
+    the regression reads the peak-end summary of the trial's window and of the windows moved by
+    PEAK_END_SHIFTS."""
     import importlib
     import torch
     jepa = importlib.import_module(kind)
@@ -172,7 +174,7 @@ def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tu
         for m in win:
             win[m][tr.index.to_numpy()] = w[m]
     align = [dense_windows(lagged(s, JEPA_LAG)) for s in [*sessions, *extra]]
-    members = []
+    trained = []
     for k in SEEDS:
         torch.manual_seed(k)
         rng = np.random.default_rng(k)
@@ -181,8 +183,17 @@ def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tu
         else:
             enc = jepa.train_flow(align, JEPA_EPOCHS, rng, contrast=True)
         weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
-        members.append(refit_member(weights, trials, win, usable))
-        print(f"{kind} member {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+        trained.append(weights)
+        print(f"{kind} encoder {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+    del align                                 # the moved windows below do not fit in memory beside it
+    moved = [{m: v.copy() for m, v in win.items()} for _ in delivered.PEAK_END_SHIFTS]
+    for name, tr in trials.groupby("session", sort=False):
+        rows = tr.index.to_numpy()
+        for d, mv in zip(delivered.PEAK_END_SHIFTS, moved):     # an unusable moved window: the trial's own
+            w, ok = lagged_windows(by_session[name], tr.onset.to_numpy(float) + d, JEPA_LAG)
+            for m in mv:
+                mv[m][rows] = np.where(ok.reshape(-1, *[1] * (w[m].ndim - 1)), w[m], win[m][rows])
+    members = [refit_member(weights, trials, win, usable, moved) for weights in trained]
     spread = jepa.COLLAPSE[-len(SEEDS):]
     assert not jepa.collapsed(spread), f"a {kind} member collapsed"
     return members, spread
@@ -290,11 +301,11 @@ def main(argv: Sequence[str] | None = None) -> None:
                          "shifts_s": list(delivered.PEAK_END_SHIFTS), "decision": f"22 November 2026, {by_author}"},
             "jepa": {"input": f"embeddings of the trial's window, the body read {JEPA_LAG} s after the brain "
                               "(inputs.lagged_windows), by encoders trained by analysis/representation/jepa.py",
-                     "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS), "lag_s": JEPA_LAG, "spread": spread,
+                     "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS), "lag_s": JEPA_LAG, "spread": spread, "peak_end": True,
                      "decision": f"24 and 27 November 2026, {by_author}"},
             "flow": {"input": "as `jepa`, by encoders trained by analysis/representation/flow.py with the loss of "
                               "fusion added (--flow-contrast)", "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS),
-                     "lag_s": JEPA_LAG, "spread": flow_spread,
+                     "lag_s": JEPA_LAG, "spread": flow_spread, "peak_end": True,
                      "decision": f"30 November 2026, {by_author}; test 60 did not meet its rule on seeds 1 to 5"},
             "no_eye_data": {"why": "gaze and pupil are aligned neither with the other signals nor with the video "
                                    "timestamps (announcement of the organisers, 25 November 2026)"},

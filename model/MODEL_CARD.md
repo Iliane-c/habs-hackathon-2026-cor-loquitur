@@ -38,8 +38,8 @@ Six models, averaged:
 | `jepa` | the windows of `fusion` with heart, breathing and skin read 6 s after the EEG, encoded by encoders trained by joint-embedding prediction on such windows (each signal's embedding predicted from the others, no negatives, 160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 | `flow` | the windows of `jepa`, encoded by encoders trained by conditional flow matching between the signals (each signal's embedding generated from noise, conditioned on the mean of the others) with the contrastive loss of `fusion` added (160 epochs, no rating) | logistic regression on the embeddings, 5 seeds |
 
-The `fusion` and `body` members summarise each trial by its peak and its end (`jepa` and `flow` read one window per
-trial, its body part 6 s late): the mean of the maximum of the
+The four members with encoders (`fusion`, `body`, `jepa`, `flow`) summarise each trial by its peak and its
+end (in `jepa` and `flow` every window has its body part 6 s late): the mean of the maximum of the
 embeddings of the windows moved by 0, +2 and +4 s and of the +4 s one (the body answers late).
 
 The mean of the six probabilities is then, in this order:
@@ -83,7 +83,7 @@ groups, and each group is predicted by models trained on the others.
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
-+0.010 over the previous model). Sixty changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
++0.010 over the previous model). Sixty-one changes were tested this way: a summary in section 8 of `docs/RESULTS.md`, every result
 with its rule in `analysis/archive/journal/RESULTATS_MODELE_DETAIL.md` (git tag `archive-2026-11-28`).
 
 **Changes delivered by decision, without meeting the rule** (none was shown to help: every interval
@@ -101,6 +101,7 @@ includes zero; the expected performance stays that of the combined model):
 | 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
 | 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1 in the test; 1.0, 1.0, 0.3, 0.1, 0.3 in the weights retrained on 29 Nov) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
 | 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`, git tag `archive-2026-11-29`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
+| 30 Nov | the peak-end summary read by `jepa` and `flow` too (test 61, `stack.py --peak-end`); kept by the author's decision, its rule not met | +0.002 [−0.004 ; +0.007] | +0.003 [−0.002 ; +0.008] |
 | 30 Nov | sixth model `flow` (conditional flow matching plus the loss of `fusion`, test 60, `analysis/representation/flow.py`); its rule was not met on seeds 1–5, so seeds 6–10 were not run | +0.003 [−0.002 ; +0.008] | not run |
 
 ## What the model reads, and why it stops at 0.57
@@ -169,7 +170,7 @@ python -m model.train_combined --sessions out/confirmation --split analysis/conf
 ```
 
 `train_combined` applies every change of the table above in one pass (weights, place, peak-end, `jepa` read
-6 s later, no eye data, C of the fusion, EMG, `flow`).
+6 s later, no eye data, C of the fusion, EMG, `flow`, peak-end for `jepa` and `flow`).
 
 ## Licences and citations
 

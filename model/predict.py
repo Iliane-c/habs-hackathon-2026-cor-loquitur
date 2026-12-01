@@ -142,17 +142,19 @@ def body_session(encoders: dict, data_dir: Path, pid: str, day: int, s: dict, wi
 
 def combined_answers(model: dict, table: pd.DataFrame, windows: dict, body_windows: dict,
                      moved: Sequence[dict] = (), body_moved: Sequence[dict] = (),
-                     jepa_windows: dict | None = None) -> np.ndarray:
+                     jepa_windows: dict | None = None, jepa_moved: Sequence[dict] = ()) -> np.ndarray:
     """Probability of the combined model for every row of `table` (with `onset`); NaN for a row without
     any of its models. `body_windows` like `windows` (empty: no `body`); `moved`, `body_moved`: one dict like
-    `windows` per shift of fusion.PEAK_END_SHIFTS; `jepa_windows`: the body read after the brain."""
+    `windows` per shift of fusion.PEAK_END_SHIFTS; `jepa_windows`: the body read after the brain, and
+    `jepa_moved` the same per shift."""
     win, usable = assemble(table, windows)
     body_win, body_usable = assemble(table, body_windows)
     t = table.assign(session=[f"{p}_day-{d}" for p, d in zip(table.participant_id, table.day)])
     mv = [assemble(table, w)[0] for w in moved] if moved else None
     bmv = [assemble(table, w)[0] for w in body_moved] if body_moved else None
     jw = assemble(table, jepa_windows)[0] if jepa_windows else {}
-    return combined.predict(model, t, win, usable, body_win, body_usable, mv, bmv, jw)[0]
+    jmv = [assemble(table, w)[0] for w in jepa_moved] if jepa_moved else None
+    return combined.predict(model, t, win, usable, body_win, body_usable, mv, bmv, jw, jmv)[0]
 
 
 def _pids() -> list[str] | None:
@@ -178,7 +180,7 @@ def process(data_dir: Path, out_dir: Path, pids: Sequence[str] | None = None,
     lag = model["meta"].get("jepa", {}).get("lag_s", 0)
     shifts = fusion.PEAK_END_SHIFTS if "peak_end" in model["meta"] else ()
     windows, body_windows, jepa_windows = {}, {}, {}
-    moved, body_moved = {d: {} for d in shifts}, {d: {} for d in shifts}
+    moved, body_moved, jepa_moved = {d: {} for d in shifts}, {d: {} for d in shifts}, {d: {} for d in shifts}
     found, failed, windows_failed, body_failed, measures_failed = [], [], [], [], []
     sources: dict[str, int] = {}
 
@@ -207,8 +209,13 @@ def process(data_dir: Path, out_dir: Path, pids: Sequence[str] | None = None,
             s = fusion.session_of(data_dir, pid, day, beats, onsets)
             w, ok = fusion.trial_windows(s, onsets)
             windows[(pid, day)] = (markers, w, ok)
-            if lag:                                   # `jepa` reads the body lag s after the brain
-                jepa_windows[(pid, day)] = (markers, fusion.lagged_windows(s, onsets, lag)[0], ok)
+            if lag:                                   # `jepa` and `flow` read the body lag s after the brain
+                jw = fusion.lagged_windows(s, onsets, lag)[0]
+                jepa_windows[(pid, day)] = (markers, jw, ok)
+                for d in shifts:                      # an unusable moved window: the trial's own
+                    wd, okd = fusion.lagged_windows(s, onsets + d, lag)
+                    jepa_moved[d][(pid, day)] = (markers, {m: np.where(okd.reshape(-1, *[1] * (v.ndim - 1)), wd[m], v)
+                                                           for m, v in jw.items()}, ok)
             pairs = []
             for d in shifts:                          # an unusable moved window: the trial's own
                 wd, okd = fusion.trial_windows(s, onsets + d)
@@ -238,7 +245,8 @@ def process(data_dir: Path, out_dir: Path, pids: Sequence[str] | None = None,
     table[combined.PLACE] = combined.place(table.onset.to_numpy(),
                                            [f"{p}_day-{d}" for p, d in zip(table.participant_id, table.day)])
     p = combined_answers(model, table, windows, body_windows, [moved[d] for d in shifts],
-                         [body_moved[d] for d in shifts if body_moved[d]], jepa_windows) if len(table) \
+                         [body_moved[d] for d in shifts if body_moved[d]], jepa_windows,
+                         [jepa_moved[d] for d in shifts if jepa_moved[d]]) if len(table) \
         else np.zeros(0)
     pred = table[ID].copy()
     pred["p_high_arousal"] = np.where(np.isfinite(p), p, 0.5)

@@ -161,3 +161,25 @@ def test_flow_needs_jepa_and_the_same_groups():
     with pytest.raises(AssertionError):
         stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600),
                         jepa=jepa, flow=flow)
+
+
+def test_peak_end_reads_the_peak_end_inputs_of_jepa_and_flow():
+    who, x, rng, (fusion, body, jepa, flow) = seeded_members(seed=9)
+    for runs_ in (jepa, flow):
+        for v in runs_.values():
+            v["emb_pe_fusion_pre"] = [e + y_shift for e, y_shift in
+                                      zip(v["emb_fusion_pre"], [np.asarray(v["y"])[:, None]] * 5)]
+    keep = {}
+    out = stack.summarise(fusion, body, x, n_boot=50, session=who, weigh_trials=True, position=rng.random(600),
+                          jepa=jepa, flow=flow, peak_end=True, keep=keep)
+    assert "flow_sixth_pe" in out["models"]
+    assert not np.allclose(keep["proba"]["flow_sixth_pe"], keep["proba"]["flow_sixth"])
+
+
+def test_pretrain_seeds_peak_end_needs_embeddings():
+    import pytest
+    import pretrain_seeds
+    base = ["--sessions", "s", "--extra", "e", "--split", "p", "--out", "o"]
+    assert pretrain_seeds.options([*base, "--embeddings", "--jepa", "--peak-end"]).peak_end
+    with pytest.raises((SystemExit, AssertionError)):
+        pretrain_seeds.options([*base, "--peak-end"])
