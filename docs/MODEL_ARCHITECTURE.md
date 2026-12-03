@@ -143,7 +143,8 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model**, six members (seeds 1 to 5; `analysis/reproduce/delivered_figures.py`) | **0.574** |
+| **Delivered model**, six members, smoothing and shrunk recentring (seeds 1 to 5; `analysis/readout/postprocess_score.py`) | **0.571** |
+| The same before smoothing and shrunk recentring (`analysis/reproduce/delivered_figures.py`) | 0.574 |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 

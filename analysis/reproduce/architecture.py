@@ -145,7 +145,7 @@ def full() -> Path:
             arrow(ax, (xs[i - 1] + fw, 1.025), (x, 1.025), GREY)
             ax.text((xs[i - 1] + fw + x) / 2, 1.12, "missing", fontsize=12, color=GREY, ha="center")
     ax.text(0.3, 1.5, "Training: 240 confirmation\nparticipants, 14,849 rated trials.\nOn people never seen:\n"
-            "balanced accuracy 0.574 (seeds 1-5)\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
+            "balanced accuracy 0.571 (seeds 1-5)\n(chance 0.5, video 0.697).", fontsize=13, color=INK, va="top",
             linespacing=1.4)
     ax.text(3.8, 0.3, NOTE, fontsize=12, color=GREY, va="top")
     return save(fig, "architecture.png")

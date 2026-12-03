@@ -282,7 +282,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          "ci": r["models"]["combined"]["ci"], "scheme": "participants", "seeds": "1 to 5",
                          "source": Path(a.rule[0]).name,
                          "minus_reference": [x["combined_minus_reference"] for x in rule],
-                         "delivered_now": {"balanced_accuracy": 0.5741, "ci": [0.5633, 0.5849], "seeds": "1 to 5", "source": "analysis/reproduce/delivered_figures.py (out/reproduce_delivered/score.json)"},
+                         "delivered_now": {"balanced_accuracy": 0.5710, "ci": [0.5605, 0.5814], "seeds": "1 to 5", "source": "analysis/readout/postprocess_score.py (out/confirmation/postprocess_score.json)"},
                          "note": "balanced_accuracy: that of the combined model, delivered by its rule; delivered_now: the model delivered now, whose later changes were not shown to beat it"},
             "encoders": {"heart": "HuBERT-ECG base, Edoardo-BS/hubert-ecg-base (CC BY-NC 4.0), Coppola et al. 2024, "
                                   "doi:10.1101/2024.11.14.24317328",

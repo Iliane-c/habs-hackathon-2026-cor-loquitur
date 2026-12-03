@@ -78,7 +78,8 @@ groups, and each group is predicted by models trained on the others.
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
 | The same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
 | The same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
-| Delivered now: six models, with `flow`, `jepa` and `flow` on the peak-end summary (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce/delivered_figures.py` |
+| Six models, with `flow`, `jepa` and `flow` on the peak-end summary, before smoothing and shrunk recentring (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce/delivered_figures.py` |
+| **Delivered now**, with smoothing and shrunk recentring as `model/combined.py` runs them (seeds 1–5; −0.003 [−0.007 ; +0.001] against the row above) | **0.571** [0.560 ; 0.581] | `analysis/readout/postprocess_score.py` |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
 
@@ -142,6 +143,8 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   heart and the skin can respond without emotion. The stimulus module of the project suggests that body
   responses survive these properties (`stimulus/README.md`).
 - **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.
+  Its largest effect was bounded: giving the model the predicted person's own other day gains
+  +0.0004 [−0.005 ; +0.006] (`analysis/readout/duplicate_bound.py`), so such a leak is negligible.
 
 ## No eye data (since 25 November 2026)
 

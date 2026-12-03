@@ -222,7 +222,8 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 | The predictive member reads the body 6 s after the brain, fusion C chosen | 27/11 | 0.571 / 0.569 (C at 1) | author's decisions, no rule met (8.2, tests 45 to 53) |
 | The muscle seen in the EEG among the measures | 28/11 | 0.572 / 0.572 | author's decision, no rule met (8.2, test 54) |
 | Sixth member `flow` (conditional flow matching with the loss of `fusion`) | 30/11 | difference +0.003 [−0.002 ; +0.008] (seeds 1–5) | author's decision, no rule met (8.2, test 60) |
-| **Delivered: `jepa` and `flow` read the peak-end summary too** | 01/12 | **0.574** [0.563 ; 0.585] (seeds 1–5) | author's decision, no rule met (8.2, test 61: +0.002 / +0.003) |
+| `jepa` and `flow` read the peak-end summary too | 01/12 | 0.574 [0.563 ; 0.585] (seeds 1–5) | author's decision, no rule met (8.2, test 61: +0.002 / +0.003) |
+| **Delivered, as `model/combined.py` runs it: the mean smoothed with its neighbours, the session shift shrunk** (`analysis/readout/postprocess_score.py`) | 03/12 | **0.571** [0.560 ; 0.581] (seeds 1–5); minus the row above −0.003 [−0.007 ; +0.001] (smoothing −0.003, shrinking −0.001) | descriptive, no rule: both steps kept since 21/11 |
 
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.
@@ -260,6 +261,10 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
   more than most of the differences tested. Hence the rule of two independent seed series.
 - **The video as a landmark, never as an input**: the video's mean rating among the other participants
   reaches 0.697; with all signals added, 0.696. The signals add nothing to what the video already says.
+- **A person with two IDs** (`analysis/readout/duplicate_bound.py`, rule written on 2/12 before the run):
+  the organisers warn that one person may hold IDs in two cohorts. Giving the model the predicted person's
+  own other day, the most faithful duplicate there is, against another test person's day, gains
+  +0.0004 [−0.005 ; +0.006] (72 people with two sessions, seeds 1–5): below the 0.01 bound, the leak is negligible.
 - **A single test on the exploration participants** (14/11): 0.543 [0.521 ; 0.566] for the model
   delivered on 13/11; the three changes of 14/11 together, difference −0.005 [−0.022 ; +0.012].
 
@@ -343,7 +348,7 @@ The 26 tests that survive Holm over all exploratory tests concern three things:
 
 No control of H1 survives Holm over all tests, but most survive within their family. The variants of the
 multimodal model (section 8) are not in this count, nor the analyses judged by an interval rule over two
-seed series or by bootstrap, without a p-value (`components.py`, `readability.py`, `crowd.py`,
+seed series or by bootstrap, without a p-value (`components.py`, `readability.py`, `duplicate_bound.py`, `crowd.py`,
 `coupling_personal.py`, `coupling_equivalence.py`; the last three at the git tag `archive-2026-11-29`).
 
 ## 10. One sentence per result
