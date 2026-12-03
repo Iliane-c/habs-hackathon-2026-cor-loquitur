@@ -93,7 +93,8 @@ and never committed. On the platform, `process.py` predicts the held-out partici
 process.py   entry point of the platform (calls model/predict.py)
 model/       the delivered model, its training and its card
 extraction/  reads the recordings
-analysis/    one file per question; reproduce/ reruns the findings
+analysis/    one file per question; reproduce/ reruns the findings. The model imports eight of them:
+             decode, threshold, inputs, extras, multimodal, heart_encoder, heart_raw, body_encoders
 stimulus/    splits each rating into the clip's part and the person's part
 notebooks/   five notebooks, one per part of the project
 tests/       python -m pytest (the delivered model, the extraction, H1 to H3)
