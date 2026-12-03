@@ -2,6 +2,8 @@
 
     python analysis/readout.py COMMAND [options]      COMMAND: ceiling, components, two_parts, postprocess_score
 
+It also holds the split of a rating into the clip's part and the person's part, and Q3 (DOC_CLIP_PART, DOC_Q3).
+
 Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
 from __future__ import annotations
@@ -11,6 +13,7 @@ import itertools
 import json
 import sys
 from pathlib import Path
+from dataclasses import dataclass, fields
 from typing import Sequence
 
 import numpy as np
@@ -19,12 +22,258 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "analysis")) if p not in sys.path]
 
-from stimulus import personal, targets  # noqa: E402
 from representation import (_stats, centre_rows, paired_difference, scored_measures,
-                            load as load_sessions, _balanced, load_runs as load, _scored, position_of,
+                            load, _balanced, load_runs, _scored, position_of,
                             refit, sessions_of)  # noqa: E402
 from measures import shift  # noqa: E402
 from model.combined import SMOOTH, neighbours, shrunk_shift  # noqa: E402
+
+
+# ====================================================================================================
+# the clip's part and the person's part of a rating (used by two_parts and components)
+# ====================================================================================================
+DOC_CLIP_PART = """What each clip makes people feel, measured on a chosen group of raters only.
+
+The clip mean of videos.csv (`mean_arousal`) is computed over everybody, so using it as a target
+would leak the evaluation raters into training. Here the clip target is recomputed from a given
+set of participants, and the exploration and confirmation raters are kept apart.
+
+Viewers are not random: each participant's clips were chosen from their own theme-emotion
+associations, so a clip's viewers share a disposition. Centring each person's ratings on their own
+mean (`center_ratings`) removes how generously each viewer uses the scale before averaging.
+"""
+
+# The clip's part of a rating, as each analysis of the project defines it (see `clip_part`):
+#   EXPLORATION  Q3 of this module (rule of 18 November 2026): the clip's mean among the exploration
+#                raters, who are never scored; a clip seen twice by a rater counts once, averaged.
+#   OTHERS       analysis/readout.py components (rule of 24 November 2026): the clip's mean among the OTHER
+#                confirmation participants, the person left out; a clip seen twice counts once, the first.
+# Both centre each rater's ratings on that rater's own mean first. Each analysis keeps the definition its
+# rule fixed before it ran; analysis/readout.py two_parts measures how closely the two agree.
+EXPLORATION = {"raters": "exploration", "leave_out_self": False, "repeats": "mean"}
+
+
+OTHERS = {"raters": "confirmation", "leave_out_self": True, "repeats": "first"}
+
+
+def person_centred(labels: pd.DataFrame, raters, rating: str = "rating_arousal",
+                   repeats: str = "mean") -> pd.Series:
+    """Each rater's rating of each clip, centred on that rater's mean over their clips.
+
+    Index (participant_id, video). Ratings are read as numbers; blanks and text are dropped. A clip a rater
+    saw several times counts once: `repeats="mean"` averages the views, `repeats="first"` keeps the first.
+    """
+    if repeats not in ("mean", "first"):
+        raise ValueError(f"repeats must be 'mean' or 'first', got {repeats!r}")
+    d = labels.loc[labels.participant_id.isin(set(raters)), ["participant_id", "video", rating]].copy()
+    d[rating] = pd.to_numeric(d[rating], errors="coerce")
+    d = d.dropna(subset=[rating])
+    if repeats == "mean":
+        per = d.groupby(["participant_id", "video"])[rating].mean()
+    else:
+        per = d.drop_duplicates(["participant_id", "video"]).set_index(["participant_id", "video"])[rating]
+    return per - per.groupby(level="participant_id").transform("mean")
+
+
+def clip_part(labels: pd.DataFrame, raters, *, rating: str = "rating_arousal", leave_out_self: bool = False,
+              repeats: str = "mean") -> pd.DataFrame:
+    """The clip's part of arousal: the mean person-centred rating of each clip among `raters`.
+
+    Without `leave_out_self`: columns video, clip_part. With it: columns participant_id, video, clip_part,
+    the mean over the OTHER raters of the clip, so a rater's own rating never enters their clip part;
+    a clip with a single rater then has no value and is left out.
+    """
+    c = person_centred(labels, raters, rating, repeats)
+    if not leave_out_self:
+        return c.groupby(level="video").mean().rename("clip_part").reset_index()
+    tot = c.groupby(level="video").transform("sum")
+    n = c.groupby(level="video").transform("count")
+    keep = n > 1
+    out = (tot[keep] - c[keep]) / (n[keep] - 1)
+    return out.rename("clip_part").reset_index()[["participant_id", "video", "clip_part"]]
+
+
+def clip_targets(labels: pd.DataFrame, participants, rating: str = "rating_arousal",
+                 center: bool = True, min_raters: int = 1) -> pd.DataFrame:
+    """Per clip: mean rating over the given participants, with its sd and counts.
+
+    A person who saw a clip several times counts once (their trials are averaged first), so the
+    mean is over people, not trials; centring also uses these per-clip values, so a repeated clip
+    does not weigh more in a person's mean. Clips rated by fewer than `min_raters` people are dropped.
+    """
+    d = labels[labels.participant_id.isin(set(participants)) & labels[rating].notna()]
+    d = d[["participant_id", "video", rating]]
+    if center:                                       # the EXPLORATION definition of clip_part
+        per_person = person_centred(d, participants, rating, repeats="mean")
+    else:
+        per_person = d.groupby(["participant_id", "video"])[rating].mean()
+    out = per_person.groupby(level="video").agg(target="mean", target_sd="std", n_raters="size")
+    out["n_trials"] = d.groupby("video").size()
+    return out[out.n_raters >= min_raters]
+
+
+SENTINEL = "TESTSUBJECT"            # held-out participants carry this string in place of values
+
+
+def load_labels(data_dir: Path) -> pd.DataFrame:
+    """labels_train.csv with the held-out sentinel read as missing."""
+    return pd.read_csv(Path(data_dir) / "labels_train.csv", na_values=[SENTINEL])
+
+
+def rated(labels: pd.DataFrame, rating: str = "rating_arousal") -> pd.DataFrame:
+    """Trials that carry a rating (drops the held-out participants)."""
+    return labels[labels[rating].notna()].copy()
+
+
+def load_split(path: Path) -> dict:
+    """The frozen exploration / confirmation split of the team (analysis/config/split_v1.json)."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class Config:
+    rating: str = "rating_arousal"
+    center_ratings: bool = True        # centre each person's ratings before averaging per clip
+    min_raters: int = 5                # clips rated by fewer people are left out
+    fit_subset: str = "exploration"    # split subset whose ratings give the clip's part
+    eval_subset: str = "confirmation"  # split subset whose ratings are split in two
+    n_boot: int = 2000
+    seed: int = 0
+
+    @classmethod
+    def load(cls, path: str | Path) -> "Config":
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        known = {f.name for f in fields(cls)}   # the frozen file also holds settings of archived analyses
+        values = {k: v for k, v in raw.items() if k in known}
+        return cls(**values)
+
+
+DOC_Q3 = """Q3: do brain and body follow the part of arousal that the clip sets, or the person's own part?
+
+Each rating of an evaluation trial (cfg.eval_subset) is split into two parts, in rating points:
+  clip part      what the clip makes people feel: its mean among other raters (cfg.fit_subset,
+                 person-centred as in clip_targets);
+  personal part  the trial's rating minus its clip part.
+Both parts are centred within each person, so only within-person variation is used, as in H1.
+
+For each signal, z-scored within person, ordinary least squares
+    signal ~ clip part + personal part [+ trial order in the session]
+gives two slopes, in standard deviations of the signal per rating point. Their 95 % intervals come
+from a pigeonhole bootstrap: each draw resamples participants and videos together and weighs every
+trial by how often its participant and its video were drawn, so that neither ~250 people nor ~250
+videos are treated as 20 000 independent trials.
+
+Decision rule, written on 18 November 2026 before any run:
+  - the EEG exponent is the primary signal; other signals are secondary, and the personal slopes
+    and the clip slopes are each Holm-corrected over all signals given;
+  - a signal "follows the person" when the interval of its personal slope excludes 0 and its
+    Holm-corrected bootstrap p is below 0.05; "follows the clip" likewise for the clip slope;
+  - personal minus clip slope is reported with its interval, as a description.
+"""
+
+TEAM_SIGNALS = ("exponent", "dhr", "eda", "d_resp_rate", "d_resp_amp", "pupil")   # exponent first: primary
+
+
+def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame:
+    """The team's confirmation trials with the signals of analysis/measures.py multimodal, built by the team's own
+    loaders (read only), so that Q3 uses exactly the trials and exclusions of H1, H3 and levels.py.
+
+    `sessions` is the folder that holds `sessions/` (e.g. out/confirmation). Ratings are in `arousal`;
+    the trial's order in the session, in `order`.
+    """
+    import hypotheses
+    from measures import add_signals, load_peripheral
+
+    folder = Path(sessions) / "sessions"
+    t = hypotheses.load_trials(folder, split, "confirmation", participants)
+    t["ecg_ok"] = t.session.map(hypotheses.session_ecg_ok(folder)).fillna(False).astype(bool)
+    t["rr_rejected_fraction"] = t.session.map(hypotheses.session_rr_rejected(folder))
+    t, _ = add_signals(t, load_peripheral(folder))
+    return t
+
+
+def _zscore_within(x: pd.Series, person: pd.Series) -> pd.Series:
+    sd = x.groupby(person).transform("std")
+    return _within_two_parts(x, person) / sd.where(sd > 0)
+
+
+def decompose(trials: pd.DataFrame, clip_part: pd.Series, rating: str) -> pd.DataFrame:
+    """Add `clip_part` and `personal_part` (both centred within person) to the trials.
+
+    `clip_part` maps video -> clip value in rating points; trials of clips without a value are dropped.
+    """
+    d = trials.assign(_clip=trials.video.map(clip_part)).dropna(subset=["_clip", rating])
+    d["clip_part"] = _within_two_parts(d._clip, d.participant_id)
+    d["personal_part"] = _within_two_parts(d[rating] - d._clip, d.participant_id)
+    return d.drop(columns="_clip")
+
+
+def _wls(X: np.ndarray, y: np.ndarray, w: np.ndarray) -> np.ndarray:
+    keep = w > 0
+    sw = np.sqrt(w[keep])
+    return np.linalg.lstsq(X[keep] * sw[:, None], y[keep] * sw, rcond=None)[0]
+
+
+def slopes(d: pd.DataFrame, signal: str, order: str | None, n_boot: int, seed: int,
+           covariates: tuple[str, ...] = ()) -> dict:
+    """Clip and personal slopes of one signal, with pigeonhole-bootstrap intervals.
+
+    `order` and `covariates` enter the regression centred within person."""
+    extra = ([order] if order else []) + list(covariates)
+    s = d.dropna(subset=[signal, "clip_part", "personal_part"] + extra).copy()
+    s["_y"] = _zscore_within(s[signal], s.participant_id)
+    s = s.dropna(subset=["_y"])
+    X = np.column_stack([np.ones(len(s)), s.clip_part, s.personal_part]
+                        + [_within_two_parts(s[c].astype(float), s.participant_id) for c in extra])
+    y = s._y.to_numpy()
+    est = _wls(X, y, np.ones(len(s)))[1:3]
+
+    p_idx, people = pd.factorize(s.participant_id)
+    v_idx, videos = pd.factorize(s.video)
+    rng = np.random.default_rng(seed)
+    boot = np.empty((n_boot, 2))
+    for b in range(n_boot):
+        cp = np.bincount(rng.integers(0, len(people), len(people)), minlength=len(people))
+        cv = np.bincount(rng.integers(0, len(videos), len(videos)), minlength=len(videos))
+        boot[b] = _wls(X, y, (cp[p_idx] * cv[v_idx]).astype(float))[1:3]
+
+    def summary(k: int, value: float) -> dict:
+        draws = boot[:, k]
+        p = 2 * min((draws <= 0).mean(), (draws >= 0).mean())
+        return {"slope": float(value), "ci": [float(np.quantile(draws, 0.025)), float(np.quantile(draws, 0.975))],
+                "p_boot": float(max(p, 1 / n_boot))}
+
+    diff = boot[:, 1] - boot[:, 0]
+    return {"n_trials": int(len(s)), "n_participants": int(len(people)), "n_videos": int(len(videos)),
+            "clip": summary(0, est[0]), "personal": summary(1, est[1]),
+            "personal_minus_clip": {"difference": float(est[1] - est[0]),
+                                    "ci": [float(np.quantile(diff, 0.025)), float(np.quantile(diff, 0.975))]}}
+
+
+def holm(pvalues: dict[str, float]) -> dict[str, float]:
+    """Holm-adjusted p values, same keys."""
+    names = sorted(pvalues, key=pvalues.get)
+    m, out, running = len(names), {}, 0.0
+    for k, name in enumerate(names):
+        running = max(running, min(1.0, (m - k) * pvalues[name]))
+        out[name] = running
+    return out
+
+
+def analyse(d: pd.DataFrame, signals: list[str], primary: str, order: str | None, n_boot: int, seed: int,
+            covariates: tuple[str, ...] = ()) -> dict:
+    """All signals, Holm correction over signals, and the verdicts of the decision rule."""
+    out = {name: slopes(d, name, order, n_boot, seed, covariates) for name in signals}
+    for part in ("clip", "personal"):
+        adjusted = holm({name: r[part]["p_boot"] for name, r in out.items()})
+        for name, r in out.items():
+            r[part]["p_holm"] = adjusted[name]
+    for name, r in out.items():
+        r["role"] = "primary" if name == primary else "secondary"
+        for part, key in (("personal", "follows_person"), ("clip", "follows_clip")):
+            lo, hi = r[part]["ci"]
+            r[key] = bool((lo > 0 or hi < 0) and r[part]["p_holm"] < 0.05)
+    return out
 
 
 # ====================================================================================================
@@ -194,7 +443,7 @@ each scored trial (rating minus the participant's mean over their scored trials)
 - the shared part s: the mean centred rating of the same video among the OTHER confirmation participants
   (data/labels_train.csv, every rated video; the participant left out, at least one other rater),
   centred within the participant over their scored trials (the OTHERS definition of the project's shared
-  stimulus/targets.clip_part; Q3 of the stimulus module uses its EXPLORATION definition);
+  clip_part; Q3 (DOC_Q3) uses its EXPLORATION definition);
 - the personal part d = c - s.
 The video is never an input of a model: it only splits the rating after the fact, as for the reference
 0.697. The prediction p is the out-of-fold probability of `position` (analysis/representation.py stack), centred within
@@ -222,10 +471,8 @@ def _within(v: np.ndarray, who: np.ndarray) -> np.ndarray:
 def shared_part(labels: pd.DataFrame) -> pd.DataFrame:
     """participant_id, video, s: the mean centred rating of the video among the other participants.
 
-    The OTHERS definition of the project's shared clip_part (stimulus/targets.py); Q3 of the stimulus
-    module uses its EXPLORATION definition, and analysis/readout.py two_parts measures their agreement."""
-    sys.path.insert(0, str(ROOT))
-    from stimulus.targets import clip_part
+    The OTHERS definition of the project's shared clip_part (the clip's part section above); Q3 (DOC_Q3)
+    uses its EXPLORATION definition, and analysis/readout.py two_parts measures their agreement."""
     return clip_part(labels, labels.participant_id.unique(), leave_out_self=True,
                      repeats="first").rename(columns={"clip_part": "s"})
 
@@ -335,14 +582,14 @@ DOC_TWO_PARTS = """The project's thread in one table: what reads the clip's part
     python analysis/reproduce.py figures        # draws analysis/figures/two_parts.png
 
 Each rating is split into the clip's part (what the clip makes people feel) and the person's part (the
-rating minus it), as Q3 of the stimulus module does (stimulus/personal.py, rule of 18 November 2026).
+rating minus it), as Q3 does (DOC_Q3 above, rule of 18 November 2026).
 This script, written on 25 November 2026 before its run, puts three things side by side:
 
-  agreement  the two definitions of the clip's part the project uses (stimulus/targets.py): EXPLORATION,
+  agreement  the two definitions of the clip's part the project uses (the clip's part section above): EXPLORATION,
              the clip's mean among the exploration raters (Q3), and OTHERS, among the other confirmation
              participants (analysis/readout.py components). Pearson correlation of the two, each centred within
              the participant, on the scored confirmation trials. Descriptive.
-  q3         Q3 itself, as registered (stimulus/personal.py, settings of analysis/config/stimulus_v1.json).
+  q3         Q3 itself, as registered (DOC_Q3 above, settings of analysis/config/stimulus_v1.json).
              The slope of each of six signals on the two parts, Holm over the six; its verdicts are those of its rule.
   model      the delivered model's out-of-fold probability (`position`, seeds 1 to 5, the file
              position.proba.npy of model_findings) passed through the same regression, alone, on the
@@ -369,10 +616,10 @@ def _within_two_parts(v: pd.Series, who: pd.Series) -> pd.Series:
 def definition_agreement(labels: pd.DataFrame, split: dict, scored: pd.DataFrame) -> dict:
     """Pearson correlation of the EXPLORATION and OTHERS clip parts on the scored trials (participant_id,
     video), each centred within the participant over the trials that have both."""
-    e = targets.EXPLORATION
-    expl = targets.clip_part(labels, split[e["raters"]], leave_out_self=e["leave_out_self"], repeats=e["repeats"])
-    o = targets.OTHERS
-    oth = targets.clip_part(labels, split[o["raters"]], leave_out_self=o["leave_out_self"], repeats=o["repeats"])
+    e = EXPLORATION
+    expl = clip_part(labels, split[e["raters"]], leave_out_self=e["leave_out_self"], repeats=e["repeats"])
+    o = OTHERS
+    oth = clip_part(labels, split[o["raters"]], leave_out_self=o["leave_out_self"], repeats=o["repeats"])
     d = (scored.merge(expl.rename(columns={"clip_part": "expl"}), on="video", how="inner")
                .merge(oth.rename(columns={"clip_part": "others"}), on=["participant_id", "video"], how="inner"))
     x, y = _within_two_parts(d.expl, d.participant_id), _within_two_parts(d.others, d.participant_id)
@@ -384,9 +631,9 @@ def model_slopes(trials: pd.DataFrame, proba: pd.DataFrame, clip: pd.Series, rat
                  seed: int) -> dict:
     """Q3's regression for the model's probability alone, on the trials it shares with Q3 (KEYS)."""
     d = trials.merge(proba[[*KEYS, "model"]], on=KEYS, how="inner", validate="one_to_one")
-    parts = personal.decompose(d, clip, rating)
+    parts = decompose(d, clip, rating)
     return {"n_common_trials": int(len(d)),
-            "signals": personal.analyse(parts, ["model"], "model", None, n_boot, seed)}
+            "signals": analyse(parts, ["model"], "model", None, n_boot, seed)}
 
 
 def _scored_trials(sessions: str, split: str, participants: str) -> pd.DataFrame:
@@ -409,8 +656,6 @@ def main_two_parts(argv=None) -> None:
                    help="out-of-fold probability of `position`, seeds 1 to 5 (model_findings)")
     p.add_argument("--out", default=str(ROOT / "out" / "reproduce"))
     a = p.parse_args(argv)
-    from stimulus.config import Config
-    from stimulus.tables import load_labels, load_split, rated
     config = ROOT / "analysis" / "config" / "stimulus_v1.json"               
     cfg = Config.load(config) if config.exists() else Config()
     split = load_split(Path(a.split))
@@ -418,11 +663,11 @@ def main_two_parts(argv=None) -> None:
     participants = str(Path(a.data) / "participants_train.csv")
 
     print("[1/3] Q3, as registered", flush=True)
-    trials = personal.team_trials(Path(a.sessions), split, Path(participants)).rename(columns={"arousal": cfg.rating})
+    trials = team_trials(Path(a.sessions), split, Path(participants)).rename(columns={"arousal": cfg.rating})
     trials = trials[trials.participant_id.isin(set(split[cfg.eval_subset]))]
-    clip = targets.clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters).target
-    signals = list(personal.TEAM_SIGNALS)
-    q3 = personal.analyse(personal.decompose(trials, clip, cfg.rating), signals, signals[0], None, cfg.n_boot,
+    clip = clip_targets(labels, split[cfg.fit_subset], cfg.rating, cfg.center_ratings, cfg.min_raters).target
+    signals = list(TEAM_SIGNALS)
+    q3 = analyse(decompose(trials, clip, cfg.rating), signals, signals[0], None, cfg.n_boot,
                           cfg.seed)
 
     print("[2/3] the model through the same regression", flush=True)
@@ -482,15 +727,15 @@ def main_postprocess_score(argv: Sequence[str] | None = None) -> None:
     a = argparse.ArgumentParser(description=DOC_POSTPROCESS_SCORE.splitlines()[0])
     a.add_argument("--out", default=str(O / "postprocess_score.json"))
     args = a.parse_args(argv)
-    trials, sessions, _ = load_sessions(str(O), str(ROOT / "out" / "exploration_v2"), str(SPLIT),
+    trials, sessions, _ = load(str(O), str(ROOT / "out" / "exploration_v2"), str(SPLIT),
                                         str(ROOT / "data" / "participants_train.csv"))
     _, who_m, hand = scored_measures(trials, sessions)
     t, _, scored = _scored(trials, sessions)
     emg = np.nan_to_num(centre_rows(t[EMG].to_numpy(float)[scored], who_m))
     xm = np.column_stack([hand["measures"], emg, position_of(trials, sessions)])
     session, onset = sessions_of(trials, sessions), t.onset.to_numpy(float)[scored]
-    fusion, body = load(O / "pretrain_seeds_gpu"), load(O / "pretrain_seeds_combined_emb")
-    jepa, flow = load(O / "pretrain_seeds_jepa160_lag6_pe"), load(O / "pretrain_seeds_flowcon160_lag6_pe")
+    fusion, body = load_runs(O / "pretrain_seeds_gpu"), load_runs(O / "pretrain_seeds_combined_emb")
+    jepa, flow = load_runs(O / "pretrain_seeds_jepa160_lag6_pe"), load_runs(O / "pretrain_seeds_flowcon160_lag6_pe")
     first = fusion[1]
     y, who, rating = np.asarray(first["y"], float), first["who"], np.asarray(first["rating"], float)
     assert np.array_equal(who, who_m) and len(session) == len(y) == len(onset), "not the trials of the seed files"

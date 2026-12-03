@@ -191,7 +191,7 @@ Both are run for arousal and for valence.
 Since 25 November 2026 the pupil is not one of the signals: the organisers announced that gaze and pupil are
 aligned neither with the other signals nor with the video timestamps. `add_signals` still builds the `pupil`
 column (pupil_dil, when at least MIN_PUPIL_VALID of the samples are valid before and during the video) for
-stimulus/ alone, whose rule of 18 November 2026 names it; no model of this file reads it.
+Q3 alone (analysis/readout.py), whose rule of 18 November 2026 names it; no model of this file reads it.
 """
 
 
@@ -203,7 +203,7 @@ PERIPH = ("pupil_dil", "pupil_valid_pre", "pupil_valid_video", "eda_scr", "eda_o
 
 
 def add_signals(trials: pd.DataFrame, periph: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Trials with the SIGNALS columns and `pupil` for stimulus/ (NaN when not usable), and the usable counts."""
+    """Trials with the SIGNALS columns and `pupil` for Q3 (NaN when not usable), and the usable counts."""
     t, resp = add_respiration(trials, periph)
     t = t.merge(periph[["session", "trial_ix", *PERIPH]], on=["session", "trial_ix"], how="left",
                 validate="one_to_one")
@@ -315,7 +315,7 @@ Covariate sets, all taken during the video, all electrodes:
   oscillations  power above the 1/f background in theta, alpha and beta (osc_*_all_video).
                 The censored fit covers 3-30 Hz without 7-14 Hz: a change of theta or beta power
                 can tilt the fitted line without any change of the background.
-Since 25 November 2026 the eye data (gaze and pupil) is not used outside stimulus/: the organisers
+Since 25 November 2026 the eye data (gaze and pupil) is not used outside Q3 (analysis/readout.py): the organisers
 announced that it is aligned neither with the other signals nor with the video timestamps. The sets
 `eyes` (blinks, saccades, gaze dispersion) and `both` that this file ran before that date are gone.
 The competing explanation predicts that the link vanishes or drops sharply once its covariates
@@ -475,7 +475,7 @@ Feature sets (each on its own complete trials, and all of them on their common t
   band            log power in theta, alpha, beta, per region                          [extraction.extract]
   band_corrected  the same above the 1/f background                                    [extraction.extract]
   eeg             aperiodic + band_corrected;  all = body + eeg
-Since 25 November 2026 the eye data (gaze and pupil) is not used outside stimulus/: the organisers
+Since 25 November 2026 the eye data (gaze and pupil) is not used outside Q3 (analysis/readout.py): the organisers
 announced that it is aligned neither with the other signals nor with the video timestamps. The pupil
 left `body` and the set `eyes` (blinks, saccades, gaze dispersion) is gone.
 A set whose columns are missing (extraction.extract not run) is skipped.

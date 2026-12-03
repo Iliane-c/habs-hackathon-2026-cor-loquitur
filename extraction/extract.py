@@ -316,9 +316,9 @@ extraction.extract), from the same Welch spectrum as the exponent:
                             by construction as the raw power is
   expf_<region>_video       exponent from a fit that models the oscillation peaks (fooof, 3-30 Hz)
 
-Since 25 November 2026 the eye data (gaze and pupil) is not used outside stimulus/: the organisers
+Since 25 November 2026 the eye data (gaze and pupil) is not used outside Q3 (analysis/readout.py): the organisers
 announced that it is aligned neither with the other signals nor with the video timestamps. The blink,
-saccade and gaze measures this file wrote before that date are gone (the pupil of stimulus/ comes from
+saccade and gaze measures this file wrote before that date are gone (the pupil of Q3 comes from
 extraction.peripheral).
 """
 

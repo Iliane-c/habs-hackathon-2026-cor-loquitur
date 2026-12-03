@@ -140,8 +140,8 @@ without the eye data on 25 November (`analysis/reproduce.py model_findings`; the
   interval excluding zero (`analysis/experiments/members_loo.py`, git tag `archive-2026-11-28`); the body is the most useful (+0.006 on both series). The sixth model `flow` (test 60) and the peak-end summary in `jepa` and `flow` (test 61) did not meet
   their rules either (+0.003, and +0.002 / +0.003).
 - **The clip's part may include physical properties of the videos** (brightness, sound) to which the
-  heart and the skin can respond without emotion. The stimulus module of the project suggests that body
-  responses survive these properties (`stimulus/README.md`).
+  heart and the skin can respond without emotion. An earlier analysis of the clips' image and sound suggested that body
+  responses survive these properties (git tag `archive-2026-12-01-stimulus`).
 - **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.
   Its largest effect was bounded: giving the model the predicted person's own other day gains
   +0.0004 [−0.005 ; +0.006] (`duplicate_bound.py`, git tag `archive-2026-12-03`), so such a leak is negligible.

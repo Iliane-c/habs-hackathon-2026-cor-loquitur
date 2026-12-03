@@ -78,7 +78,6 @@ No signal follows the person's part; the model reads the clip's part five times 
 | The commands behind each finding | [`analysis/README.md`](analysis/README.md) |
 | The delivered model | [`model/MODEL_CARD.md`](model/MODEL_CARD.md), [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 | Every result with its rule; the literature | [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md) |
-| The clip's part and the person's part of a rating | [`stimulus/README.md`](stimulus/README.md) |
 | The organisers' guidelines and dataset description | [`docs/starter_kit/`](docs/starter_kit) |
 
 ```bash
@@ -95,7 +94,6 @@ model/       the delivered model, its training and its card
 extraction/  reads the recordings
 analysis/    one file per part (hypotheses, representation, measures, readout), each a set of commands;
              reproduce.py reruns the findings. The model imports measures.py and representation.py
-stimulus/    splits each rating into the clip's part and the person's part
 notebooks/   two notebooks: the data and the hypotheses, then the model
 tests/       python -m pytest (the delivered model, the extraction, H1 to H3)
 docs/        results, literature, architecture; starter_kit/ from the organisers

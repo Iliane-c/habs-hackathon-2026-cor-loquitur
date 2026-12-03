@@ -300,9 +300,8 @@ same video, 0.75 is probably a lower bound.
 
 **The clip's part and the person's part, one method** (25/11, descriptive, written before the computation
 in `analysis/readout.py two_parts`). One function splits the ratings everywhere (`clip_part`,
-`stimulus/targets.py`); its two definitions, the video's mean among exploration participants (Q3 of the
-stimulus module) or among the other confirmation participants (`readout.py components`), correlate at 0.96 over
-10,247 trials. Q3, re-run as registered, gives back the slopes of the stimulus module to the third
+`analysis/readout.py`); its two definitions, the video's mean among exploration participants (Q3) or among the other confirmation participants (`readout.py components`), correlate at 0.96 over
+10,247 trials. Q3, re-run as registered, gives back its first slopes to the third
 decimal. Passed through the same regression, the model's probability follows the clip's part
 (+0.19 [+0.15 ; +0.23] standard deviation per rating point) five times more than the person's part
 (+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 1 December
@@ -341,5 +340,5 @@ seed series or by bootstrap, without a p-value (`readout.py components`; `readab
 **Without the eye data** (25/11). The organisers announced that gaze and pupil are misaligned with the
 other signals and the videos. Pupil, blinks, saccades and gaze are removed from all models; the trials
 scored stay the same, frozen in `analysis/config/trial_selection_v1.csv.gz`. Sections 4, 5 and 7 were
-re-run without the eyes on 3 December. Only Q3 (`stimulus/`, `analysis/readout.py two_parts`), whose rule
+re-run without the eyes on 3 December. Only Q3 (`analysis/readout.py two_parts`), whose rule
 of 18 November names the pupil, still reads it.

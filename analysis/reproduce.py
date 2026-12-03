@@ -385,7 +385,7 @@ hypotheses.py confirm and readout.py two_parts (each figure is drawn when its fi
     python analysis/reproduce.py figures   # score, shared_personal, hypotheses and two_parts .png in figures/
 
 Figure 4 passes each reader of arousal, the six signals of Q3 and the delivered model, through the same
-regression on the clip's part and the person's part (analysis/readout.py two_parts, stimulus/personal.py).
+regression on the clip's part and the person's part (analysis/readout.py two_parts and DOC_Q3).
 
 Figure 3 shows H1 and its two cardiac controls, the replication of H1 on FACED in standardised units,
 and the H3 slope against its 200 "same video, other person" permutations (analysis/hypotheses.py confirm,
