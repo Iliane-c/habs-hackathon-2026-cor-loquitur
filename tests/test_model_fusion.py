@@ -1,5 +1,4 @@
 """Tests of model/fusion.py and of the trial windows it reads, simulated data only."""
-import json
 import sys
 
 import numpy as np

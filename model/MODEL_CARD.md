@@ -113,7 +113,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
 
 - **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
   sibling videos of the same theme correlate at 0.53 across days). The video identity explains 34 % of
-  the variance; the model 4 %.
+  the variance; the model 4 % (5 % for the model delivered on 1 December).
 - **The clip's part or the person's part?** Split into the clip's part (the mean rating of the video among
   the other participants) and the person's part (their own deviation from it), the model's prediction
   correlates 0.26 with the clip's part and 0.06 with the person's part (seeds 1–5; 0.25 and 0.07 on seeds

@@ -283,7 +283,8 @@ trait, and a modest stability can be neither shown nor excluded.
 **The ceiling of the score** (`analysis/readout/ceiling.py`). The ratings of two sister videos (same theme)
 correlate at 0.58 on the same day and 0.53 on different days: about half of a rating's variance is
 reliable. A perfect predictor of that part would reach about 0.75 [0.73 ; 0.76]. The video's mean rating
-explains 34 % of the variance of centred ratings; the body model, 4 %.
+explains 34 % of the variance of centred ratings; the model of 25 November, 4 %; the model delivered on
+1 December, 5 % (`delivered_figures.py`).
 
 **Does the body read the content or the person?** (`analysis/readout/components.py`). The centred rating
 is split into a shared part (the video's mean rating among the other participants) and a personal part
@@ -326,7 +327,7 @@ stimulus module) or among the other confirmation participants (`components.py`),
 10,247 trials. Q3, re-run as registered, gives back the slopes of the stimulus module to the third
 decimal. Passed through the same regression, the model's probability follows the clip's part
 (+0.19 [+0.15 ; +0.23] standard deviation per rating point) five times more than the person's part
-(+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 28 November
+(+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 1 December
 (`analysis/reproduce/delivered_figures.py`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
 +0.04 [+0.02 ; +0.06].
 
