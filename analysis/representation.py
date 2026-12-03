@@ -4,6 +4,7 @@
 
 Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
+from __future__ import annotations
 
 import argparse
 import copy
@@ -12,6 +13,7 @@ import math
 import os
 import sys
 import time
+import types
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Sequence, Callable
@@ -19,10 +21,17 @@ from typing import Sequence, Callable
 import numpy as np
 import pandas as pd
 import pyedflib
-import torch
-import torch.nn.functional as F
 from scipy.signal import hilbert, decimate, butter, resample_poly, sosfiltfilt
-from torch import nn
+
+try:
+    import torch
+    import torch.nn.functional as F
+    from torch import nn
+    no_grad = torch.no_grad
+except ModuleNotFoundError:           # the delivered model runs without torch, leaving `body` out (model/predict.py)
+    torch = F = None
+    nn = types.SimpleNamespace(Module=object)
+    no_grad = lambda: (lambda f: f)   # noqa: E731
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "analysis")) if p not in sys.path]
@@ -253,7 +262,7 @@ MIN_WINDOWS = 8                 # windows needed to score a session
 CONFIGS = ("raw", "clean", "gamma", "resp", "residual")
 # where analysis/representation.py trains its encoders: the graphics card when torch
 # sees one, unless COR_DEVICE=cpu. The encoders come back on the processor, where everything else runs.
-DEVICE = torch.device("cuda" if torch.cuda.is_available() and os.environ.get("COR_DEVICE", "cuda") != "cpu"
+DEVICE = "cpu" if torch is None else torch.device("cuda" if torch.cuda.is_available() and os.environ.get("COR_DEVICE", "cuda") != "cpu"
                       else "cpu")
 
 
@@ -620,7 +629,7 @@ def load_model(folder: Path):
     return model.eval()
 
 
-@torch.no_grad()
+@no_grad()
 def embed_trace(model, x: np.ndarray, device: str | torch.device = "cpu") -> np.ndarray:
     """seconds x SIZE: for each second, the mean over time of the last layer for the segment that starts there."""
     seg = segments(x)
@@ -794,7 +803,7 @@ def train_encoders(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.ran
     return {m: e.cpu().eval() for m, e in enc.items()}
 
 
-@torch.no_grad()
+@no_grad()
 def embed(enc: dict[str, Encoder], win: dict[str, np.ndarray], batch: int = 2048) -> dict[str, np.ndarray]:
     return {m: np.concatenate([enc[m](torch.from_numpy(win[m][i:i + batch])).numpy()
                                for i in range(0, len(win[m]), batch)]) for m in MODALITIES}
@@ -1176,7 +1185,7 @@ def load_model_body_encoders(folder: Path, device: str | torch.device = "cpu"):
 
 def embedder(model, device: str | torch.device = "cpu") -> Callable[[np.ndarray], np.ndarray]:
     """windows x 1 x samples -> windows x SIZE: each window stretched to LENGTH and read by the frozen model."""
-    @torch.no_grad()
+    @no_grad()
     def embed(x: np.ndarray) -> np.ndarray:
         out = [model(F.interpolate(torch.from_numpy(np.ascontiguousarray(x[i:i + BODY_ENCODERS_BATCH], np.float32)).to(device),
                                    size=LENGTH, mode="linear", align_corners=True)).float().cpu().numpy()
@@ -1271,7 +1280,7 @@ def jepa_loss(z: list[torch.Tensor], target: list[torch.Tensor], pred: list[nn.M
     return loss / n
 
 
-@torch.no_grad()
+@no_grad()
 def spread(enc: dict[str, Encoder], data: list[dict[str, torch.Tensor]], rng: np.random.Generator) -> dict[str, float]:
     """Mean over dimensions of the standard deviation of the embeddings of up to COLLAPSE_WINDOWS windows."""
     rows = [(k, i) for k, d in enumerate(data) for i in range(len(d["brain"]))]
