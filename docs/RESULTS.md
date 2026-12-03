@@ -1,4 +1,4 @@
-# Results in figures (11 to 25 November 2026)
+# Results in figures (11 November to 3 December 2026)
 
 This document gathers the important figures of the result files of `out/confirmation/` and `out/faced/`,
 which stay out of the repository. It holds aggregate values only: no value of a single participant,
@@ -156,26 +156,13 @@ Key points:
 - The brain predicts the heart a little, beyond the video, but most of it goes through muscle.
 - The HEP and the SDG model show nothing (their extraction: git tag `archive-2026-11-29-extraction`).
 
-**Does the brain–heart co-movement carry the person's part?** (`analysis/hypotheses/coupling_personal.py`, git tag `archive-2026-11-29`,
-rule written before the computation on 25/11). H3 trials (13,940, 229 people). Per person: exponent e and
-cardiac change h in z; co-movement e×h. Coefficient of e×h on the personal part, in rating points:
-
-| Model | Personal part | Clip's part |
-|---|---|---|
-| A: e, h, e×h | −0.007 [−0.058 ; +0.045] | −0.004 [−0.046 ; +0.036] |
-| B: A + muscle and muscle×h | −0.002 [−0.054 ; +0.049] | −0.005 [−0.050 ; +0.037] |
-
-**Verdict: not shown.** Trials where brain and heart move together do not have a higher personal part.
-The project's only personal link (H3) therefore does not read the personal part of arousal. Limitation,
-written in advance: the per-trial exponent is noisy (reliability ≈ 0.24), so a null here is weak evidence.
-
-**Equivalence test** (`analysis/hypotheses/coupling_equivalence.py`, git tag `archive-2026-11-29`, rule written before the computation on
-25/11). Bound: r = 0.058, what the delivered model reads of the personal part (`components.py`, 24/11).
-Standardised slope of e×h, 90 % interval: A −0.004 [−0.029 ; +0.020]; B −0.001 [−0.027 ; +0.023].
-
-**Verdict: met.** The co-movement carries less of the personal part than the model reads; if it exists,
-its effect is below 0.03. Limitations: the bound was set after seeing the intervals of the previous test
-(but it is a figure from 24/11); it holds for the co-movement measured per trial, which is noisy.
+**Does the brain–heart co-movement carry the person's part?** (`coupling_personal.py` and
+`coupling_equivalence.py`, git tag `archive-2026-11-29`, rules written on 25/11). On the H3 trials (13,940,
+229 people), the co-movement of exponent and heart (e×h, z within the person) predicts neither the personal
+part (−0.007 [−0.058 ; +0.045]; −0.002 with muscle) nor the clip's part. Equivalence test against the
+bound r = 0.058, what the model reads of the personal part: 90 % interval −0.004 [−0.029 ; +0.020], **met**.
+H3, the project's only personal link, does not carry the person's part of arousal; the per-trial exponent
+is noisy (reliability ≈ 0.24), so this null is weak evidence.
 
 ## 7. Predicting the rated arousal of people never seen (exploratory)
 
@@ -242,18 +229,19 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
 | Session and neighbours | inputs centred per session, partial centring, partial recentring of the probabilities, contrast with the previous trial | nothing; centring the inputs per session loses (−0.005 / −0.005) |
 | Learning | valence and dominance as auxiliaries, rated exploration trials, similar participants, self-training, directions fixed by the literature | nothing (from −0.005 to +0.002) |
 | Predictive (JEPA-inspired) | separate member (40 then 160 epochs), mixed with the contrastive alignment | nothing; alone, the predictive member stays below the contrastive alignment |
-| Predictive, 27/11 (tests 45 to 49) | body read 2, 4, 5, 6 or 8 s after the brain; VICReg and SIGReg regularisers; one lag per modality (withdrawn before any result) | nothing; at 6 s, the predictive member gains +0.007 / +0.008 but the model does not: five minus four +0.001 [−0.005 ; +0.007] / −0.003 [−0.008 ; +0.002]; delivered by decision |
-| Fusion, 27/11 (tests 50 to 52) | body read 6 s later; regression C chosen by inner validation; regression without the brain | nothing: 6 s +0.003 / −0.002; C chosen +0.002 [−0.000 ; +0.004] / −0.001 [−0.003 ; +0.001], delivered by decision; without the brain −0.006 / **−0.009 [−0.017 ; −0.002]**: the brain helps in the fusion |
-| Members, 27/11 (test 53) | each member removed in turn (99 % intervals) | none shown useful or harmful; the body helps most (+0.006 / +0.007), logistic and boosting slightly negative, each redundant with the other |
-| Muscle, 28/11 (test 54, `analysis/experiments/emg_member.py` (git tag `archive-2026-11-29`)) | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, three regions) among the measures of `logistic` and `boosting` | rule not met: +0.001 [−0.003 ; +0.005] / +0.003 [−0.001 ; +0.008]; it adds neither to the clip's part (−0.001 [−0.023 ; +0.023]) nor to the person's part (+0.005 [−0.014 ; +0.024]); delivered by decision |
-| Coupling, 28/11 (test 55, `analysis/experiments/coupling_member.py` (git tag `archive-2026-11-29`)) | the brain–body agreement of each trial in the alignment (cosine of each signal's embedding with the sum of the three others) among the measures of `logistic` and `boosting` | rule not met, sign unstable: −0.002 [−0.006 ; +0.003] / +0.002 [−0.003 ; +0.006]; neither part of the rating (clip −0.001 [−0.026 ; +0.024], person −0.004 [−0.022 ; +0.016]); not delivered |
-| Consensus teacher, 28/11 (test 56, `analysis/experiments/consensus_teacher.py` (git tag `archive-2026-11-29`)) | the five heads fitted on soft targets, 0.5 × the hard target + 0.5 × sigmoid of the video's consensus among the other training participants (training only; the video is never an input) | rule not met, both negative: −0.003 [−0.008 ; +0.003] / −0.002 [−0.009 ; +0.004]; the candidate reads the clip's part (0.203) and the person's part (0.035) as the reference does (0.199, 0.037); not delivered |
-| Riemannian EEG, 29/11 (test 57, `analysis/experiments/eeg_cov.py`, `analysis/experiments/riemann_member.py`, git tag `archive-2026-11-29`) | a sixth member: logistic regression on the 19 × 19 EEG covariances during the video (4-13 and 13-30 Hz) in tangent space, re-centred on each participant's own log-Euclidean mean (380 values; raw EEG downloaded again, every scored trial covered) | rule not met: −0.002 [−0.008 ; +0.005] / 0.000 [−0.007 ; +0.007]; the member alone reaches 0.515 / 0.514; not delivered |
-| Flow matching, 29/11 (test 58, `analysis/representation/flow.py`, `stack.py --flow`) | encoders trained by conditional flow matching between modalities (each signal's embedding generated from noise, conditioned on the mean of the three others; body read 6 s later, 160 epochs, otherwise as `jepa`), tested in place of `jepa` and as a sixth member | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.000 [−0.004 ; +0.005], sixth member +0.002 [−0.003 ; +0.007]; no collapse (lowest spread 0.032, level 0.018); not delivered |
-| Flow matching with read-out, 30/11 (test 59, `flow.py --flow-readout` at the git tag `archive-2026-12-01`) | test 58 with t drawn logit-normal around 0.5, the condition dropped with probability 0.15, and the hidden layer of each velocity network at t = 0.5 read beside the embedding (docs: Esser et al. 2024; Chefer et al. 2026, Self-Flow) | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.002 [−0.005 ; +0.008], sixth member −0.001 [−0.007 ; +0.005]; no collapse (lowest spread 0.027, level 0.018); not delivered |
-| Flow matching with the contrastive loss, 30/11 (test 60, `flow.py --flow-contrast`) | test 58 with the loss of the `fusion` member (`loo_loss`, learned temperature) added to the flow loss with weight 1, so the encoders get a direct gradient besides the one through the condition | rule not met on seeds 1 to 5, so seeds 6 to 10 not run: in place of `jepa` +0.002 [−0.004 ; +0.007], sixth member +0.003 [−0.002 ; +0.008]; no collapse (lowest spread 0.040, level 0.018); delivered on 30/11 as the sixth model by the author's decision, the rule not met |
-| Peak-end summary in `jepa` and `flow`, 30/11-01/12 (test 61, `stack.py --peak-end`, `pretrain_seeds.py --peak-end`) | the regressions of `jepa` and `flow` read the peak-end summary of the trial's window and of the windows moved by +2 and +4 s, as `fusion` and `body`; compared with the delivered six on the same encoders | flow_sixth_pe minus flow_sixth: seeds 1 to 5 +0.002 [−0.004 ; +0.007], seeds 6 to 10 +0.003 [−0.002 ; +0.008]; rule not met; no collapse; kept on 01/12 by the author's decision |
-| Weighted mean of the members, 01/12 (test 62, `analysis/representation/weighted_mean.py` at the git tag `archive-2026-12-01`) | the six members weighted instead of averaged: weights chosen per seed and group, nested (members refitted on the other groups, each inner group left out in turn; no note of the predicted group read), grid of step 0.1 maximising the pooled balanced accuracy after the shift, shrunk halfway towards equal weights | rule not met: +0.001 [−0.003 ; +0.004] / −0.002 [−0.006 ; +0.002]; unshrunk −0.002 / −0.001; the chosen weights change from group to group (body from 0 to 0.4). Weights chosen on the predicted people themselves, a cheating bound, would gain only +0.008 / +0.004; not delivered |
+| Predictive, 27/11 (tests 45 to 49) | body read 2 to 8 s after the brain; VICReg and SIGReg regularisers | at 6 s the member gains +0.007 / +0.008 but the model does not (+0.001 / −0.003); delivered by decision |
+| Fusion, 27/11 (tests 50 to 52) | body read 6 s later; C chosen by inner validation; without the brain | nothing (C chosen +0.002 / −0.001, delivered by decision); without the brain **−0.009 [−0.017 ; −0.002]** on seeds 6–10: the brain helps |
+| Members, 27/11 (test 53) | each member removed in turn (99 % intervals) | none shown useful or harmful; the body helps most (+0.006 / +0.007) |
+| Muscle, 28/11 (test 54) | muscle seen in the EEG (30–45 Hz, three regions) among the measures | +0.001 / +0.003, reads neither part of the rating more; delivered by decision |
+| Coupling, 28/11 (test 55) | brain–body agreement of each trial in the alignment, among the measures | −0.002 / +0.002; not delivered |
+| Consensus teacher, 28/11 (test 56) | heads fitted on the target mixed with the video's consensus (training only) | −0.003 / −0.002; not delivered |
+| Riemannian EEG, 29/11 (test 57) | sixth member on the EEG covariances in tangent space | −0.002 / 0.000 (alone 0.515); not delivered |
+| Flow matching, 29-30/11 (tests 58 to 60, `analysis/representation/flow.py`) | encoders trained by conditional flow matching between modalities, in place of `jepa` or as a sixth member; with a read-out (59); with the loss of `fusion` (60) | seeds 1–5 only, rule not met (from −0.001 to +0.003), no collapse; test 60 delivered as the sixth model by decision |
+| Peak-end in `jepa` and `flow`, 01/12 (test 61, `stack.py --peak-end`) | their regressions read the peak-end summary, as `fusion` and `body` | +0.002 / +0.003; kept by decision |
+| Weighted mean, 01/12 (test 62) | nested weights for the six members, shrunk towards equal weights | +0.001 / −0.002; even weights chosen on the predicted people would gain only +0.008 / +0.004; not delivered |
+
+The code of tests 54 to 57 is at the git tag `archive-2026-11-29` (`analysis/experiments/`), that of tests 59
+and 62 at `archive-2026-12-01`.
 
 ### 8.3 What these tests teach
 
@@ -298,21 +286,11 @@ is split into a shared part (the video's mean rating among the other participant
 **Verdict: the body mostly follows the shared part**, what the video makes everyone feel. Limitation: this
 part can also reflect the brightness and sound of the videos, to which the heart responds without emotion.
 
-**How many bodies to rate a video?** (`analysis/readout/crowd.py`, git tag `archive-2026-11-29`, rule written before the computation on
-25/11). The model's probability is averaged over N viewers of a video and compared with the mean rating of
-the other viewers. 109 videos have at least 40 viewers; 500 draws of crowds and videos.
-
-| N viewers | 1 | 5 | 10 | 20 | 30 |
-|---|---|---|---|---|---|
-| Bodies, seeds 1 to 5 | 0.24 [0.05 ; 0.43] | 0.44 | 0.51 | 0.56 [0.45 ; 0.66] | 0.57 |
-| Bodies, seeds 6 to 10 | 0.24 [0.04 ; 0.42] | 0.44 | 0.51 | 0.56 [0.44 ; 0.66] | 0.57 |
-| Human ratings (reference) | 0.56 | 0.82 | 0.89 | 0.92 | 0.92 |
-
-**Verdict: both rules are met.** A crowd of 20 bodies rates the video (r = 0.56), much better than one
-(gain +0.32 [+0.15 ; +0.52], both seed series). 90 % of the plateau is reached around 15 viewers; it takes
-20 to 30 bodies to be worth a single human rating. Limitations, written in advance: the model was trained
-on other viewers of the same videos, so the result holds for these videos, not for videos never seen;
-part of it may come from light and sound.
+**How many bodies to rate a video?** (`crowd.py`, git tag `archive-2026-11-29`, rule written on 25/11). The
+model's probability averaged over 20 viewers of a video correlates at 0.56 [0.45 ; 0.66] with the mean
+rating of the other viewers, against 0.24 for one viewer, on both seed series; it takes 20 to 30 bodies to
+be worth one human rating (0.56). This holds for videos the model was trained on, and part of it may come
+from light and sound.
 
 **Comparison with the state of the art** (targeted search). Leaving each subject out, arousal is predicted
 between 0.52 and 0.57 on DEAP and between 0.56 and 0.60 on AMIGOS (2025 review, arXiv 2505.18175): our
@@ -330,10 +308,6 @@ decimal. Passed through the same regression, the model's probability follows the
 (+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 1 December
 (`analysis/reproduce/delivered_figures.py`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
 +0.04 [+0.02 ; +0.06].
-
-Sources of the external encoders: HuBERT-ECG (Coppola et al. 2024, doi:10.1101/2024.11.14.24317328;
-weights `Edoardo-BS/hubert-ecg-base`, CC BY-NC 4.0); Mantis (Feofanov et al. 2025, arXiv:2502.15637;
-weights `paris-noah/Mantis-8M`, Apache-2.0).
 
 ## 9. How many tests, and which survive
 
@@ -364,11 +338,8 @@ seed series or by bootstrap, without a p-value (`components.py`, `readability.py
 - **Prediction**: the rated arousal of people never seen is barely predictable (0.53 to 0.57 balanced
   accuracy), far from what the video's identity gives (0.70).
 
-**Without the eye data** (25/11). The organisers announced that gaze and pupil are aligned neither with
-the other signals nor with the video timestamps, and asked us not to use them. Five measures are removed
-from all models (`pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`); the
-trials evaluated stay the same, for comparison: their list is frozen in `analysis/config/trial_selection_v1.csv.gz`,
-so that no code reads the eyes to choose them. The new figures are in section 8; sections 4, 5 and 7 were
-re-run without the eyes on 3 December. Since then the eye data is used only by the stimulus part (Q3,
-`stimulus/`, `analysis/reproduce/two_parts.py`), whose rule of 18 November names the pupil; the blink and
-saccade measures are no longer extracted.
+**Without the eye data** (25/11). The organisers announced that gaze and pupil are misaligned with the
+other signals and the videos. Pupil, blinks, saccades and gaze are removed from all models; the trials
+scored stay the same, frozen in `analysis/config/trial_selection_v1.csv.gz`. Sections 4, 5 and 7 were
+re-run without the eyes on 3 December. Only Q3 (`stimulus/`, `analysis/reproduce/two_parts.py`), whose rule
+of 18 November names the pupil, still reads it.

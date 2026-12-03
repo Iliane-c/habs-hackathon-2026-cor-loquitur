@@ -40,7 +40,7 @@ The AUC is computed inside each test fold and averaged (weighted by the size of 
 fold has its own model, and ranking the probabilities of different models together gives an AUC
 away from 0.5 even without any information (seen on the first pass, where the video reference
 scored 0.52 on videos it had never seen). The pooled value is kept as `auc_pooled`.
-Expected from the literature (docs/STATE_OF_THE_ART.md, part 5): 0.50 to 0.58 for physiology. A
+Expected from the literature (docs/STATE_OF_THE_ART.md, part 7): 0.50 to 0.58 for physiology. A
 higher score is to be treated as a suspected leak first.
 
     python analysis/measures/decode.py --sessions out/confirmation --split analysis/config/split_v1.json
