@@ -2,12 +2,18 @@
 
 Numbers in [`docs/RESULTS.md`](../docs/RESULTS.md); the model in [`model/MODEL_CARD.md`](../model/MODEL_CARD.md).
 
-| Finding | Value |
-|---|---|
-| Score of the delivered model on people never seen (seeds 1–5) | **0.571** [0.560 ; 0.581]; 0.574 [0.563 ; 0.585] before smoothing and shrunk recentring, the probability the figures use; chance 0.5; DEAP and AMIGOS, subject left out: 0.52–0.60 |
-| Ceiling of a perfect predictor of the reliable part of a rating | about **0.75**; the video explains 34 % of the variance, the model 5 % |
-| Secondary, within each person | AUC 0.598 [0.582 ; 0.612]; accuracy 0.567, macro F1 0.561; above chance for 82 % |
-| What the model reads | the clip's part +0.20 [+0.15 ; +0.25], the person's part +0.04 [+0.02 ; +0.06] |
+Each finding of the paper, with the command that gives it (below).
+
+| Finding | Value | Command |
+|---|---|---|
+| H1, the exponent follows arousal | +0.0049 per point [+0.0014 ; +0.0084], p = 0.007; FACED −0.0004 | `reproduce.py hypotheses` |
+| H2, not a cardiac artefact | +0.0134 [+0.0065 ; +0.0202] after cleaning | `reproduce.py hypotheses` |
+| H3, brain and heart covary beyond the clip | +0.0050 per bpm [+0.0029 ; +0.0071], p = 3 × 10⁻⁶ | `reproduce.py hypotheses` |
+| Balanced accuracy on people never seen (seeds 1–5) | **0.574** [0.563 ; 0.585], six members before smoothing and shrunk recentring, which change it by −0.003 (0.571 as delivered); chance 0.5 | `reproduce.py delivered_figures`, `readout.py postprocess_score` |
+| References | video identity 0.697; ceiling of a perfect predictor of the reliable part of a rating about **0.75**; the video explains 34 % of the variance, the model 5 % | `reproduce.py model_findings` |
+| Secondary, within each person | AUC 0.598 [0.582 ; 0.612]; accuracy 0.567, macro F1 0.561; above chance for 82 % | `reproduce.py secondary_metrics` |
+| What the model reads | the clip's part +0.20 [+0.15 ; +0.25], the person's part +0.04 [+0.02 ; +0.06] | `readout.py two_parts` |
+
 The ceiling and `shared_personal.png` were computed on 25 November, with the first four members (0.570).
 
 ![Correlation of the model's prediction with the clip's part and the person's part of arousal](figures/shared_personal.png)
