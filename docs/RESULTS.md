@@ -5,7 +5,7 @@ which stay out of the repository. It holds aggregate values only: no value of a 
 session or trial.
 
 Each result is given with its decision rule, written before the computation; the main README and
-`analysis/reproduce/README.md` give the essentials.
+`analysis/README.md` give the essentials.
 
 How to read it:
 - **Confirmatory**: H1 to H3, tested only once on 11/11, code frozen at commit `faa3815`.
@@ -126,7 +126,7 @@ Coefficients in rating points per standard deviation of the signal (person-centr
 
 The exponent's gain beyond the body (10,536 trials) survives Holm correction over all tests (p = 1.5 × 10⁻⁶).
 Gain by region: frontal +0.091, central +0.072, posterior +0.079. Re-run without the pupil on 3 December
-(`analysis/measures/multimodal.py`); with it, the gain was +0.087 on 10,429 trials.
+(`analysis/measures.py multimodal`); with it, the gain was +0.087 on 10,429 trials.
 
 **At the video level** (one mean per video), it is skin conductance (+0.066 [+0.043 ; +0.088]) and
 breathing rate (+0.051 [+0.033 ; +0.068]) that follow arousal, not the exponent (−0.010
@@ -167,7 +167,7 @@ is noisy (reliability ≈ 0.24), so this null is weak evidence.
 ## 7. Predicting the rated arousal of people never seen (exploratory)
 
 Balanced accuracy (0.5 = chance), logistic regression, folds made of whole people and whole videos,
-permutation null. Re-run on 3 December without the eye data (`analysis/measures/decode.py`): the body is
+permutation null. Re-run on 3 December without the eye data (`analysis/measures.py decode`): the body is
 heart, skin and breathing, without the pupil, and the eye-movement row is gone.
 
 | Signals | Balanced accuracy | AUC | Interpretation |
@@ -210,7 +210,7 @@ their code in `analysis/archive/analysis/stack_variants.py` (both at the git tag
 | The muscle seen in the EEG among the measures | 28/11 | 0.572 / 0.572 | author's decision, no rule met (8.2, test 54) |
 | Sixth member `flow` (conditional flow matching with the loss of `fusion`) | 30/11 | difference +0.003 [−0.002 ; +0.008] (seeds 1–5) | author's decision, no rule met (8.2, test 60) |
 | `jepa` and `flow` read the peak-end summary too | 01/12 | 0.574 [0.563 ; 0.585] (seeds 1–5) | author's decision, no rule met (8.2, test 61: +0.002 / +0.003) |
-| **Delivered, as `model/combined.py` runs it: the mean smoothed with its neighbours, the session shift shrunk** (`analysis/readout/postprocess_score.py`) | 03/12 | **0.571** [0.560 ; 0.581] (seeds 1–5); minus the row above −0.003 [−0.007 ; +0.001] (smoothing −0.003, shrinking −0.001) | descriptive, no rule: both steps kept since 21/11 |
+| **Delivered, as `model/combined.py` runs it: the mean smoothed with its neighbours, the session shift shrunk** (`analysis/readout.py postprocess_score`) | 03/12 | **0.571** [0.560 ; 0.581] (seeds 1–5); minus the row above −0.003 [−0.007 ; +0.001] (smoothing −0.003, shrinking −0.001) | descriptive, no rule: both steps kept since 21/11 |
 
 Taken alone: the brain (learned encoder) reaches 0.518, the body 0.534, the per-trial measures 0.539. The
 body carries most of what is predictable.
@@ -236,8 +236,8 @@ reference changed afterwards, but not on five new seeds (+0.009 [−0.002 ; +0.0
 | Coupling, 28/11 (test 55) | brain–body agreement of each trial in the alignment, among the measures | −0.002 / +0.002; not delivered |
 | Consensus teacher, 28/11 (test 56) | heads fitted on the target mixed with the video's consensus (training only) | −0.003 / −0.002; not delivered |
 | Riemannian EEG, 29/11 (test 57) | sixth member on the EEG covariances in tangent space | −0.002 / 0.000 (alone 0.515); not delivered |
-| Flow matching, 29-30/11 (tests 58 to 60, `analysis/representation/flow.py`) | encoders trained by conditional flow matching between modalities, in place of `jepa` or as a sixth member; with a read-out (59); with the loss of `fusion` (60) | seeds 1–5 only, rule not met (from −0.001 to +0.003), no collapse; test 60 delivered as the sixth model by decision |
-| Peak-end in `jepa` and `flow`, 01/12 (test 61, `stack.py --peak-end`) | their regressions read the peak-end summary, as `fusion` and `body` | +0.002 / +0.003; kept by decision |
+| Flow matching, 29-30/11 (tests 58 to 60, `analysis/representation.py`) | encoders trained by conditional flow matching between modalities, in place of `jepa` or as a sixth member; with a read-out (59); with the loss of `fusion` (60) | seeds 1–5 only, rule not met (from −0.001 to +0.003), no collapse; test 60 delivered as the sixth model by decision |
+| Peak-end in `jepa` and `flow`, 01/12 (test 61, `representation.py stack --peak-end`) | their regressions read the peak-end summary, as `fusion` and `body` | +0.002 / +0.003; kept by decision |
 | Weighted mean, 01/12 (test 62) | nested weights for the six members, shrunk towards equal weights | +0.001 / −0.002; even weights chosen on the predicted people would gain only +0.008 / +0.004; not delivered |
 
 The code of tests 54 to 57 is at the git tag `archive-2026-11-29` (`analysis/experiments/`), that of tests 59
@@ -249,7 +249,7 @@ and 62 at `archive-2026-12-01`.
   more than most of the differences tested. Hence the rule of two independent seed series.
 - **The video as a landmark, never as an input**: the video's mean rating among the other participants
   reaches 0.697; with all signals added, 0.696. The signals add nothing to what the video already says.
-- **A person with two IDs** (`analysis/readout/duplicate_bound.py`, rule written on 2/12 before the run):
+- **A person with two IDs** (`duplicate_bound.py`, git tag `archive-2026-12-03`, rule written on 2/12 before the run):
   the organisers warn that one person may hold IDs in two cohorts. Giving the model the predicted person's
   own other day, the most faithful duplicate there is, against another test person's day, gains
   +0.0004 [−0.005 ; +0.006] (72 people with two sessions, seeds 1–5): below the 0.01 bound, the leak is negligible.
@@ -259,22 +259,22 @@ and 62 at `archive-2026-12-01`.
 ### 8.4 What the model reads
 
 The three analyses below had their rule written before the computation (23-24/11); they were re-run
-without the eye data on 25/11 (`analysis/reproduce/model_findings.py`), without changing their verdict.
+without the eye data on 25/11 (`analysis/reproduce.py model_findings`), without changing their verdict.
 
-**Is the body's readability a trait of the person?** (`analysis/readout/readability.py`). The readability
+**Is the body's readability a trait of the person?** (`readability.py`, git tag `archive-2026-12-03`). The readability
 of a session is the Spearman correlation, across its rated trials, between the out-of-fold probability and
 the rating. 57 participants have a valid session on both days: day 1 / day 2 correlation of −0.18
 [−0.42 ; +0.07] (−0.13 with the eyes); the smallest detectable correlation is 0.33. Replication on 17
 exploration participants: +0.44 [−0.07 ; +0.80]. **The rule is not met**: nothing indicates a stable
 trait, and a modest stability can be neither shown nor excluded.
 
-**The ceiling of the score** (`analysis/readout/ceiling.py`). The ratings of two sister videos (same theme)
+**The ceiling of the score** (`analysis/readout.py ceiling`). The ratings of two sister videos (same theme)
 correlate at 0.58 on the same day and 0.53 on different days: about half of a rating's variance is
 reliable. A perfect predictor of that part would reach about 0.75 [0.73 ; 0.76]. The video's mean rating
 explains 34 % of the variance of centred ratings; the model of 25 November, 4 %; the model delivered on
-1 December, 5 % (`delivered_figures.py`).
+1 December, 5 % (`reproduce.py delivered_figures`).
 
-**Does the body read the content or the person?** (`analysis/readout/components.py`). The centred rating
+**Does the body read the content or the person?** (`analysis/readout.py components`). The centred rating
 is split into a shared part (the video's mean rating among the other participants) and a personal part
 (the deviation from that consensus); the video only serves this split afterwards.
 
@@ -299,14 +299,14 @@ form of the noise ceiling of neuroscience (Lage-Castellanos et al. 2019); since 
 same video, 0.75 is probably a lower bound.
 
 **The clip's part and the person's part, one method** (25/11, descriptive, written before the computation
-in `analysis/reproduce/two_parts.py`). One function splits the ratings everywhere (`clip_part`,
+in `analysis/readout.py two_parts`). One function splits the ratings everywhere (`clip_part`,
 `stimulus/targets.py`); its two definitions, the video's mean among exploration participants (Q3 of the
-stimulus module) or among the other confirmation participants (`components.py`), correlate at 0.96 over
+stimulus module) or among the other confirmation participants (`readout.py components`), correlate at 0.96 over
 10,247 trials. Q3, re-run as registered, gives back the slopes of the stimulus module to the third
 decimal. Passed through the same regression, the model's probability follows the clip's part
 (+0.19 [+0.15 ; +0.23] standard deviation per rating point) five times more than the person's part
 (+0.04 [+0.02 ; +0.05]); no signal follows the person's part. The model delivered on 1 December
-(`analysis/reproduce/delivered_figures.py`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
+(`analysis/reproduce.py delivered_figures`, seeds 1 to 5) gives the same picture: +0.20 [+0.15 ; +0.25] and
 +0.04 [+0.02 ; +0.06].
 
 ## 9. How many tests, and which survive
@@ -323,7 +323,7 @@ The 26 tests that survive Holm over all exploratory tests concern three things:
 
 No control of H1 survives Holm over all tests, but most survive within their family. The variants of the
 multimodal model (section 8) are not in this count, nor the analyses judged by an interval rule over two
-seed series or by bootstrap, without a p-value (`components.py`, `readability.py`, `duplicate_bound.py`, `crowd.py`,
+seed series or by bootstrap, without a p-value (`readout.py components`; `readability.py` and `duplicate_bound.py`, git tag `archive-2026-12-03`; `crowd.py`,
 `coupling_personal.py`, `coupling_equivalence.py`; the last three at the git tag `archive-2026-11-29`).
 
 ## 10. One sentence per result
@@ -341,5 +341,5 @@ seed series or by bootstrap, without a p-value (`components.py`, `readability.py
 **Without the eye data** (25/11). The organisers announced that gaze and pupil are misaligned with the
 other signals and the videos. Pupil, blinks, saccades and gaze are removed from all models; the trials
 scored stay the same, frozen in `analysis/config/trial_selection_v1.csv.gz`. Sections 4, 5 and 7 were
-re-run without the eyes on 3 December. Only Q3 (`stimulus/`, `analysis/reproduce/two_parts.py`), whose rule
+re-run without the eyes on 3 December. Only Q3 (`stimulus/`, `analysis/readout.py two_parts`), whose rule
 of 18 November names the pupil, still reads it.

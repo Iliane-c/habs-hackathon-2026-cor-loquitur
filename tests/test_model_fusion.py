@@ -10,10 +10,9 @@ from conftest import ROOT
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-from align import Encoder  # noqa: E402
+from representation import Encoder  # noqa: E402
 from model import fusion  # noqa: E402
-from fusion import BODY_FS, MODALITIES, POST, PRE, all_windows, trial_windows  # noqa: E402
+from representation import BODY_FS, MODALITIES, POST, PRE, all_windows, trial_windows  # noqa: E402
 
 
 def session(pid="P000", n_trials=30, seed=0, effect=None):

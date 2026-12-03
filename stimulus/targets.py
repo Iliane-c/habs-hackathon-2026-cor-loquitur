@@ -15,10 +15,10 @@ import pandas as pd
 # The clip's part of a rating, as each analysis of the project defines it (see `clip_part`):
 #   EXPLORATION  Q3 of this module (rule of 18 November 2026): the clip's mean among the exploration
 #                raters, who are never scored; a clip seen twice by a rater counts once, averaged.
-#   OTHERS       analysis/readout/components.py (rule of 24 November 2026): the clip's mean among the OTHER
+#   OTHERS       analysis/readout.py components (rule of 24 November 2026): the clip's mean among the OTHER
 #                confirmation participants, the person left out; a clip seen twice counts once, the first.
 # Both centre each rater's ratings on that rater's own mean first. Each analysis keeps the definition its
-# rule fixed before it ran; analysis/reproduce/two_parts.py measures how closely the two agree.
+# rule fixed before it ran; analysis/readout.py two_parts measures how closely the two agree.
 EXPLORATION = {"raters": "exploration", "leave_out_self": False, "repeats": "mean"}
 OTHERS = {"raters": "confirmation", "leave_out_self": True, "repeats": "first"}
 

@@ -12,7 +12,7 @@ import pyedflib
 from scipy.signal import butter, find_peaks, sosfiltfilt
 
 from extraction.bdf_loader import uV_to_uS
-from extraction.trials import trial_table
+from extraction.signals import trial_table
 
 WINDOWS = {"pre": (-5, 0), "video": (0, 10), "late": (10, 20)}
 SCR_WINDOW = (1, 5)          # skin conductance response search window (s)
@@ -241,7 +241,7 @@ def peripheral_trials(sig: dict, trials: pd.DataFrame) -> pd.DataFrame:
 
 def peripheral_session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame) -> pd.DataFrame:
     """Peripheral measures of every emotion-video trial of one session, with its identifiers."""
-    from extraction.locate import session_folder
+    from extraction.signals import session_folder
     folder = session_folder(Path(data_dir), pid, day)
     meta = json.loads((folder / f"{pid}_day-{day}_metadata.json").read_text(encoding="utf-8"))
     trials = trial_table(meta, labels)

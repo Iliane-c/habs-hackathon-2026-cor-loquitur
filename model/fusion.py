@@ -1,6 +1,6 @@
 """The numpy side of the encoders of the combined model (model/combined.py): `fusion`, `body` and `jepa`.
 
-The encoders of analysis/representation/align.py (EEG, heart, respiration, skin) are written out here, so
+The encoders of analysis/representation.py align (EEG, heart, respiration, skin) are written out here, so
 that prediction needs numpy and scipy only (no torch); tests/test_model_combined.py checks them against
 torch. A trial is read from the window that runs from 5 s before the onset of its video to its end; each
 modality is encoded, the embeddings are centred within the participant (no rating used) and go into a
@@ -18,14 +18,13 @@ from scipy.special import erf, expit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 from extraction.peripheral import read_peripheral  # noqa: E402
-from extraction.series import body_table, series_table  # noqa: E402
+from extraction.extract import body_table, series_table  # noqa: E402
 from extraction.signals import read_bdf, to_fs  # noqa: E402
-from decode import centre  # noqa: E402
-from inputs import MODALITIES, lagged_windows, session_inputs, trial_windows  # noqa: E402,F401
+from measures import centre  # noqa: E402
+from representation import MODALITIES, lagged_windows, session_inputs, trial_windows  # noqa: E402,F401
 
-STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/representation/align.py)
+STRIDE = {"brain": 1, "heart": 2, "resp": 2, "eda": 2}      # of the first two convolutions (analysis/representation.py align)
 LAYERS = ("conv.0", "conv.2", "conv.4")
 PEAK_END_SHIFTS = (2, 4)    # s; the windows moved by these are read with the trial's own (model/combined.py)
 
@@ -62,7 +61,7 @@ def embed(weights: dict, win: dict, chunk: int = 256) -> np.ndarray:
 def peak_end(weights: dict, views: list[dict]) -> np.ndarray:
     """The peak-end summary of the embeddings of several windows of the same trials (the trial's own first,
     then the moved ones, the last being the end): the mean of their maximum, dimension by dimension, and
-    of the last one (analysis/representation/pretrain.py, thirty-fifth test of analysis/representation/stack.py)."""
+    of the last one (analysis/representation.py, thirty-fifth test of analysis/representation.py stack)."""
     embs = [embed(weights, v) for v in views]
     return (np.max(embs, axis=0) + embs[-1]) / 2
 
@@ -107,7 +106,7 @@ def measures_proba(blend: dict, table: pd.DataFrame) -> np.ndarray:
 
 
 def recording(data_dir: Path, pid: str, day: int) -> Path:
-    from extraction.locate import session_folder
+    from extraction.signals import session_folder
     return session_folder(Path(data_dir), pid, day) / f"{pid}_day-{day}_task-emotion-video_multimodal.bdf"
 
 

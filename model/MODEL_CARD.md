@@ -73,15 +73,15 @@ groups, and each group is predicted by models trained on the others.
 | | Balanced accuracy | Source |
 |---|---|---|
 | Combined model, delivered by its rule (seeds 1–5) | 0.561 [0.550 ; 0.571] | `combined.json` |
-| With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `stack.py --position` |
+| With the later decisions below, before the eye data was withdrawn (seeds 1–5 / 6–10) | 0.568 / 0.571 | `representation.py stack --position` |
 | Four models, no eye data (seeds 1–5 / 6–10) | 0.570 / 0.572 | `no_eyes.json`, `no_eyes_new.json` |
 | With the fifth model `jepa`, no eye data (seeds 1–5 / 6–10) | 0.567 / 0.565 | the same |
 | The same with `jepa` read 6 s later (seeds 1–5 / 6–10; C of `fusion` at 1) | 0.571 / 0.569 | `members_loo.json`, `members_loo_new.json` |
 | The same with the muscle seen in the EEG among the measures (seeds 1–5 / 6–10) | 0.572 / 0.572 | `out/emg_test/emg_member.json` (test 54) |
-| Six models, with `flow`, `jepa` and `flow` on the peak-end summary, before smoothing and shrunk recentring (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce/delivered_figures.py` |
-| **Delivered now**, with smoothing and shrunk recentring as `model/combined.py` runs them (seeds 1–5; −0.003 [−0.007 ; +0.001] against the row above) | **0.571** [0.560 ; 0.581] | `analysis/readout/postprocess_score.py` |
+| Six models, with `flow`, `jepa` and `flow` on the peak-end summary, before smoothing and shrunk recentring (seeds 1–5) | 0.574 [0.563 ; 0.585] | `analysis/reproduce.py delivered_figures` |
+| **Delivered now**, with smoothing and shrunk recentring as `model/combined.py` runs them (seeds 1–5; −0.003 [−0.007 ; +0.001] against the row above) | **0.571** [0.560 ; 0.581] | `analysis/readout.py postprocess_score` |
 | Reference: the video identity (never an input) | 0.697 [0.683 ; 0.710] | section 7 of `docs/RESULTS.md` |
-| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout/ceiling.py` |
+| Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 [0.73 ; 0.76] | `analysis/readout.py ceiling` |
 
 The rule to deliver a change was written before each test: the gain had to be positive with an interval
 excluding zero on seeds 1 to 5 **and** on five new seeds 6 to 10. The combined model met it (+0.008 and
@@ -103,13 +103,13 @@ includes zero; the expected performance stays that of the combined model):
 | 27 Nov | `jepa` with the body read 6 s after the EEG (five minus the four others) | +0.001 [−0.005 ; +0.007] | −0.003 [−0.008 ; +0.002] |
 | 27 Nov | C of the `fusion` regression chosen by inner cross-validation (0.3, 0.1, 0.1, 0.1, 0.1 in the test; 1.0, 1.0, 0.3, 0.1, 0.3 in the weights retrained on 29 Nov) | +0.002 [−0.000 ; +0.004] | −0.001 [−0.003 ; +0.001] |
 | 28 Nov | the muscle seen in the EEG (mean log10 power 30–45 Hz during the video, frontal, central, posterior) among the measures of `logistic` and `boosting` (test 54, `analysis/experiments/emg_member.py`, git tag `archive-2026-11-29`); it reads neither part of the rating more: clip's part −0.001 [−0.023 ; +0.023], person's part +0.005 [−0.014 ; +0.024] | +0.001 [−0.003 ; +0.005] | +0.003 [−0.001 ; +0.008] |
-| 30 Nov | the peak-end summary read by `jepa` and `flow` too (test 61, `stack.py --peak-end`); kept by the author's decision, its rule not met | +0.002 [−0.004 ; +0.007] | +0.003 [−0.002 ; +0.008] |
-| 30 Nov | sixth model `flow` (conditional flow matching plus the loss of `fusion`, test 60, `analysis/representation/flow.py`); its rule was not met on seeds 1–5, so seeds 6–10 were not run | +0.003 [−0.002 ; +0.008] | not run |
+| 30 Nov | the peak-end summary read by `jepa` and `flow` too (test 61, `representation.py stack --peak-end`); kept by the author's decision, its rule not met | +0.002 [−0.004 ; +0.007] | +0.003 [−0.002 ; +0.008] |
+| 30 Nov | sixth model `flow` (conditional flow matching plus the loss of `fusion`, test 60, `analysis/representation.py`); its rule was not met on seeds 1–5, so seeds 6–10 were not run | +0.003 [−0.002 ; +0.008] | not run |
 
 ## What the model reads, and why it stops at 0.57
 
 Three analyses, each with its rule written before the run (`docs/RESULTS.md`, 23–24 November), rerun
-without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the verdicts do not change):
+without the eye data on 25 November (`analysis/reproduce.py model_findings`; the verdicts do not change):
 
 - **The ceiling.** About half of the variance of a participant's rating is reliable (ratings of two
   sibling videos of the same theme correlate at 0.53 across days). The video identity explains 34 % of
@@ -118,17 +118,17 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   the other participants) and the person's part (their own deviation from it), the model's prediction
   correlates 0.26 with the clip's part and 0.06 with the person's part (seeds 1–5; 0.25 and 0.07 on seeds
   6–10). **The body reads mostly what the content makes everyone feel**, as do the skin and breathing
-  signals alone (figure 4 of `analysis/reproduce/README.md`).
+  signals alone (figure 4 of `analysis/README.md`).
 - **Is readability a trait?** How closely a person's ratings follow the model was not stable from one
   day to the next (−0.18 [−0.42 ; +0.07], 57 participants; replication on 17 exploration participants
   +0.44 [−0.07 ; +0.80]). With a few dozen trials per session, a modest stability cannot be shown or
-  excluded.
+  excluded (`readability.py`, git tag `archive-2026-12-03`).
 
 ## Limitations
 
 - **Where the held-out recordings are.** They are in neither `PREPROCESSED` nor `CURATED` of the public
   dataset. Since 24 November the model looks for a session in `PREPROCESSED`, then `CURATED`, then any
-  folder under the data root (`extraction/locate.py`) and logs where it found it (`data_sources`). Recordings
+  folder under the data root (`extraction/signals.py`) and logs where it found it (`data_sources`). Recordings
   that are raw (`CURATED`) rather than cleaned would differ from what the model was trained on.
 - **Trials without signal** (outside the released recording segment) get 0.5.
 - **The encoder weights are downloaded at run time** from Hugging Face; without network access the model
@@ -144,7 +144,7 @@ without the eye data on 25 November (`analysis/reproduce/model_findings.py`; the
   responses survive these properties (`stimulus/README.md`).
 - **Cohorts.** One person may hold several IDs across the five cohorts, which the split cannot detect.
   Its largest effect was bounded: giving the model the predicted person's own other day gains
-  +0.0004 [−0.005 ; +0.006] (`analysis/readout/duplicate_bound.py`), so such a leak is negligible.
+  +0.0004 [−0.005 ; +0.006] (`duplicate_bound.py`, git tag `archive-2026-12-03`), so such a leak is negligible.
 
 ## No eye data (since 25 November 2026)
 
@@ -166,7 +166,7 @@ COR_PREDICT_PIDS=P001,P002 habs run --data ./data --out ./out   # chosen partici
 ```
 
 Train the delivered model (the script documents its inputs; the extraction is in
-`analysis/reproduce/README.md`):
+`analysis/README.md`):
 
 ```bash
 python -m model.train_combined --sessions out/confirmation --split analysis/config/split_v1.json \

@@ -35,7 +35,7 @@ LOWLEVEL = ("lum_mean", "lum_change", "contrast", "motion", "cuts_per_s", "loud_
 
 
 def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame:
-    """The team's confirmation trials with the signals of analysis/measures/multimodal.py, built by the team's own
+    """The team's confirmation trials with the signals of analysis/measures.py multimodal, built by the team's own
     loaders (read only), so that Q3 uses exactly the trials and exclusions of H1, H3 and levels.py.
 
     `sessions` is the folder that holds `sessions/` (e.g. out/confirmation). Ratings are in `arousal`;
@@ -44,15 +44,14 @@ def team_trials(sessions: Path, split: dict, participants: Path) -> pd.DataFrame
     import sys
     from pathlib import Path as _P
     sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "analysis"))
-    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-    import confirm
-    from multimodal import add_signals
-    from respiration import load_peripheral
+    import hypotheses
+    from measures import add_signals
+    from measures import load_peripheral
 
     folder = _P(sessions) / "sessions"
-    t = confirm.load_trials(folder, split, "confirmation", participants)
-    t["ecg_ok"] = t.session.map(confirm.session_ecg_ok(folder)).fillna(False).astype(bool)
-    t["rr_rejected_fraction"] = t.session.map(confirm.session_rr_rejected(folder))
+    t = hypotheses.load_trials(folder, split, "confirmation", participants)
+    t["ecg_ok"] = t.session.map(hypotheses.session_ecg_ok(folder)).fillna(False).astype(bool)
+    t["rr_rejected_fraction"] = t.session.map(hypotheses.session_rr_rejected(folder))
     t, _ = add_signals(t, load_peripheral(folder))
     return t
 

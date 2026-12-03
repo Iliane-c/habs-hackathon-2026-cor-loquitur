@@ -2,8 +2,8 @@
 
 For every session of these participants (or of the participants given in COR_PREDICT_PIDS, or
 `predict_pids` in analysis/config/run.json), the measures of the model are computed with the code that
-produced the training tables (extraction.extract, extraction.peripheral and extraction.extra, with the
-rules of analysis/measures/multimodal.py), the windows of its encoders are read from the recording, and the
+produced the training tables (extraction.extract and extraction.peripheral, with the
+rules of analysis/measures.py multimodal), the windows of its encoders are read from the recording, and the
 combined model of model/combined.py gives each trial the probability of being rated above the
 participant's own median arousal. No rating is read.
 
@@ -33,14 +33,13 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-from extraction.extra import extra_session  # noqa: E402
+from extraction.extract import extra_session  # noqa: E402
 from extraction.extract import extract_session, log_failure, read_labels  # noqa: E402
-from extraction.locate import source_of  # noqa: E402
+from extraction.signals import source_of  # noqa: E402
 from extraction.peripheral import peripheral_session  # noqa: E402
 from model import combined, fusion  # noqa: E402
-from extras import add_extra  # noqa: E402
-from multimodal import BODY, add_signals  # noqa: E402
+from measures import add_extra  # noqa: E402
+from measures import BODY, add_signals  # noqa: E402
 
 ID = ["participant_id", "day", "start_marker", "video"]
 HEART = ("hr_pre", "hr_video", "n_rr_pre", "n_rr_video")
@@ -68,11 +67,11 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
              settings: list[dict]) -> tuple[pd.DataFrame, np.ndarray]:
     """session_features with the onset of each trial (s), and the R-peak times of the session."""
     eeg = [f for f in features if f.startswith(("exp_", "off_", "emg_"))]
-    more = [f for f in features if f.startswith(("osc_", "pow_"))]     # measures of extraction.extra
+    more = [f for f in features if f.startswith(("osc_", "pow_"))]     # measures of extraction.extract
     if unsupported := [f for f in features if f not in BODY and f not in eeg and f not in more]:
         raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
     if more and not settings:
-        raise ValueError("the measures of extraction.extra need the frozen settings")
+        raise ValueError("the measures of extraction.extract need the frozen settings")
     own = labels[labels.participant_id == pid]
     rows, summary, beats = extract_session(Path(data_dir), pid, day, own, settings if eeg or more else [])
     rows = rows.reindex(columns=[*rows.columns, *(c for c in HEART if c not in rows)])

@@ -1,4 +1,4 @@
-"""The combined model, delivered by the rule of analysis/representation/stack.py (decision of 19 November 2026).
+"""The combined model, delivered by the rule of analysis/representation.py stack (decision of 19 November 2026).
 
 On the training participants it beat the blend delivered before on seeds 1 to 5 and again on seeds 6
 to 10, each interval excluding zero (docs/RESULTS.md). It is the mean of six models, then a shift by
@@ -8,16 +8,16 @@ the median of the session:
             pre-trained encoders (model/body.py), negatives from every session of the batch except the
             same video; five members, two-class regression;
   jepa      five members whose encoders are trained on the recordings of `fusion` by the joint-embedding
-            predictive objective of analysis/representation/jepa.py (160 epochs), then the weighted
+            predictive objective of analysis/representation.py (160 epochs), then the weighted
             two-class regression on the peak-end summary of its windows;
   flow      five members whose encoders are trained by conditional flow matching between the signals, with
-            the loss of `fusion` added (analysis/representation/flow.py --flow-contrast, test 60, 160 epochs,
+            the loss of `fusion` added (analysis/representation.py --flow-contrast, test 60, 160 epochs,
             the body read 6 s after the brain as for `jepa`), then the weighted regression;
   logistic  the regression on the per-trial measures (`blend` of model/fusion.py; 19 since the eye data
             was withdrawn on 25 November 2026, 22 since the muscle seen in the EEG was added on
             28 November 2026);
   boosting  gradient-boosted trees on the same measures, centred within the participant;
-  then      the shrunk session shift below (analysis/measures/threshold.py), no rating used.
+  then      the shrunk session shift below (`shift` of analysis/measures.py decode), no rating used.
 
 Seven changes were delivered by decision of the author, no rule met (21-24 Nov: `place`, the shift shrunk
 by the session's size, the smoothing with neighbouring trials, the peak-end summary, the fifth model
@@ -40,8 +40,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-from decode import centre  # noqa: E402
+from measures import centre  # noqa: E402
 from model import fusion  # noqa: E402
 
 MODEL_FILE = ROOT / "model" / "combined_model.npz"
@@ -136,7 +135,7 @@ def stacked(members: dict[str, np.ndarray], session: np.ndarray, who: np.ndarray
     """Mean of the models each trial has, smoothed with its neighbours (with `onset`), then shifted by
     its session, shrunk by the session's size (`shrunk_shift`; the full shift without `who`); NaN
     without any model."""
-    from threshold import shift
+    from measures import shift
     p = np.vstack(list(members.values()))
     n = np.isfinite(p).sum(0)
     mean = np.where(n > 0, np.nansum(p, 0) / np.maximum(n, 1), np.nan)
