@@ -139,8 +139,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
     fold_of = folds_of(pids, seed)
     fold = np.array([fold_of[p] for p in who])
     y = trials.y.to_numpy(float)
-    columns = [*decode.scored_columns(trials, summaries), *DELIVERED, "y", "arousal_c"]
-    scored = usable & trials[columns].notna().all(axis=1).to_numpy()   # as fusion.py
+    scored = usable & decode.scored_rows(trials, summaries, [*DELIVERED, "y", "arousal_c"])   # as fusion.py
     n_without_lag = n_without_trace = 0
     dense_of = dense_windows
     plain = sessions
@@ -173,7 +172,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], extra: list[dict],
         tx, wx, ux = all_windows(*labelled)
         if body:
             wx = {**wx, **source.trial_body(tx, labelled[1], wx)[0]}
-        scored_x = ux & tx[[*decode.scored_columns(tx, summaries), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+        scored_x = ux & decode.scored_rows(tx, summaries, [*DELIVERED, "y", "arousal_c"])
         who_x = tx.participant_id.to_numpy()
         inputs_x = {n: [] for n in names}
     dense = [(fold_of.get(s["pid"]), dense_of(s)) for s in sessions]

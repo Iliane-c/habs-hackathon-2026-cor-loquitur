@@ -74,11 +74,11 @@ def model_slopes(trials: pd.DataFrame, proba: pd.DataFrame, clip: pd.Series, rat
 def _scored_trials(sessions: str, split: str, participants: str) -> pd.DataFrame:
     """session, trial_ix, participant_id, video of the scored trials, in the order of blend.scored_measures."""
     import stack
-    from blend import SCORED
+    import decode
     from fusion import DELIVERED, all_windows
     trials, sess, _ = stack.load_sessions(sessions, str(ROOT / "out" / "exploration_v2"), split, participants)
     t, _, usable = all_windows(trials, sess)
-    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & decode.scored_rows(t, (), [*DELIVERED, "y", "arousal_c"])
     return t.loc[scored, ["session", "trial_ix", "participant_id", "video"]].reset_index(drop=True)
 
 

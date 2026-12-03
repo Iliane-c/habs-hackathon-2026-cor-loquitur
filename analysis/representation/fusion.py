@@ -188,7 +188,7 @@ def run(trials: pd.DataFrame, sessions: list[dict], summaries: Sequence[str] = d
     fold_of = dict(zip(np.random.default_rng(seed).permutation(pids), np.arange(len(pids)) % K_FOLDS))
     fold = np.array([fold_of[p] for p in who])
     summaries, y = list(summaries), trials.y.to_numpy(float)
-    scored = usable & trials[[*decode.scored_columns(trials, summaries), *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & decode.scored_rows(trials, summaries, [*DELIVERED, "y", "arousal_c"])
     hand = {"heart_eda": list(DELIVERED), "summaries": summaries}
     hand = {k: centre_rows(np.where(scored[:, None], trials[c].to_numpy(float), np.nan), who) for k, c in hand.items()}
     names = [*hand, *PROBES, "fusion_summaries"]

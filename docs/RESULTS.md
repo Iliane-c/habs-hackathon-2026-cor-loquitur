@@ -86,7 +86,6 @@ posterior, first 10 s: all CIs contain 0).
 | Without control (reminder) | +0.0049 [+0.0014 ; +0.0084] | +0.0050 [+0.0029 ; +0.0071] | Starting point of the controls |
 | With breathing as a covariate | +0.0054 [+0.0019 ; +0.0090] | +0.0046 [+0.0025 ; +0.0068] | Breathing explains neither H1 nor H3 |
 | With oscillations (theta, alpha, beta) | +0.0048 [+0.0014 ; +0.0082] | +0.0054 [+0.0034 ; +0.0075] | Classic oscillations explain nothing: it is indeed the slope of the background that matters |
-| With blinks and saccades | +0.0050 [+0.0015 ; +0.0086] | +0.0049 [+0.0028 ; +0.0070] | Eye movements explain nothing |
 | With the FOOOF method instead of the frozen regression | +0.0049 [+0.0016 ; +0.0083] | | Another way of computing the slope gives the same result |
 | Exponent before the video (the link cannot be a reaction there) | −0.0012 [−0.0041 ; +0.0018] | | Before the clip, nothing: the link is a reaction to the clip, not a pre-existing state |
 | Exponent during minus before the video | +0.0057 [+0.0020 ; +0.0094] | | The change from before the clip also follows arousal |
@@ -119,15 +118,15 @@ Coefficients in rating points per standard deviation of the signal (person-centr
 
 | Signal | Arousal, alone | Arousal, with all signals | Valence, alone | Interpretation |
 |---|---|---|---| --- |
-| **EEG exponent** | +0.052 [+0.023 ; +0.081] | **+0.087 [+0.052 ; +0.122]** | −0.026 [−0.048 ; −0.005] | The exponent carries information on intensity that the body lacks; it stands out even better once the body is accounted for |
-| Pupil | −0.007 [−0.035 ; +0.022] | −0.006 [−0.040 ; +0.028] | +0.005 [−0.016 ; +0.026] | The pupil adds nothing within a person |
-| Skin conductance | +0.036 [+0.004 ; +0.068] | +0.029 [−0.006 ; +0.064] | −0.037 [−0.061 ; −0.012] | The skin follows intensity a little, but adds almost nothing once the other signals are accounted for |
-| Heart rate | −0.013 [−0.043 ; +0.018] | −0.017 [−0.053 ; +0.018] | +0.020 [−0.003 ; +0.043] | Heart rate does not follow the rating within a person |
-| Breathing rate | +0.019 [−0.010 ; +0.048] | +0.025 [−0.009 ; +0.059] | +0.024 [+0.003 ; +0.046] | Breathing does not follow intensity, but follows pleasantness a little |
-| Breathing amplitude | +0.007 [−0.023 ; +0.036] | −0.020 [−0.054 ; +0.015] | +0.019 [−0.003 ; +0.041] | Breathing amplitude adds nothing |
+| **EEG exponent** | +0.052 [+0.023 ; +0.081] | **+0.085 [+0.051 ; +0.120]** | −0.026 [−0.048 ; −0.005] | The exponent carries information on intensity that the body lacks; it stands out even better once the body is accounted for |
+| Skin conductance | +0.036 [+0.004 ; +0.068] | +0.030 [−0.004 ; +0.065] | −0.037 [−0.061 ; −0.012] | The skin follows intensity a little, but adds almost nothing once the other signals are accounted for |
+| Heart rate | −0.013 [−0.043 ; +0.018] | −0.018 [−0.053 ; +0.017] | +0.020 [−0.003 ; +0.043] | Heart rate does not follow the rating within a person |
+| Breathing rate | +0.019 [−0.010 ; +0.048] | +0.027 [−0.007 ; +0.061] | +0.024 [+0.003 ; +0.046] | Breathing does not follow intensity, but follows pleasantness a little |
+| Breathing amplitude | +0.007 [−0.023 ; +0.036] | −0.018 [−0.052 ; +0.016] | +0.019 [−0.003 ; +0.041] | Breathing amplitude adds nothing |
 
-The exponent's gain beyond the body (10,429 trials) survives Holm correction over all tests (p = 10⁻⁶).
-Gain by region: frontal +0.099, central +0.078, posterior +0.077.
+The exponent's gain beyond the body (10,536 trials) survives Holm correction over all tests (p = 1.5 × 10⁻⁶).
+Gain by region: frontal +0.091, central +0.072, posterior +0.079. Re-run without the pupil on 3 December
+(`analysis/measures/multimodal.py`); with it, the gain was +0.087 on 10,429 trials.
 
 **At the video level** (one mean per video), it is skin conductance (+0.066 [+0.043 ; +0.088]) and
 breathing rate (+0.051 [+0.033 ; +0.068]) that follow arousal, not the exponent (−0.010
@@ -157,7 +156,7 @@ Key points:
 - The brain predicts the heart a little, beyond the video, but most of it goes through muscle.
 - The HEP and the SDG model show nothing (their extraction: git tag `archive-2026-11-29-extraction`).
 
-**Does the brain–heart co-movement carry the person's part?** (`analysis/hypotheses/coupling_personal.py`,
+**Does the brain–heart co-movement carry the person's part?** (`analysis/hypotheses/coupling_personal.py`, git tag `archive-2026-11-29`,
 rule written before the computation on 25/11). H3 trials (13,940, 229 people). Per person: exponent e and
 cardiac change h in z; co-movement e×h. Coefficient of e×h on the personal part, in rating points:
 
@@ -170,7 +169,7 @@ cardiac change h in z; co-movement e×h. Coefficient of e×h on the personal par
 The project's only personal link (H3) therefore does not read the personal part of arousal. Limitation,
 written in advance: the per-trial exponent is noisy (reliability ≈ 0.24), so a null here is weak evidence.
 
-**Equivalence test** (`analysis/hypotheses/coupling_equivalence.py`, rule written before the computation on
+**Equivalence test** (`analysis/hypotheses/coupling_equivalence.py`, git tag `archive-2026-11-29`, rule written before the computation on
 25/11). Bound: r = 0.058, what the delivered model reads of the personal part (`components.py`, 24/11).
 Standardised slope of e×h, 90 % interval: A −0.004 [−0.029 ; +0.020]; B −0.001 [−0.027 ; +0.023].
 
@@ -181,21 +180,23 @@ its effect is below 0.03. Limitations: the bound was set after seeing the interv
 ## 7. Predicting the rated arousal of people never seen (exploratory)
 
 Balanced accuracy (0.5 = chance), logistic regression, folds made of whole people and whole videos,
-permutation null.
+permutation null. Re-run on 3 December without the eye data (`analysis/measures/decode.py`): the body is
+heart, skin and breathing, without the pupil, and the eye-movement row is gone.
 
 | Signals | Balanced accuracy | AUC | Interpretation |
 |---|---|---| --- |
 | Heart and skin | 0.527 [0.516 ; 0.536] | 0.536 | The best single signal does barely better than a coin toss |
-| The whole body | 0.524 [0.515 ; 0.534] | 0.534 | The whole body brings no more than heart and skin |
-| Eyes | 0.508 [0.499 ; 0.516] | 0.509 | The eyes predict nothing |
+| The whole body | 0.528 [0.518 ; 0.537] | 0.536 | The whole body brings no more than heart and skin |
 | Exponent and offset | 0.506 [0.497 ; 0.515] | 0.508 | The exponent alone predicts nothing in an unknown person |
 | Band power | 0.519 [0.511 ; 0.527] | 0.524 | Classic frequency bands, almost nothing |
 | The whole EEG | 0.519 [0.510 ; 0.529] | 0.523 | The whole EEG, almost nothing |
-| All signals | 0.535 [0.525 ; 0.545] | 0.548 | Putting everything together barely helps: we reach the ceiling of these signals |
-| **Knowing the video only** | **0.697 [0.683 ; 0.710]** | **0.770** | Knowing which video was watched does much better than all the sensors: intensity is largely set by the video |
+| All signals | 0.535 [0.524 ; 0.545] | 0.544 | Putting everything together barely helps: we reach the ceiling of these signals |
+| **Knowing the video only** | **0.698 [0.685 ; 0.711]** | **0.772** | Knowing which video was watched does much better than all the sensors: intensity is largely set by the video |
 
-- A careless protocol (folds mixing people, without grouping) inflates the EEG from 0.519 to 0.543, and
-  "all signals" from 0.535 to 0.544.
+- A careless protocol (folds mixing people, without grouping) inflates the EEG from 0.519 to 0.541, and
+  "all signals" from 0.535 to 0.547.
+- The video row is scored, like "all signals", on the 10,536 trials where every signal exists (folds mixing
+  people, the video being known); on the 10,302 trials of the run with the eyes it gave 0.697 [0.683 ; 0.710].
 - No prediction test survives Holm correction.
 
 ## 8. The multimodal model and the delivered model (exploratory)
@@ -291,7 +292,7 @@ is split into a shared part (the video's mean rating among the other participant
 **Verdict: the body mostly follows the shared part**, what the video makes everyone feel. Limitation: this
 part can also reflect the brightness and sound of the videos, to which the heart responds without emotion.
 
-**How many bodies to rate a video?** (`analysis/readout/crowd.py`, rule written before the computation on
+**How many bodies to rate a video?** (`analysis/readout/crowd.py`, git tag `archive-2026-11-29`, rule written before the computation on
 25/11). The model's probability is averaged over N viewers of a video and compared with the mean rating of
 the other viewers. 109 videos have at least 40 viewers; 500 draws of crowds and videos.
 
@@ -343,7 +344,7 @@ The 26 tests that survive Holm over all exploratory tests concern three things:
 No control of H1 survives Holm over all tests, but most survive within their family. The variants of the
 multimodal model (section 8) are not in this count, nor the analyses judged by an interval rule over two
 seed series or by bootstrap, without a p-value (`components.py`, `readability.py`, `crowd.py`,
-`coupling_personal.py`, `coupling_equivalence.py`).
+`coupling_personal.py`, `coupling_equivalence.py`; the last three at the git tag `archive-2026-11-29`).
 
 ## 10. One sentence per result
 
@@ -360,5 +361,8 @@ seed series or by bootstrap, without a p-value (`components.py`, `readability.py
 **Without the eye data** (25/11). The organisers announced that gaze and pupil are aligned neither with
 the other signals nor with the video timestamps, and asked us not to use them. Five measures are removed
 from all models (`pupil`, `blink_n_video`, `sacc_n_video`, `sacc_amp_video`, `gaze_disp_video`); the
-trials evaluated stay the same, for comparison. The new figures are in section 8; results written before
-that date that used the pupil or gaze (sections 4, 5 and 7) are to be read with this caveat.
+trials evaluated stay the same, for comparison: their list is frozen in `analysis/config/trial_selection_v1.csv.gz`,
+so that no code reads the eyes to choose them. The new figures are in section 8; sections 4, 5 and 7 were
+re-run without the eyes on 3 December. Since then the eye data is used only by the stimulus part (Q3,
+`stimulus/`, `analysis/reproduce/two_parts.py`), whose rule of 18 November names the pupil; the blink and
+saccade measures are no longer extracted.

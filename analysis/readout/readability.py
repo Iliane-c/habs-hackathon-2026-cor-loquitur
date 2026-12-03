@@ -138,11 +138,11 @@ def trial_quality(t: pd.DataFrame) -> np.ndarray:
 
 def quality_of(trials, sessions, folder: Path) -> np.ndarray:
     """trial_quality of every scored trial, in the order of blend.scored_measures."""
-    from blend import SCORED
+    import decode
     from fusion import DELIVERED, all_windows
     from respiration import load_peripheral
     t, _, usable = all_windows(trials, sessions)
-    scored = usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    scored = usable & decode.scored_rows(t, (), [*DELIVERED, "y", "arousal_c"])
     per = load_peripheral(Path(folder))[["session", "trial_ix", "eda_ok", "resp_rate_pre", "resp_rate_video"]]
     m = t[["session", "trial_ix", "ecg_ok", "keep_hr"]].merge(per, on=["session", "trial_ix"], how="left",
                                                               validate="one_to_one")

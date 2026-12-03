@@ -65,7 +65,7 @@ No signal follows the person's part; the model reads the clip's part five times 
 
 - **Two groups, never mixed**: 63 participants to explore, 253 to confirm, split before any result.
 - **A rule before every run**: a model change was kept by rule only if it helped on two independent sets
-  of seeds (61 tested, 3 met it; the others kept are marked as decisions in the model card).
+  of seeds (62 tested, 3 met it; the others kept are marked as decisions in the model card).
 
 ## Read and run
 

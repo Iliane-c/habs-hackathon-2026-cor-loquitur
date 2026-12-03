@@ -1,4 +1,4 @@
-"""Exploratory: do oscillations or eye movements explain the links of H1 and H3?
+"""Exploratory: do oscillations explain the links of H1 and H3?
 
 The rules below were written, and this file committed, before the measures of
 extraction.extra existed for the confirmation set.
@@ -7,11 +7,11 @@ Covariate sets, all taken during the video, all electrodes:
   oscillations  power above the 1/f background in theta, alpha and beta (osc_*_all_video).
                 The censored fit covers 3-30 Hz without 7-14 Hz: a change of theta or beta power
                 can tilt the fitted line without any change of the background.
-  eyes          blink-like events, number of saccades, their mean amplitude and the dispersion of
-                the gaze (trials with at least MIN_GAZE_VALID of valid gaze and one saccade).
-  both          the two sets together.
-Each competing explanation predicts that the link vanishes or drops sharply once its covariates
-are in the model. For each set, on the trials where its covariates exist:
+Since 25 November 2026 the eye data (gaze and pupil) is not used outside stimulus/: the organisers
+announced that it is aligned neither with the other signals nor with the video timestamps. The sets
+`eyes` (blinks, saccades, gaze dispersion) and `both` that this file ran before that date are gone.
+The competing explanation predicts that the link vanishes or drops sharply once its covariates
+are in the model. On the trials where they exist:
   `h1`    H1 without and with the covariates
   `h3`    H3 without and with the covariates
   `gain`  the gain of the exponent over the body signals (analysis/measures/multimodal.py), without and with
@@ -44,11 +44,9 @@ from respiration import load_peripheral  # noqa: E402
 
 SUFFIX = ".extra.csv.gz"
 VIDEO, FOOOF = "exp_0_all_video", "expf_all_video"
-MIN_GAZE_VALID = 0.5
 OSC = ("osc_theta_all_video", "osc_alpha_all_video", "osc_beta_all_video")
-EYES = ("blink_n_video", "sacc_n_video", "sacc_amp_video", "gaze_disp_video")
-SETS = {"oscillations": OSC, "eyes": EYES, "both": (*OSC, *EYES)}
-RAW = (*OSC, *EYES, "gaze_valid_video", FOOOF)
+SETS = {"oscillations": OSC}
+RAW = (*OSC, FOOOF)
 BODY_COVARIATES = ("order", "C(cohort)")
 
 
@@ -65,9 +63,7 @@ def add_extra(trials: pd.DataFrame, extra: pd.DataFrame) -> tuple[pd.DataFrame, 
     """Trials with the RAW columns, and the usable counts.
 
     Tables are matched row by row within a session; a session whose extra table has another number
-    of rows or other markers raises ValueError. The eye measures are NaN when less than
-    MIN_GAZE_VALID of the gaze is valid during the video; a session without an extra table has NaN
-    everywhere.
+    of rows or other markers raises ValueError; a session without an extra table has NaN everywhere.
     """
     t = trials.reset_index(drop=True)
     t["trial_ix"] = t.groupby("session").cumcount()
@@ -83,15 +79,11 @@ def add_extra(trials: pd.DataFrame, extra: pd.DataFrame) -> tuple[pd.DataFrame, 
     has = m.marker_extra.notna()
     if "marker" in m and (wrong := sorted(m.session[has & (m.marker != m.marker_extra)].unique())):
         raise ValueError(f"extra tables with another marker order: {wrong}")
-    seen = m.gaze_valid_video >= MIN_GAZE_VALID
-    for c in EYES:
-        m[c] = m[c].where(seen)
     counts = {"trials": int(len(m)), "no_extra_table": int((~has).sum()),
               "sessions_without_table": int(m.session[~has].nunique()),
-              "gaze_not_valid": int((has & ~seen).sum()),
               "usable": {name: int(m[list(cols)].notna().all(axis=1).sum()) for name, cols in SETS.items()}
               | {"fooof": int(m[FOOOF].notna().sum())}}
-    return m.drop(columns=["marker_extra", "gaze_valid_video"]), counts
+    return m.drop(columns="marker_extra"), counts
 
 
 def _change(pair: dict, value: Callable[[dict], float]) -> float:
@@ -114,11 +106,11 @@ def with_without(trials: pd.DataFrame, covariates: Sequence[str]) -> dict:
     return {"n_trials_with_covariates": int(len(data)), "h1": h1, "h3": h3, "gain": gain}
 
 
-def follow(trials: pd.DataFrame, columns: Sequence[str] = (*OSC, *EYES)) -> dict:
+def follow(trials: pd.DataFrame, columns: Sequence[str] = OSC) -> dict:
     """The H1 model with each covariate, in within-person SD units, as the outcome."""
     out = {}
     for c in columns:
-        data = trials[trials.keep_eeg.astype(bool) | (c in EYES)].dropna(subset=[c, "arousal", "valence"])
+        data = trials[trials.keep_eeg.astype(bool)].dropna(subset=[c, "arousal", "valence"])
         data = data.assign(keep_eeg=True)
         sd = float((data[c] - data.groupby("participant_id")[c].transform("mean")).std())
         out[c] = {**fit_h1(data.assign(**{c: data[c] / sd}), outcome=c, covariates=BODY_COVARIATES), "signal_sd": sd}
@@ -151,7 +143,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     trials, signal_counts = add_signals(trials, load_peripheral(folder))
     trials, counts = add_extra(trials.drop(columns="trial_ix"), load_extra(folder))
     results = {"status": "partial", "exploratory": True, "code_version": confirm.code_version(),
-               "min_gaze_valid": MIN_GAZE_VALID, "sets": {k: list(v) for k, v in SETS.items()},
+               "sets": {k: list(v) for k, v in SETS.items()},
                "counts": counts, "usable_signals": signal_counts["usable"]}
     out = Path(a.out)
 
