@@ -118,7 +118,7 @@ without the eye data on 25 November (`analysis/reproduce.py model_findings`; the
   the other participants) and the person's part (their own deviation from it), the model's prediction
   correlates 0.26 with the clip's part and 0.06 with the person's part (seeds 1–5; 0.25 and 0.07 on seeds
   6–10). **The body reads mostly what the content makes everyone feel**, as do the skin and breathing
-  signals alone (figure 4 of `analysis/README.md`).
+  signals alone ([`analysis/figures/two_parts.png`](../analysis/figures/two_parts.png)).
 - **Is readability a trait?** How closely a person's ratings follow the model was not stable from one
   day to the next (−0.18 [−0.42 ; +0.07], 57 participants; replication on 17 exploration participants
   +0.44 [−0.07 ; +0.80]). With a few dozen trials per session, a modest stability cannot be shown or

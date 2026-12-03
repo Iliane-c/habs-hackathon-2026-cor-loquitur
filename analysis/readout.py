@@ -2,7 +2,7 @@
 
     python analysis/readout.py COMMAND [options]      COMMAND: ceiling, components, two_parts, postprocess_score
 
-Each section below keeps the documentation of the file it came from (DOC_...), with its rule.
+Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
 from __future__ import annotations
 
@@ -147,8 +147,6 @@ def main_ceiling(argv: Sequence[str] | None = None) -> None:
     labels = labels[labels.participant_id.isin(conf)]
     rel = reliability(sibling_pairs(labels))
     r, lo, hi = rel["other_day"]["r"], *rel["other_day"]["ci"]
-    sys.path.insert(0, str(ROOT / "analysis"))
-    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
     import representation
     trials, sessions, _ = representation.load(a.sessions, a.extra, a.split, a.participants)
     y, who, hand = representation.scored_measures(trials, sessions)
@@ -287,7 +285,6 @@ def main_components(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--labels", default=str(ROOT / "data" / "labels_train.csv"))
     a = p.parse_args(argv)
     sys.path.insert(0, str(ROOT / "analysis"))
-    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
     import hypotheses
     import representation
     import measures

@@ -2,7 +2,7 @@
 
     python analysis/hypotheses.py COMMAND [options]      COMMAND: confirm, faced
 
-Each section below keeps the documentation of the file it came from (DOC_...), with its rule.
+Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
 
 import argparse

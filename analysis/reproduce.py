@@ -2,7 +2,7 @@
 
     python analysis/reproduce.py COMMAND [options]      COMMAND: hypotheses, model_findings, delivered_figures, secondary_metrics, summaries, figures, architecture
 
-Each section below keeps the documentation of the file it came from (DOC_...), with its rule.
+Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
 
 import argparse
@@ -28,8 +28,8 @@ sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "analysis")) if p not in sys.p
 import hypotheses  # noqa: E402
 import readout  # noqa: E402
 import representation  # noqa: E402
-from representation import (centre_rows, scored_measures, load as load_sessions, load_runs as load,
-                            _scored, position_of, sessions_of, summarise_stack as summarise, load_runs)  # noqa: E402
+from representation import (centre_rows, scored_measures, load, load_runs, _scored, position_of, sessions_of,
+                            summarise_stack)  # noqa: E402
 
 
 # ====================================================================================================
@@ -219,7 +219,7 @@ def _plain(o):
 
 def main_delivered_figures() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    trials, sessions, _ = load_sessions(str(DELIVERED_FIGURES_O), str(ROOT / "out" / "exploration_v2"), str(SPLIT),
+    trials, sessions, _ = load(str(DELIVERED_FIGURES_O), str(ROOT / "out" / "exploration_v2"), str(SPLIT),
                                         str(ROOT / "data" / "participants_train.csv"))
     y, who, hand = scored_measures(trials, sessions)
     t, _, scored = _scored(trials, sessions)
@@ -227,10 +227,10 @@ def main_delivered_figures() -> None:
     x = np.column_stack([hand["measures"], emg])
     keep = {}
     print("[1/3] score of the delivered model and its members (seeds 1-5)", flush=True)
-    res = summarise(load(DELIVERED_FIGURES_O / "pretrain_seeds_gpu"), load(DELIVERED_FIGURES_O / "pretrain_seeds_combined_emb"), x,
+    res = summarise_stack(load_runs(DELIVERED_FIGURES_O / "pretrain_seeds_gpu"), load_runs(DELIVERED_FIGURES_O / "pretrain_seeds_combined_emb"), x,
                     session=sessions_of(trials, sessions), weigh_trials=True,
-                    position=position_of(trials, sessions), jepa=load(DELIVERED_FIGURES_O / "pretrain_seeds_jepa160_lag6_pe"),
-                    flow=load(DELIVERED_FIGURES_O / "pretrain_seeds_flowcon160_lag6_pe"), peak_end=True, keep=keep)
+                    position=position_of(trials, sessions), jepa=load_runs(DELIVERED_FIGURES_O / "pretrain_seeds_jepa160_lag6_pe"),
+                    flow=load_runs(DELIVERED_FIGURES_O / "pretrain_seeds_flowcon160_lag6_pe"), peak_end=True, keep=keep)
     m = res["models"]
     res["jepa_models"] = {**m, "jepa_member": m["jepa_pe_member"], "flow_member": m["flow_pe_member"],
                           "delivered": m["flow_sixth_pe"]}
@@ -566,7 +566,7 @@ def main_figures() -> None:
     p.add_argument("--out", default=str(ROOT / "analysis" / "figures"))
     a = p.parse_args()
     res = Path(a.results)
-    load = lambda f: json.loads((res / f).read_text(encoding="utf-8"))  # noqa: E731
+    read = lambda f: json.loads((res / f).read_text(encoding="utf-8"))  # noqa: E731
     video = VIDEO_DOCUMENTED
     if Path(a.decode).exists():
         video = json.loads(Path(a.decode).read_text(encoding="utf-8"))["video"]["video"]["mixed"]["logistic"]
@@ -574,15 +574,15 @@ def main_figures() -> None:
     out.mkdir(parents=True, exist_ok=True)
     written = []
     if (res / "score.json").exists():
-        score_figure(load("score.json"), load("ceiling.json"), video, out / "score.png")
-        shared_personal_figure(load("components.json"), out / "shared_personal.png")
+        score_figure(read("score.json"), read("ceiling.json"), video, out / "score.png")
+        shared_personal_figure(read("components.json"), out / "shared_personal.png")
         written += ["score.png", "shared_personal.png"]
     if (res / "hypotheses.json").exists():
-        hypotheses_figure(load("hypotheses.json"), load("faced.json") if (res / "faced.json").exists() else None,
+        hypotheses_figure(read("hypotheses.json"), read("faced.json") if (res / "faced.json").exists() else None,
                           out / "hypotheses.png")
         written.append("hypotheses.png")
     if (res / "two_parts.json").exists():
-        two_parts_figure(load("two_parts.json"), out / "two_parts.png")
+        two_parts_figure(read("two_parts.json"), out / "two_parts.png")
         written.append("two_parts.png")
     print("wrote", *written, "in", out)
 

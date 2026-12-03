@@ -2,7 +2,7 @@
 
     python analysis/representation.py COMMAND [options]      COMMAND: align, heart_raw, heart_encoder, fusion, pretrain_seeds, stack
 
-Each section below keeps the documentation of the file it came from (DOC_...), with its rule.
+Each command is documented, with its rule, in its DOC_<COMMAND> string.
 """
 
 import argparse
@@ -1239,7 +1239,7 @@ Everything of fusion.train_encoders is kept (encoders, batches, AdamW 1e-3, weig
 except the objective: each modality m has a target encoder, an exponential moving average of its encoder,
 and a predictor that reads the mean of the other modalities' embeddings of the same window and predicts
 the target embedding of m; the loss is the mean over m of 2 - 2 cos(prediction, target) (Assran et al.
-2023, I-JEPA, CVPR). `trainer()` gives the hook of pretrain.run. The collapse statistic of each fold (mean
+2023, I-JEPA, CVPR). `trainer_jepa()` gives the hook of run_pretrain. The collapse statistic of each fold (mean
 over dimensions of the standard deviation of the unit embeddings of up to COLLAPSE_WINDOWS training
 windows, per modality) is appended to `COLLAPSE`; it uses no rating.
 """
@@ -1322,8 +1322,8 @@ def train_jepa(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.
     return enc
 
 
-def trainer():
-    """The hook of pretrain.run(..., trainer=...)."""
+def trainer_jepa():
+    """The hook of run_pretrain(..., trainer=...)."""
     return train_jepa
 
 
@@ -1343,7 +1343,7 @@ reads a point x_t = (1 - t) x0 + t x1 between Gaussian noise x0 and the unit tar
 time t, and the mean c of the other modalities' embeddings of the same window, and is fitted to x1 - x0 by
 mean squared error (Lipman et al. 2023, Flow matching for generative modeling, ICLR; Tong et al. 2024,
 TMLR). The gradient reaches the encoders through c, so they learn what describes the distribution of the
-other signals, not only its mean. The read-out variant of test 59 is at the git tag archive-2026-12-01. `trainer()` gives the hook of pretrain.run; the collapse statistic of each
+other signals, not only its mean. The read-out variant of test 59 is at the git tag archive-2026-12-01. `trainer_flow()` gives the hook of run_pretrain; the collapse statistic of each
 fold is appended to `COLLAPSE`, with the level of jepa; it uses no rating.
 
 `contrast=True` (test 60, docs/ETAT_DE_L_ART_FLOW.md 2.3): the loss of the fusion member (fusion.loo_loss,
@@ -1442,7 +1442,7 @@ def train_flow(data: list[dict[str, torch.Tensor]], epochs: int, rng: np.random.
 
 
 def trainer_flow(contrast: bool = False):
-    """The hook of pretrain.run(..., trainer=...)."""
+    """The hook of run_pretrain(..., trainer=...)."""
     return lambda data, epochs, rng: train_flow(data, epochs, rng, contrast)
 
 
@@ -1572,11 +1572,10 @@ def main_pretrain_seeds(argv: Sequence[str] | None = None) -> None:
     a = options(argv)
     body = bool(a.heart_encoder or a.body_encoder)
     alone = a.embeddings or body
-    trainer = member = None
+    trainer = collapse = None
     if a.jepa or a.flow:
-        import importlib
-        member = importlib.import_module("jepa" if a.jepa else "flow")
-        trainer = member.trainer(a.flow_contrast) if a.flow else member.trainer()
+        trainer = trainer_flow(a.flow_contrast) if a.flow else trainer_jepa()
+        collapse = FLOW_COLLAPSE if a.flow else COLLAPSE      # spread of the embeddings in each fold
     cache = Path(a.out).with_suffix("")
     cache.mkdir(parents=True, exist_ok=True)
     todo = [k for k in a.seeds if not (cache / f"seed{k}.npz").exists()]
@@ -1600,11 +1599,11 @@ def main_pretrain_seeds(argv: Sequence[str] | None = None) -> None:
                 np.savez_compressed(f, **{n: np.asarray(v, dtype=str if n in ("who", "x_who") else "float32" if n.startswith("emb_")
                                                           else float) for n, v in keep.items()})
             (cache / f"seed{k}.npz.tmp").replace(cache / f"seed{k}.npz")
-            if member is not None:
-                stats = member.COLLAPSE[-K_FOLDS:]
+            if collapse is not None:
+                stats = collapse[-K_FOLDS:]
                 (cache / f"seed{k}.collapse.json").write_text(json.dumps(
-                    {"spread_per_fold": stats, "level": member.COLLAPSE_LEVEL, "collapsed": member.collapsed(stats)}, indent=1))
-                print(f"seed {k} collapsed: {member.collapsed(stats)}", flush=True)
+                    {"spread_per_fold": stats, "level": COLLAPSE_LEVEL, "collapsed": collapsed(stats)}, indent=1))
+                print(f"seed {k} collapsed: {collapsed(stats)}", flush=True)
             print(f"seed {k} done", flush=True)
     if alone:
         print(f"seed files in {cache}")
