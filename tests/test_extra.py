@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from extraction.extra import band_powers, eeg_trials, extra_session, write_extra
+from extraction.extract import band_powers, eeg_trials, extra_session, write_extra
 from conftest import ROOT, colored_noise
 from test_peripheral import DATA, needs_pilot
 

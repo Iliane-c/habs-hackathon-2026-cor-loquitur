@@ -210,13 +210,12 @@ def test_no_delivered_model_reads_the_eye_data():
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
-    import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-    import decode
-    assert not set(decode.SETS["all"]) & set(decode.EYE_DATA)
+    import measures
+    assert not set(measures.DECODE_SETS["all"]) & set(measures.EYE_DATA)
     root = Path(__file__).resolve().parents[1] / "model"
     if (root / "combined_model.npz").exists():
         model = combined.load(root / "combined_model.npz", root / "combined_boosting.pkl")
-        assert not set(model["meta"]["blend"]["features"]) & set(decode.EYE_DATA)
+        assert not set(model["meta"]["blend"]["features"]) & set(measures.EYE_DATA)
         assert model["boosting"].n_features_in_ == len(model["meta"]["blend"]["features"])
 
 

@@ -13,8 +13,7 @@ import process as entry  # noqa: E402
 from model import combined, predict  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-from decode import add_target  # noqa: E402
+from measures import add_target  # noqa: E402
 
 
 def people(seed=0, n_participants=40, n_trials=40, slope=1.0):
@@ -77,7 +76,7 @@ def test_session_features_apply_the_rules_of_the_evaluated_model(monkeypatch):
 
 
 def fake_extra(data_dir, pid, day, labels, setting):
-    """What extraction.extra.extra_session returns, without reading any file."""
+    """What extraction.extract.extra_session returns, without reading any file."""
     cols = {f"osc_{b}_{r}_video": [0.1, 0.2, 0.3] for b in ("theta", "alpha", "beta")
             for r in ("all", "frontal", "central", "posterior")}
     return pd.DataFrame({"participant_id": pid, "day": day, "marker": [10100, 10102, 10104], "onset": [10.0, 40.0, 70.0],

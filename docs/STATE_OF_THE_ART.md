@@ -234,7 +234,7 @@ do not test it.**
 **What would need measuring** to test the hypothesis: traits (questionnaires), interoception (a heartbeat
 detection task), and, for each clip, its familiarity and the memories it evokes. HABS has only age and
 gender. A reminder of the limit: half of the personal part is rating noise
-(`analysis/readout/ceiling.py`).
+(`analysis/readout.py ceiling`).
 
 ## Main references
 

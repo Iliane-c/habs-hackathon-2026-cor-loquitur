@@ -1,4 +1,4 @@
-# analysis/representation/body_encoders.py only (exploratory; the delivered model uses
+# analysis/representation.py only (exploratory; the delivered model uses
 # the copy in model/third_party/mantis instead). Install apart and without the
 # dependencies of mantis-tsfm, which ask for pandas < 3 while requirements.txt pins pandas 3; the encoder
 # does not need them:

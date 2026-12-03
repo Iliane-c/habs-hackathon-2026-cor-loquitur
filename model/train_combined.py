@@ -4,7 +4,7 @@
         --extra out/exploration_v2 --heart-encoder out/ecg_emb --heart-weights out/hubert_ecg
         --body-encoder out/mantis --rule out/confirmation/combined.json out/confirmation/combined_new.json
 
-The combined model met its rule on 19 November 2026 (analysis/representation/stack.py --session-shift:
+The combined model met its rule on 19 November 2026 (analysis/representation.py stack --session-shift:
 combined minus the blend delivered before positive with an interval excluding zero on seeds 1 to 5 AND on
 seeds 6 to 10); the script refuses to run unless both result files say so. It applies, on every training
 participant of the confirmation set, the recipe as delivered on 28 November:
@@ -15,9 +15,9 @@ participant of the confirmation set, the recipe as delivered on 28 November:
   body     the same, the heart read by HuBERT-ECG (Coppola et al. 2024, CC BY-NC 4.0) and the breathing and
            the skin by Mantis (Feofanov et al. 2025, Apache-2.0), both frozen, negatives from every session
            except the same video; C = 1;
-  jepa     five encoders trained by analysis/representation/jepa.py (160 epochs) on the same recordings, the
+  jepa     five encoders trained by analysis/representation.py (160 epochs) on the same recordings, the
            body read JEPA_LAG s after the brain (24 and 27 Nov); the regression reads the trial's own window;
-  flow     five encoders trained by analysis/representation/flow.py with the loss of fusion added (test 60,
+  flow     five encoders trained by analysis/representation.py with the loss of fusion added (test 60,
            160 epochs), read as `jepa` (30 Nov, the rule of test 60 not met);
   logistic and boosting on the per-trial measures without the eye data (25 Nov), plus `place` (21 Nov) and
            the muscle seen in the EEG (EMG, 28 Nov).
@@ -43,16 +43,15 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-import confirm  # noqa: E402
-import decode  # noqa: E402
-from align import DEVICE, EPOCHS, load_session  # noqa: E402
+import hypotheses
+import measures
+from representation import DEVICE, EPOCHS, load_session  # noqa: E402
 from model import combined  # noqa: E402
 from model import fusion as delivered  # noqa: E402
-from fusion import all_windows, train_encoders  # noqa: E402
-from inputs import MODALITIES  # noqa: E402
+from representation import all_windows, train_encoders  # noqa: E402
+from representation import MODALITIES  # noqa: E402
 
-MEASURES = decode.SETS["all"]
+MEASURES = measures.DECODE_SETS["all"]
 SEEDS = (1, 2, 3, 4, 5)
 HEAD = ("scaler_mean", "scaler_scale", "coef", "intercept")
 EMG = ("emg_frontal_video", "emg_central_video", "emg_posterior_video")
@@ -81,7 +80,7 @@ def fit(trials: pd.DataFrame, win: dict, usable: np.ndarray, epochs: int = EPOCH
     e["participant_id"] = trials.participant_id.to_numpy()[usable]
     cols = [c for c in e if c != "participant_id"]
     rated = trials.y.notna().to_numpy()[usable]
-    x, y = decode.centre(e, cols)[cols].to_numpy(float)[rated], trials.y.to_numpy(float)[usable][rated]
+    x, y = measures.centre(e, cols)[cols].to_numpy(float)[rated], trials.y.to_numpy(float)[usable][rated]
     scaler = StandardScaler().fit(x)
     lr = LogisticRegression(C=1.0, max_iter=1000, class_weight="balanced").fit(scaler.transform(x), y)
     return weights, {"scaler_mean": scaler.mean_, "scaler_scale": scaler.scale_, "coef": lr.coef_[0],
@@ -134,7 +133,7 @@ def refit_member(member: dict, trials: pd.DataFrame, win: dict, usable: np.ndarr
     e["participant_id"] = trials.participant_id.to_numpy()[usable]
     cols = [c for c in e if c != "participant_id"]
     rated = (trials.y.notna() & trials.arousal.notna()).to_numpy()[usable]
-    x = decode.centre(e, cols)[cols].to_numpy(float)[rated]
+    x = measures.centre(e, cols)[cols].to_numpy(float)[rated]
     y = trials.y.to_numpy(float)[usable][rated]
     rating, who = trials.arousal.to_numpy(float)[usable][rated], e.participant_id.to_numpy()[rated]
     w = weights_of(rating, who)
@@ -158,15 +157,15 @@ def moved_windows(trials: pd.DataFrame, sessions: list[dict], win: dict, body_of
 
 
 def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tuple[list, list]:
-    """Five JEPA members (`kind="flow"`: flow members, analysis/representation/flow.py with the loss of
+    """Five JEPA members (`kind="flow"`: flow members, analysis/representation.py with the loss of
     fusion added, test 60) reading the body JEPA_LAG s after the brain, in training and in their regression;
     the regression reads the peak-end summary of the trial's window and of the windows moved by
     PEAK_END_SHIFTS."""
-    import importlib
     import torch
-    jepa = importlib.import_module(kind)
-    from inputs import lagged, lagged_windows
-    from pretrain import dense_windows
+    import representation as rep
+    from representation import dense_windows, lagged, lagged_windows
+    collapse = rep.COLLAPSE if kind == "jepa" else rep.FLOW_COLLAPSE      # spreads of the encoders trained
+    collapsed = rep.collapsed if kind == "jepa" else rep.collapsed_flow
     win = {m: v.copy() for m, v in win.items()}
     by_session = {s["session"]: s for s in sessions}
     for name, tr in trials.groupby("session", sort=False):
@@ -179,12 +178,12 @@ def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tu
         torch.manual_seed(k)
         rng = np.random.default_rng(k)
         if kind == "jepa":
-            enc = jepa.train_jepa(align, JEPA_EPOCHS, rng)
+            enc = rep.train_jepa(align, JEPA_EPOCHS, rng)
         else:
-            enc = jepa.train_flow(align, JEPA_EPOCHS, rng, contrast=True)
+            enc = rep.train_flow(align, JEPA_EPOCHS, rng, contrast=True)
         weights = {f"{m}.{n}": v.numpy() for m, e in enc.items() for n, v in e.state_dict().items()}
         trained.append(weights)
-        print(f"{kind} encoder {k} done, spread {jepa.COLLAPSE[-1]}", flush=True)
+        print(f"{kind} encoder {k} done, spread {collapse[-1]}", flush=True)
     del align                                 # the moved windows below do not fit in memory beside it
     moved = [{m: v.copy() for m, v in win.items()} for _ in delivered.PEAK_END_SHIFTS]
     for name, tr in trials.groupby("session", sort=False):
@@ -194,8 +193,8 @@ def jepa_members(trials, sessions, extra, win, usable, kind: str = "jepa") -> tu
             for m in mv:
                 mv[m][rows] = np.where(ok.reshape(-1, *[1] * (w[m].ndim - 1)), w[m], win[m][rows])
     members = [refit_member(weights, trials, win, usable, moved) for weights in trained]
-    spread = jepa.COLLAPSE[-len(SEEDS):]
-    assert not jepa.collapsed(spread), f"a {kind} member collapsed"
+    spread = collapse[-len(SEEDS):]
+    assert not collapsed(spread), f"a {kind} member collapsed"
     return members, spread
 
 
@@ -204,10 +203,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     p.add_argument("--sessions", required=True)
     p.add_argument("--split", required=True)
     p.add_argument("--extra", required=True)
-    p.add_argument("--heart-encoder", required=True, help="folder of the embeddings of analysis/representation/heart_encoder.py")
+    p.add_argument("--heart-encoder", required=True, help="folder of the embeddings of analysis/representation.py heart_encoder")
     p.add_argument("--heart-weights", help="folder of the HuBERT-ECG weights (only recorded in meta)")
     p.add_argument("--body-encoder", required=True, help="folder of the Mantis weights")
-    p.add_argument("--rule", nargs=2, required=True, help="the two result files of analysis/representation/stack.py --session-shift")
+    p.add_argument("--rule", nargs=2, required=True, help="the two result files of analysis/representation.py stack --session-shift")
     p.add_argument("--out", default=str(combined.MODEL_FILE))
     p.add_argument("--boosting-out", default=str(combined.BOOSTING_FILE))
     p.add_argument("--participants", default=str(ROOT / "data" / "participants_train.csv"))
@@ -215,13 +214,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     rule = [json.loads(Path(f).read_text(encoding="utf-8")) for f in a.rule]
     if not all(r.get("status") == "complete" and r.get("candidate") == "combined" and r["rule"]["passes_on_these_seeds"]
                for r in rule):
-        raise SystemExit("the rule of analysis/representation/stack.py does not ask for the combined model")
-    import body_encoders
-    import heart_encoder
-    from pretrain import dense_windows, load_extra
+        raise SystemExit("the rule of analysis/representation.py stack does not ask for the combined model")
+    import representation
+    import representation
+    from representation import dense_windows, load_extra
     folder = Path(a.sessions) / "sessions"
-    trials, _ = decode.prepare(a.sessions, a.split, a.participants)
-    ecg_ok = confirm.session_ecg_ok(folder)
+    trials, _ = measures.prepare(a.sessions, a.split, a.participants)
+    ecg_ok = hypotheses.session_ecg_ok(folder)
     sessions = [load_session(folder, stem, tr) for stem, tr in trials.groupby("session") if ecg_ok.get(stem, False)]
     sessions = [s for s in sessions if s is not None]
     trials, win, usable = all_windows(trials, sessions)
@@ -249,32 +248,32 @@ def main(argv: Sequence[str] | None = None) -> None:
     jepa, spread = jepa_members(trials, sessions, extra, win, usable)
     flow, flow_spread = jepa_members(trials, sessions, extra, win, usable, "flow")
 
-    heart_encoder.attach(sessions, a.heart_encoder), heart_encoder.attach(extra, a.heart_encoder)
-    embed = body_encoders.embedder(body_encoders.load_model(a.body_encoder, DEVICE), DEVICE)
-    body_encoders.attach(sessions, embed), body_encoders.attach(extra, embed)
-    body_win = {**win, **body_encoders.trial_body(trials, sessions, win)[0]}
-    align = [body_encoders.dense_with(s, videos=True) for s in [*sessions, *extra]]
+    representation.attach(sessions, a.heart_encoder), representation.attach(extra, a.heart_encoder)
+    embed = representation.embedder(representation.load_model_body_encoders(a.body_encoder, DEVICE), DEVICE)
+    representation.attach_body_encoders(sessions, embed), representation.attach_body_encoders(extra, embed)
+    body_win = {**win, **representation.trial_body(trials, sessions, win)[0]}
+    align = [representation.dense_with(s, videos=True) for s in [*sessions, *extra]]
     encoders = []
     for k in SEEDS:
         encoders.append(fit(trials, body_win, usable, seed=k, align=align, cross_session=True)[0])
         print(f"body encoder {k} done", flush=True)
     del align
-    body_moved = moved_windows(trials, sessions, body_win, body_encoders.trial_body)
+    body_moved = moved_windows(trials, sessions, body_win, representation.trial_body)
     body_members = [refit_member(weights, trials, body_win, usable, body_moved) for weights in encoders]
     del body_moved, encoders
 
     trials[combined.PLACE] = combined.place(trials.onset.to_numpy(float), trials.session.to_numpy())
-    data = decode.centre(trials.dropna(subset=[*FEATURES, "y", "arousal"]).reset_index(drop=True), FEATURES)
+    data = measures.centre(trials.dropna(subset=[*FEATURES, "y", "arousal"]).reset_index(drop=True), FEATURES)
     w = weights_of(data.arousal.to_numpy(float), data.participant_id.to_numpy())
     x, y = data[FEATURES].to_numpy(float), data.y.to_numpy(float)
     blend = {"features": FEATURES, **{k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in head(x, y, w).items()},
              "n_trials": len(data), "n_participants": int(data.participant_id.nunique())}
-    boosting = decode._model("boosting").fit(x, y, sample_weight=w)
+    boosting = measures._model("boosting").fit(x, y, sample_weight=w)
 
     r = rule[0]
     by_author = "by the author, without a rule asking for it; test in docs/RESULTS.md"
-    meta = {"model": "combined", "date": datetime.date.today().isoformat(), "code_version": confirm.code_version(),
-            "decision": "the combined model delivered on 19 November 2026 by the rule of analysis/representation/stack.py (--session-shift); the later changes, up to the sixth model flow (30 Nov) and the peak-end summary in jepa and flow (1 Dec), by the author's decision, no rule met",
+    meta = {"model": "combined", "date": datetime.date.today().isoformat(), "code_version": hypotheses.code_version(),
+            "decision": "the combined model delivered on 19 November 2026 by the rule of analysis/representation.py stack (--session-shift); the later changes, up to the sixth model flow (30 Nov) and the peak-end summary in jepa and flow (1 Dec), by the author's decision, no rule met",
             "member_seeds": list(SEEDS), "uses_video": False,
             "target": "video rated above the participant's own median arousal",
             "models": ["fusion", "body", "logistic", "boosting", "jepa", "flow"], "then": "shift by the median of the session",
@@ -282,7 +281,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                          "ci": r["models"]["combined"]["ci"], "scheme": "participants", "seeds": "1 to 5",
                          "source": Path(a.rule[0]).name,
                          "minus_reference": [x["combined_minus_reference"] for x in rule],
-                         "delivered_now": {"balanced_accuracy": 0.5710, "ci": [0.5605, 0.5814], "seeds": "1 to 5", "source": "analysis/readout/postprocess_score.py (out/confirmation/postprocess_score.json)"},
+                         "delivered_now": {"balanced_accuracy": 0.5710, "ci": [0.5605, 0.5814], "seeds": "1 to 5", "source": "analysis/readout.py postprocess_score (out/confirmation/postprocess_score.json)"},
                          "note": "balanced_accuracy: that of the combined model, delivered by its rule; delivered_now: the model delivered now, whose later changes were not shown to beat it"},
             "encoders": {"heart": "HuBERT-ECG base, Edoardo-BS/hubert-ecg-base (CC BY-NC 4.0), Coppola et al. 2024, "
                                   "doi:10.1101/2024.11.14.24317328",
@@ -301,10 +300,10 @@ def main(argv: Sequence[str] | None = None) -> None:
                                   "the +4 s one, for every fusion and body member",
                          "shifts_s": list(delivered.PEAK_END_SHIFTS), "decision": f"22 November 2026, {by_author}"},
             "jepa": {"input": f"embeddings of the trial's window, the body read {JEPA_LAG} s after the brain "
-                              "(inputs.lagged_windows), by encoders trained by analysis/representation/jepa.py",
+                              "(inputs.lagged_windows), by encoders trained by analysis/representation.py",
                      "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS), "lag_s": JEPA_LAG, "spread": spread, "peak_end": True,
                      "decision": f"24 and 27 November 2026, {by_author}"},
-            "flow": {"input": "as `jepa`, by encoders trained by analysis/representation/flow.py with the loss of "
+            "flow": {"input": "as `jepa`, by encoders trained by analysis/representation.py with the loss of "
                               "fusion added (--flow-contrast)", "epochs": JEPA_EPOCHS, "member_seeds": list(SEEDS),
                      "lag_s": JEPA_LAG, "spread": flow_spread, "peak_end": True,
                      "decision": f"30 November 2026, {by_author}; test 60 did not meet its rule on seeds 1 to 5"},

@@ -6,8 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from extraction.aperiodic import CANDIDATES
-from extraction.clean import clean_session
+from extraction.eeg import CANDIDATES
+from extraction.eeg import clean_session
 from extraction.extract import extract_session, process, run
 from extraction.peripheral import peripheral_session as real_peripheral_session
 from conftest import ROOT

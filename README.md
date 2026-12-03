@@ -24,16 +24,16 @@ heart, and how much of it can be read for people never seen? Hypotheses were fro
 | H2 | H1 is not a cardiac artefact | +0.0134 [+0.0065 ; +0.0202] after cleaning | Confirmed |
 | H3 | Exponent and heart rate covary beyond the clip | +0.0050 per bpm [+0.0029 ; +0.0071], p = 3 × 10⁻⁶ | Confirmed |
 
-![H1 and its cardiac controls, the replication on FACED, and H3 against its null](analysis/reproduce/figures/hypotheses.png)
+![H1 and its cardiac controls, the replication on FACED, and H3 against its null](analysis/figures/hypotheses.png)
 
 ## 2. The model
 
 The mean of six members (four read signal windows through encoders learnt without ratings, two read
 per-trial measures), then recentred per session. Never an input: the video, the eye data, the person's ratings.
 
-![The delivered model: inputs of a trial, six members, combination](analysis/reproduce/figures/architecture_compact.png)
+![The delivered model: inputs of a trial, six members, combination](analysis/figures/architecture_compact.png)
 
-![Balanced accuracy of the model and of its six members, between chance, the video identity and the ceiling](analysis/reproduce/figures/score.png)
+![Balanced accuracy of the model and of its six members, between chance, the video identity and the ceiling](analysis/figures/score.png)
 
 **Against the state of the art**: binary arousal for people left out of training (leave-one-subject-out).
 
@@ -60,7 +60,7 @@ leaks between trials of a person or a video ([Khan et al. 2025](https://arxiv.or
 
 ## 3. What it reads
 
-![Each signal and the delivered model on the clip's part and on the person's part of arousal](analysis/reproduce/figures/two_parts.png)
+![Each signal and the delivered model on the clip's part and on the person's part of arousal](analysis/figures/two_parts.png)
 
 No signal follows the person's part; the model reads the clip's part five times more.
 
@@ -74,11 +74,10 @@ No signal follows the person's part; the model reads the clip's part five times 
 
 | To see | Open |
 |---|---|
-| Five notebooks, one per part, run without the gated data: [1 · data and signals](notebooks/01_data_and_signals.ipynb), [2 · brain and heart](notebooks/02_brain_heart_hypotheses.ipynb), [3 · the model](notebooks/03_the_model.ipynb), [4 · performance](notebooks/04_performance.ipynb), [5 · what the model reads](notebooks/05_what_the_model_reads.ipynb) | [`notebooks/`](notebooks) |
-| The commands behind each finding | [`analysis/reproduce/README.md`](analysis/reproduce/README.md) |
+| Two notebooks, run without the gated data: [1 · data, signals and the brain–heart hypotheses](notebooks/01_data_and_hypotheses.ipynb), [2 · the model, its score and what it reads](notebooks/02_the_model.ipynb) | [`notebooks/`](notebooks) |
+| The commands behind each finding | [`analysis/README.md`](analysis/README.md) |
 | The delivered model | [`model/MODEL_CARD.md`](model/MODEL_CARD.md), [`docs/MODEL_ARCHITECTURE.md`](docs/MODEL_ARCHITECTURE.md) |
 | Every result with its rule; the literature | [`docs/RESULTS.md`](docs/RESULTS.md), [`docs/STATE_OF_THE_ART.md`](docs/STATE_OF_THE_ART.md) |
-| The clip's part and the person's part of a rating | [`stimulus/README.md`](stimulus/README.md) |
 | The organisers' guidelines and dataset description | [`docs/starter_kit/`](docs/starter_kit) |
 
 ```bash
@@ -93,10 +92,9 @@ and never committed. On the platform, `process.py` predicts the held-out partici
 process.py   entry point of the platform (calls model/predict.py)
 model/       the delivered model, its training and its card
 extraction/  reads the recordings
-analysis/    one file per question; reproduce/ reruns the findings. The model imports eight of them:
-             decode, threshold, inputs, extras, multimodal, heart_encoder, heart_raw, body_encoders
-stimulus/    splits each rating into the clip's part and the person's part
-notebooks/   five notebooks, one per part of the project
+analysis/    one file per part (hypotheses, representation, measures, readout), each a set of commands;
+             reproduce.py reruns the findings. The model imports measures.py and representation.py
+notebooks/   two notebooks: the data and the hypotheses, then the model
 tests/       python -m pytest (the delivered model, the extraction, H1 to H3)
 docs/        results, literature, architecture; starter_kit/ from the organisers
 ```

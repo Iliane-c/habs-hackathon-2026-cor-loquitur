@@ -5,12 +5,12 @@ six members turns a trial into a probability, how these probabilities are combin
 it cannot run. The model card, with the figures and the licences, is
 [`model/MODEL_CARD.md`](../model/MODEL_CARD.md); the prediction code is in [`model/`](../model/).
 
-![Architecture of the delivered model](../analysis/reproduce/figures/architecture.png)
+![Architecture of the delivered model](../analysis/figures/architecture.png)
 
-*The diagram is drawn by `python analysis/reproduce/architecture.py`, which also writes a condensed version
-for the report, [`architecture_compact.png`](../analysis/reproduce/figures/architecture_compact.png):*
+*The diagram is drawn by `python analysis/reproduce.py architecture`, which also writes a condensed version
+for the report, [`architecture_compact.png`](../analysis/figures/architecture_compact.png):*
 
-![Condensed architecture](../analysis/reproduce/figures/architecture_compact.png)
+![Condensed architecture](../analysis/figures/architecture_compact.png)
 
 ## What the model predicts
 
@@ -27,8 +27,8 @@ Two kinds of input, both taken from the recordings of the session:
 
 | Input | Content | Code |
 |---|---|---|
-| **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/representation/inputs.py` (`trial_windows`), `model/fusion.py` |
-| **Per-trial measures** | 22 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, muscle seen in the EEG by region, plus the place of the trial in the session | `extraction/extract.py`, `extraction/extra.py`, `model/combined.py` (`place`) |
+| **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/representation.py` (`trial_windows`), `model/fusion.py` |
+| **Per-trial measures** | 22 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, muscle seen in the EEG by region, plus the place of the trial in the session | `extraction/extract.py`, `extraction/extract.py`, `model/combined.py` (`place`) |
 
 All inputs are centred within the person or within the session, from the recording alone. The model uses
 neither the video nor the eye data: the organisers announced that gaze and pupil are not aligned with the
@@ -73,7 +73,7 @@ others, with small convolutional encoders instead of Vision Transformers.
    predicted from the mean of the vectors of the others, and the target is a smoothed copy of the encoder
    (exponential moving average). There are no negative examples, and no ratings.
 2. **The lag.** Heart, breathing and skin are read **6 s after** the EEG, in training as in prediction, to
-   follow the slow response of the body (`analysis/representation/inputs.py`, `lagged_windows`).
+   follow the slow response of the body (`analysis/representation.py`, `lagged_windows`).
 3. **The regression**, weighted the same way, over five copies, on the peak-end summary of the windows
    (as `fusion`; since 30 November 2026, by the author's decision: test 61, rule not met, +0.002 and +0.003).
 
@@ -81,7 +81,7 @@ This member was delivered by the author's decision, without meeting the project'
 
 ### generative: flow matching across signals
 
-Called `flow` in the code and in `model/combined_model.npz` (`analysis/representation/flow.py`, test 60).
+Called `flow` in the code and in `model/combined_model.npz` (`analysis/representation.py`, test 60).
 The same encoders, windows and 6 s lag as `jepa`; only the training objective changes:
 
 1. **Conditional flow matching** (Lipman et al. 2023): for each signal, a small network learns to carry
@@ -143,15 +143,15 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model**, six members, smoothing and shrunk recentring (seeds 1 to 5; `analysis/readout/postprocess_score.py`) | **0.571** |
-| The same before smoothing and shrunk recentring (`analysis/reproduce/delivered_figures.py`) | 0.574 |
+| **Delivered model**, six members, smoothing and shrunk recentring (seeds 1 to 5; `analysis/readout.py postprocess_score`) | **0.571** |
+| The same before smoothing and shrunk recentring (`analysis/reproduce.py delivered_figures`) | 0.574 |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 
 The model mostly reads **the clip's part**, what the video makes everyone feel (+0.20 [+0.15 ; +0.25]
 standard deviation per rating point), five times more than the person's own part (+0.04 [+0.02 ; +0.06];
-`analysis/reproduce/two_parts.py`). The details are in the notebook
-[5 · What the model reads](../notebooks/05_what_the_model_reads.ipynb).
+`analysis/readout.py two_parts`). The details are in the notebook
+[2 · The model](../notebooks/02_the_model.ipynb), section "What the model reads".
 
 ## How the architecture was chosen
 
@@ -168,7 +168,7 @@ all tests in section 8 of [`docs/RESULTS.md`](RESULTS.md).
 | Part | File |
 |---|---|
 | Platform entry point | `process.py` → `model/predict.py` |
-| Windows, lag | `analysis/representation/inputs.py` |
+| Windows, lag | `analysis/representation.py` |
 | Fusion encoders (prediction in numpy, without torch) | `model/fusion.py` |
 | Pre-trained body encoders | `model/body.py`, `model/third_party/mantis` |
 | Combination, smoothing, recentring | `model/combined.py` |

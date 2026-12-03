@@ -1,4 +1,4 @@
-"""Tests of analysis/hypotheses/confirm.py (H1 and H2 mixed models) on simulated trials only."""
+"""Tests of analysis/hypotheses.py (confirm) (H1 and H2 mixed models) on simulated trials only."""
 import json
 import sys
 import warnings
@@ -12,10 +12,8 @@ from statsmodels.tools.sm_exceptions import ConvergenceWarning
 from conftest import ROOT
 
 sys.path.insert(0, str(ROOT / "analysis"))
-import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
-import confirm  # noqa: E402
-from confirm import (add_centred, bayes_factor_bic, coverage, cross_pair_null, donor_sampler,  # noqa: E402
-                     fit_h1, fit_h2, fit_h3, h2_rule, h3_rule, hr_plausible, load_trials, session_leak)
+import hypotheses
+from hypotheses import add_centred, bayes_factor_bic, coverage, cross_pair_null, donor_sampler, fit_h1, fit_h2, fit_h3, h2_rule, h3_rule, hr_plausible, load_trials, session_leak
 
 
 def simulate_trials(n_participants=60, trials=40, beta_arousal_w=0.03, beta_between=0.5, seed=0,
@@ -117,7 +115,7 @@ def test_bf01_error_is_nan_and_warned(monkeypatch):
     def broken(full, null):
         raise ValueError("different random-effects structures")
 
-    monkeypatch.setattr(confirm, "bayes_factor_bic", broken)
+    monkeypatch.setattr(hypotheses, "bayes_factor_bic", broken)
     r = fit_h1(simulate_trials(30, 20, seed=4), covariates=())
     assert np.isnan(r["bf01_arousal"]) and np.isfinite(r["beta"]["arousal_w"])
     assert any("BF01 not computed: different random-effects" in w for w in r["warnings"])
@@ -409,7 +407,7 @@ def cli_fixture(tmp_path):
 def test_cli_writes_one_json_safe_result(tmp_path):
     args, out = cli_fixture(tmp_path), tmp_path / "results.json"
     with pytest.warns(RuntimeWarning, match="H1 model did not converge"):   # expected on 180 trials
-        confirm.main([*args, "--out", str(out)])
+        hypotheses.main_confirm([*args, "--out", str(out)])
 
     def no_nan(token):
         raise AssertionError(f"not JSON-safe: {token}")
@@ -460,10 +458,10 @@ def test_cli_refuses_partial_tables_unless_allowed(tmp_path):
     for f in (tmp_path / "sessions_clean").glob("P003_day-1.*"):
         f.unlink()
     with pytest.raises(SystemExit, match="sessions_clean: 3 found, 4 expected, 0 failed"):
-        confirm.main([*args, "--out", str(out)])
+        hypotheses.main_confirm([*args, "--out", str(out)])
     assert not out.exists()
     with pytest.warns(RuntimeWarning):
-        confirm.main([*args, "--out", str(out), "--allow-partial"])
+        hypotheses.main_confirm([*args, "--out", str(out), "--allow-partial"])
     assert json.loads(out.read_text(encoding="utf-8"))["coverage"]["sessions_clean"]["missing"] == ["P003_day-1"]
 
 
@@ -472,10 +470,10 @@ def test_cli_keeps_finished_sections_when_a_later_step_fails(tmp_path, monkeypat
     def broken(*args, **kwargs):
         raise RuntimeError("H3 crashed")
 
-    monkeypatch.setattr(confirm, "fit_h3", broken)
+    monkeypatch.setattr(hypotheses, "fit_h3", broken)
     args, out = cli_fixture(tmp_path), tmp_path / "r.json"
     with pytest.raises(RuntimeError, match="H3 crashed"):
-        confirm.main([*args, "--out", str(out)])
+        hypotheses.main_confirm([*args, "--out", str(out)])
     r = json.loads(out.read_text(encoding="utf-8"))
     assert r["status"] == "partial" and {"h1", "h2", "coverage"} <= set(r) and "h3" not in r
 
@@ -489,6 +487,6 @@ def test_cli_refuses_exploration_participants(tmp_path):
     (tmp_path / "split.json").write_text(json.dumps(split))
     (tmp_path / "clean.json").write_text(json.dumps({"participants": ["P000"]}))
     with pytest.raises(ValueError, match="P002"):
-        confirm.main(["--sessions", str(tmp_path), "--split", str(tmp_path / "split.json"),
+        hypotheses.main_confirm(["--sessions", str(tmp_path), "--split", str(tmp_path / "split.json"),
                       "--clean-subset", str(tmp_path / "clean.json"), "--out", str(tmp_path / "r.json")])
     assert not (tmp_path / "r.json").exists()
