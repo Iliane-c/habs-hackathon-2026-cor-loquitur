@@ -11,7 +11,7 @@ heart, and how much of it can be read for people never seen? Hypotheses were fro
 
 - **Brain and heart move together** beyond what the clip imposes (H3): our most solid result.
 - **The brain's direct link with arousal is tiny and does not replicate** (H1 holds in HABS but not in FACED).
-- **Arousal is predictable for new people, modestly**: balanced accuracy **0.574** (chance 0.5; video
+- **Arousal is predictable for new people, modestly**: balanced accuracy **0.571** (chance 0.5; video
   identity 0.697; ceiling about 0.75).
 - **The body reads the clip's part of arousal**, what everyone feels, far more than the person's own part.
 
@@ -47,9 +47,12 @@ per-trial measures), then recentred per session. Never an input: the video, the 
 | MAHNOB-HCI (27, EEG) | MAC-ETN, Yang et al. 2026 | 0.63 | 0.63 | – |
 | **HABS (215, EEG, heart, breathing, skin)** | **ours** | **0.567** | **0.561** (macro) | 0.571 |
 
-\* Always answering the subject's majority class. Ours also gives **balanced accuracy 0.574** [0.563 ; 0.585]
+\* Always answering the subject's majority class. Ours also gives **balanced accuracy 0.571** [0.560 ; 0.581]
 and **AUC 0.598** [0.582 ; 0.612] within each person, which a constant answer cannot reach (0.5), and beats
-chance for **82 %** of the people. Like most published models, ours does not beat the trivial answer on
+chance for **82 %** of the people. The AUC, accuracy, F1 and figures are those of the six models before the
+last two steps, smoothing and shrunk recentring (0.574); these two steps change the score by −0.003
+[−0.007 ; +0.001]. A person holding two IDs, one in training and one in test, would flatter the score by
+at most +0.0004 [−0.005 ; +0.006]. Like most published models, ours does not beat the trivial answer on
 plain accuracy: our classes are not exactly equal within a person (ties at the median), and the trivial
 answer needs each person's ratings, which a new person does not give. The comparison is indicative
 (different data, signals, label thresholds and F1 definitions); higher published scores mostly come from
@@ -65,7 +68,7 @@ No signal follows the person's part; the model reads the clip's part five times 
 
 - **Two groups, never mixed**: 63 participants to explore, 253 to confirm, split before any result.
 - **A rule before every run**: a model change was kept by rule only if it helped on two independent sets
-  of seeds (61 tested, 3 met it; the others kept are marked as decisions in the model card).
+  of seeds (62 tested, 3 met it; the others kept are marked as decisions in the model card).
 
 ## Read and run
 
@@ -90,7 +93,8 @@ and never committed. On the platform, `process.py` predicts the held-out partici
 process.py   entry point of the platform (calls model/predict.py)
 model/       the delivered model, its training and its card
 extraction/  reads the recordings
-analysis/    one file per question; reproduce/ reruns the findings
+analysis/    one file per question; reproduce/ reruns the findings. The model imports eight of them:
+             decode, threshold, inputs, extras, multimodal, heart_encoder, heart_raw, body_encoders
 stimulus/    splits each rating into the clip's part and the person's part
 notebooks/   five notebooks, one per part of the project
 tests/       python -m pytest (the delivered model, the extraction, H1 to H3)

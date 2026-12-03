@@ -5,7 +5,6 @@ The rules below were written before any result was looked at.
 Signals per trial (SIGNALS), each centred per participant and divided by its pooled within-person
 standard deviation on the trials of the model, so that the slopes are comparable:
     exponent     exp_0_all_video, trials with keep_eeg
-    pupil        pupil_dil, when at least MIN_PUPIL_VALID of the samples are valid before and during the video
     eda          log(1 + eda_scr), trials with eda_ok
     dhr          hr_video - hr_pre, with the heart-rate rules of the confirmatory analysis
     d_resp_rate, d_resp_amp   as in analysis/measures/respiration.py
@@ -19,6 +18,11 @@ Both are run for arousal and for valence.
 
     python analysis/measures/multimodal.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/multimodal.json
+
+Since 25 November 2026 the pupil is not one of the signals: the organisers announced that gaze and pupil are
+aligned neither with the other signals nor with the video timestamps. `add_signals` still builds the `pupil`
+column (pupil_dil, when at least MIN_PUPIL_VALID of the samples are valid before and during the video) for
+stimulus/ alone, whose rule of 18 November 2026 names it; no model of this file reads it.
 """
 import argparse
 import json
@@ -37,7 +41,7 @@ import confirm  # noqa: E402
 from confirm import COVARIATES, hr_plausible, load_trials  # noqa: E402
 from respiration import add_respiration, load_peripheral  # noqa: E402
 
-BODY = ("pupil", "eda", "dhr", "d_resp_rate", "d_resp_amp")
+BODY = ("eda", "dhr", "d_resp_rate", "d_resp_amp")
 SIGNALS = ("exponent", *BODY)
 RATINGS = ("arousal", "valence")
 MIN_PUPIL_VALID = 0.5
@@ -45,7 +49,7 @@ PERIPH = ("pupil_dil", "pupil_valid_pre", "pupil_valid_video", "eda_scr", "eda_o
 
 
 def add_signals(trials: pd.DataFrame, periph: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Trials with the SIGNALS columns (NaN when a signal is not usable), and the usable counts."""
+    """Trials with the SIGNALS columns and `pupil` for stimulus/ (NaN when not usable), and the usable counts."""
     t, resp = add_respiration(trials, periph)
     t = t.merge(periph[["session", "trial_ix", *PERIPH]], on=["session", "trial_ix"], how="left",
                 validate="one_to_one")

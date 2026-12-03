@@ -1,0 +1,38 @@
+{
+ "n_trials": 5219,
+ "n_participants": 72,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "arms": {
+  "self": {
+   "balanced_accuracy": 0.5809694459363022,
+   "ci": [
+    0.5668225570795768,
+    0.5955039337134767
+   ]
+  },
+  "other": {
+   "balanced_accuracy": 0.5805854785429987,
+   "ci": [
+    0.5659619657727768,
+    0.5957761131685378
+   ]
+  }
+ },
+ "self_minus_other": {
+  "difference": 0.00038396739330348595,
+  "ci": [
+   -0.0053378252664174255,
+   0.0062245316790880125
+  ]
+ },
+ "rule": {
+  "text": "the leak of one duplicate is negligible if the upper end of the interval of self minus other is below 0.01",
+  "negligible": true
+ }
+}

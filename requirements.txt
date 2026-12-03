@@ -1,8 +1,8 @@
 # Your dependencies. These are installed into the container your job runs in.
 # Pin versions, or a rebuild can change them under you.
 #
-# mne reads the BDF files; pandas and scipy are what the example uses. pyedflib
-# is what extraction/bdf_loader.py needs.
+# mne filters the EEG and pyedflib reads the BDF files (extraction/); fooof fits the 1/f exponent;
+# statsmodels fits the mixed models of H1-H3; scikit-learn holds the regressions of the model.
 #
 # Don't add habs-hack here: the platform runs your code itself, and the CLI is
 # installed separately by the workflow.

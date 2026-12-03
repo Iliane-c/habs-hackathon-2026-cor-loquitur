@@ -180,8 +180,8 @@ def two_parts_figure(res: dict, path: Path) -> None:
     handles, labels = axes[1].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower right", ncol=2, bbox_to_anchor=(0.995, 0.0), frameon=False,
                fontsize=9, labelcolor=INK)
-    fig.text(0.01, 0.01, "* Kept as registered in Q3; the organisers reported the eye data misaligned, "
-             "so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
+    fig.text(0.01, 0.01, "* Kept because its rule, written on 18 November, names it; the organisers reported "
+             "the eye data misaligned, so read with that reserve. No model reads it.", color=MUTED, fontsize=6.5)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(path, dpi=200, facecolor=SURFACE)
     plt.close(fig)

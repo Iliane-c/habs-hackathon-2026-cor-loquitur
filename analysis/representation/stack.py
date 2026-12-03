@@ -203,10 +203,10 @@ def summarise(fusion: dict[int, dict], body: dict[int, dict], x: np.ndarray, n_b
 
 def _scored(trials, sessions):
     """The trial table, its windows and the scored rows (the order of blend.scored_measures)."""
-    from blend import SCORED
+    import decode
     from fusion import DELIVERED, all_windows
     t, win, usable = all_windows(trials, sessions)
-    return t, win, usable & t[[*SCORED, *DELIVERED, "y", "arousal_c"]].notna().all(axis=1).to_numpy()
+    return t, win, usable & decode.scored_rows(t, (), [*DELIVERED, "y", "arousal_c"])
 
 
 def sessions_of(trials, sessions) -> np.ndarray:

@@ -1,7 +1,7 @@
 """Copy the aggregate result files the notebooks read into notebooks/results/, with no participant in them.
 
-    python analysis/reproduce/summaries.py      # after hypotheses.py, model_findings.py, delivered_figures.py
-                                                # and secondary_metrics.py
+    python analysis/reproduce/summaries.py      # after hypotheses.py, model_findings.py, delivered_figures.py,
+                                                # secondary_metrics.py, postprocess_score.py and duplicate_bound.py
 
 The result files of the project live in out/ (git-ignored, as the data). The notebooks of notebooks/ read
 a copy of the aggregate ones, so that they run without the data. `scrub` removes from a result every
@@ -24,6 +24,7 @@ FILES = {        # source folder: {file name there: name in notebooks/results/}
                                      "readability")},
     "out/reproduce_delivered": {"score": "score_delivered", "two_parts": "two_parts", "secondary": "secondary",
                                 "ceiling_delivered": "ceiling_delivered"},
+    "out/confirmation": {n: n for n in ("postprocess_score", "duplicate_bound")},
 }
 
 

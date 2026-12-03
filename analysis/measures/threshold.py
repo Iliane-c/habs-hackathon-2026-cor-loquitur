@@ -12,8 +12,9 @@ only one answer. Here each probability is shifted by the median probability of i
 No rating is used: the shift only needs the probabilities of the participant's own trials, which
 the delivered code already has when it predicts a participant.
 
-Nothing is trained: the probabilities are those of the ensemble of analysis/archive/analysis/ensemble.py (mean
-over the seed files of analysis/representation/pretrain_seeds.py, model `fusion_pre`, the delivered one).
+Nothing is trained: the probabilities are those of the ensemble of analysis/archive/analysis/ensemble.py
+(git tag archive-2026-11-28; mean over the seed files of analysis/representation/pretrain_seeds.py,
+model `fusion_pre`, the delivered one).
 Only this shift is tried: no other quantile, no other rule.
 
 Rule, written before the run: the shift is delivered only if the balanced accuracy with it minus

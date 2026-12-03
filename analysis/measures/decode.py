@@ -9,12 +9,14 @@ removed. The scores of the models are also correlated with the person-centred ra
 
 Feature sets (each on its own complete trials, and all of them on their common trials):
   heart_eda       heart-rate change and skin conductance response: the starting notebook's signals
-  body            heart_eda plus pupil dilation and the change of breathing rate and amplitude
-  eyes            blink-like events, saccades (number, amplitude), gaze dispersion     [extraction.extra]
+  body            heart_eda plus the change of breathing rate and amplitude
   aperiodic       exponent and offset of the EEG, frontal, central and posterior
   band            log power in theta, alpha, beta, per region                          [extraction.extra]
   band_corrected  the same above the 1/f background                                    [extraction.extra]
-  eeg             aperiodic + band_corrected;  all = body + eyes + eeg
+  eeg             aperiodic + band_corrected;  all = body + eeg
+Since 25 November 2026 the eye data (gaze and pupil) is not used outside stimulus/: the organisers
+announced that it is aligned neither with the other signals nor with the video timestamps. The pupil
+left `body` and the set `eyes` (blinks, saccades, gaze dispersion) is gone.
 A set whose columns are missing (extraction.extra not run) is skipped.
 
 Two protocols:
@@ -38,13 +40,14 @@ The AUC is computed inside each test fold and averaged (weighted by the size of 
 fold has its own model, and ranking the probabilities of different models together gives an AUC
 away from 0.5 even without any information (seen on the first pass, where the video reference
 scored 0.52 on videos it had never seen). The pooled value is kept as `auc_pooled`.
-Expected from the literature (docs/STATE_OF_THE_ART.md, part 5): 0.50 to 0.58 for physiology. A
+Expected from the literature (docs/STATE_OF_THE_ART.md, part 7): 0.50 to 0.58 for physiology. A
 higher score is to be treated as a suspected leak first.
 
     python analysis/measures/decode.py --sessions out/confirmation --split analysis/config/split_v1.json
         --out out/confirmation/decode.json
 """
 import argparse
+import functools
 import json
 import sys
 from pathlib import Path
@@ -64,7 +67,7 @@ sys.path.insert(0, str(ROOT / "analysis"))
 import analysis_paths  # noqa: E402,F401  every analysis/ subfolder
 import confirm  # noqa: E402
 from confirm import load_trials  # noqa: E402
-from extras import EYES, add_extra, load_extra  # noqa: E402
+from extras import add_extra, load_extra  # noqa: E402
 from multimodal import BODY, add_signals  # noqa: E402
 from respiration import load_peripheral  # noqa: E402
 
@@ -74,22 +77,33 @@ BANDS = ("theta", "alpha", "beta")
 APERIODIC = tuple(f"{k}_0_{r}_video" for k in ("exp", "off") for r in REGIONS)
 BAND = tuple(f"pow_{b}_{r}_video" for b in BANDS for r in REGIONS)
 BAND_CORRECTED = tuple(f"osc_{b}_{r}_video" for b in BANDS for r in REGIONS)
-# Since 25 November 2026 the organisers ask not to use the eye data (gaze and pupil): it is aligned neither
-# with the other signals nor with the video timestamps. `all` leaves it out; `all_with_eyes` is kept only to
-# reproduce the results written before that date (docs/RESULTS.md).
-EYE_DATA = ("pupil", *EYES)
-SETS = {"heart_eda": ("dhr", "eda"), "body": BODY, "eyes": EYES, "aperiodic": APERIODIC, "band": BAND,
+# The eye measures no code reads any more (see the module docstring); tests check that no set holds them.
+EYE_DATA = ("pupil", "blink_n_video", "sacc_n_video", "sacc_amp_video", "gaze_disp_video")
+SETS = {"heart_eda": ("dhr", "eda"), "body": BODY, "aperiodic": APERIODIC, "band": BAND,
         "band_corrected": BAND_CORRECTED, "eeg": (*APERIODIC, *BAND_CORRECTED),
-        "all_with_eyes": (*BODY, *EYES, *APERIODIC, *BAND_CORRECTED),
-        "all": tuple(c for c in (*BODY, *APERIODIC, *BAND_CORRECTED) if c not in ("pupil", *EYES))}
+        "all": (*BODY, *APERIODIC, *BAND_CORRECTED)}
 SCHEMES = ("mixed", "participants", "participants_videos")
+# The trials the models score were chosen before 25 November 2026, among others with valid eye measures. Their
+# list (session, marker) was frozen on 3 December 2026 from the tables of that code (commit 716f7be), so that
+# the scored trials, hence every score of the model, stay the same while no code reads the eyes.
+TRIAL_SELECTION = ROOT / "analysis" / "config" / "trial_selection_v1.csv.gz"
 
 
-def scored_columns(table, first=()) -> list[str]:
-    """The columns a trial needs to be scored: `first`, then those of `all_with_eyes` that `table` holds.
-    The trials of the seed files were chosen with the eye measures, before 25 November 2026; the real tables
-    hold them all, so the scored trials stay the same, while no model reads them any more."""
-    return [*dict.fromkeys([*first, *(c for c in SETS["all_with_eyes"] if c in table.columns)])]
+@functools.lru_cache(maxsize=1)
+def _selection() -> pd.MultiIndex:
+    return pd.MultiIndex.from_frame(pd.read_csv(TRIAL_SELECTION, dtype={"session": str, "marker": int}))
+
+
+def selected(table: pd.DataFrame) -> np.ndarray:
+    """Whether each trial of `table` is in the frozen selection (TRIAL_SELECTION)."""
+    return pd.MultiIndex.from_frame(table[["session", "marker"]].astype({"marker": int})).isin(_selection())
+
+
+def scored_rows(table: pd.DataFrame, first=(), more=()) -> np.ndarray:
+    """The trials a model scores: in the frozen selection, with `first`, the columns of `all` that `table`
+    holds and `more` all known."""
+    cols = [*dict.fromkeys([*first, *(c for c in SETS["all"] if c in table.columns), *more])]
+    return table[cols].notna().all(axis=1).to_numpy() & selected(table)
 MODELS = ("logistic", "boosting")
 VIDEO = "video_ref"
 MIN_TRIALS_AUC = 10             # a participant needs this many test trials, and both classes, for an AUC

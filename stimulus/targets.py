@@ -10,7 +10,6 @@ mean (`center_ratings`) removes how generously each viewer uses the scale before
 """
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 # The clip's part of a rating, as each analysis of the project defines it (see `clip_part`):

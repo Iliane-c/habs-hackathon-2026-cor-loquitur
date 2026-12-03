@@ -1,8 +1,9 @@
 # State of the art: arousal, aperiodic dynamics of the brain and the heart, and their coupling
 
-*Cor Loquitur. Written from 7 to 12 November 2026, condensed and updated on 12 November 2026. The searches are not
+*Cor Loquitur. Written from 7 to 12 November 2026, completed on 24 and 25 November. The searches are not
 systematic. The reading level of each source is given: "text" (read), "partial", "abstract",
-"snippet" (search-engine text) or "preprint" (not peer reviewed). Only part 10 refers to our results.*
+"snippet" (search-engine text) or "preprint" (not peer reviewed). Our results are in `docs/RESULTS.md`;
+`coupling.py`, `counter.py` and `exponents.py` are in `analysis/archive/analysis/` at the git tag `archive-2026-11-28`.*
 
 ## Summary
 
@@ -22,7 +23,6 @@ systematic. The reading level of each source is given: "text" (read), "partial",
   content shared by all viewers.
 - **Predicting rated arousal in people never seen** gives a score close to chance in the rigorous
   literature.
-- **HABS** has published nothing in this field, to our knowledge (section 8).
 
 ## 1. Question and definitions
 
@@ -128,24 +128,13 @@ Sources of this table:
   which compares Granger causality and PID (abstract);
 - [Catrambone et al. 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8543048/), on MIC.
 
-What reading the published code of the SDG model
-([PSV-SDG, Candia-Rivera 2023](https://github.com/diegocandiar/brain_heart_psv_sdg), MethodsX) teaches:
-- the heart → brain regression, an ARX(1,1,1) model, has no intercept: its coefficient partly reflects the
-  ratio of the levels of EEG power and of the cardiac index, not only their covariation in time;
-- the brain → heart direction is the ratio of a cardiac coefficient to the mean EEG power: it depends
-  directly on the power level, hence also on muscle in the high bands;
-- an effect of a condition on these coefficients can therefore come from a simple change of EEG power. A
-  control where the cardiac series is shifted in time keeps that level and breaks the alignment: it is the
-  comparison that isolates the coupling;
-- the code is GPL-licensed, and the cleaning function it calls is not published.
-
 ## 5. The pitfalls
 
 | Pitfall | What the literature says | What we do |
 |---|---|---|
 | **The heart's electrical field** in the EEG | It contributes strongly to the aperiodic slope, up to explaining part of the age effect ([Schmidt et al. 2025, eLife, text](https://elifesciences.org/articles/100605)). Another work limits it to the offset ([Tröndle and Langer 2026, preprint, abstract](https://www.ant-neuro.com/blog/publication-7/the-impact-of-non-neural-sources-on-aperiodic-eeg-activity-2614)) | Subtraction of a heartbeat template, cleaned sessions, leakage per session (H2, `counter.py`, `coupling.py`) |
 | **Muscle** | Visible from 8–12 Hz at 15 % contraction ([Goncharova 2003, text](https://www.neurotechcenter.org/sites/default/files/misc/EMG%20contamination%20of%20EEG%20spectral%20and%20topographical%20characteristics.pdf)); it flattens the spectrum. No brain–heart study of emotion found controls for it | EMG as a covariate; `coupling.py` removes it on both sides |
-| **Eyes** | Ocular artefacts increase the exponent; common preprocessing removes them only partly (Tröndle and Langer 2026). ICA leaves residuals in free viewing ([Dimigen 2020](https://www.biorxiv.org/content/10.1101/446955v1.full-text)) | Blinks and saccades per trial (`extras.py`) |
+| **Eyes** | Ocular artefacts increase the exponent; common preprocessing removes them only partly (Tröndle and Langer 2026). ICA leaves residuals in free viewing ([Dimigen 2020](https://www.biorxiv.org/content/10.1101/446955v1.full-text)) | Blinks and saccades per trial until 25 November; since then the eye data is not used outside the stimulus part (misaligned, per the organisers), so this control is gone |
 | **Breathing** | The aperiodic slope is locked to the respiratory phase ([Kluger et al. 2023, Nat. Commun.](https://www.nature.com/articles/s41467-023-40250-9.pdf)), which also modulates the heart | `respiration.py` (H1 to H3) |
 | **Shared content** | The video entrains the EEG and the heart of all viewers ([Madsen and Parra 2022, text](https://pmc.ncbi.nlm.nih.gov/articles/PMC9802497)) | Video fixed effect; "same video, other person" control |
 | **EEG reference** | Laplacian and Cz references bias the brain–heart measure ([2021, abstract](https://zenodo.org/records/5036247/files/1-s2.0-S0165027021002041-main.pdf)) | Average reference (PREPROCESSED) |
@@ -187,45 +176,7 @@ What reading the published code of the SDG model
   between identical videos watched by different people.
 - **A well-established near-chance score is publishable.** A high score would first be a sign of leakage.
 
-## 8. Has HABS already published in this field?
-
-A search on 12 November 2026 (hackathon website, Hugging Face card, search engines) found **no HABS
-publication**, neither on brain–heart coupling nor on EEG.
-
-- The dataset card (`HABSteam/multimodal-eeg-emotion`) only says that it was collected and published by
-  HABS (Human Augmented Brain Systems, SASU, Paris), with no author or article. The ECG appears only as a
-  recorded signal.
-- The hackathon website mentions a "HABS scientific team" that supervises the teams, without publications.
-- **Consequence.** The analysis of brain–heart coupling on these data seems new, which matters for the
-  "impact on HABS" criterion.
-- **To do.** Ask the scientific team whether internal analyses exist, and how to cite the dataset.
-
-## 9. What remains open, and what we do with it
-
-Everything after the single confirmation run is exploratory.
-
-The four metrics chosen are coded and run (12 November 2026). Their results are in the files of
-`out/confirmation/`, not in this document.
-
-1. **Across-trial coupling** (`coupling.py`) is the base measure. The version without EMG is reported as
-   the main result.
-2. **The heartbeat-evoked potential per trial** (`extraction/hep.py`, git tag `archive-2026-11-29-extraction`), heart → brain direction: fronto-central
-   amplitude between 250 and 600 ms against rated arousal, with randomly drawn beats, the ECG's T wave and
-   heart rate as controls, and EMG as a covariate.
-3. **The SDG model** (`extraction/sdg.py`, git tag `archive-2026-11-29-extraction`), both directions: coefficients aggregated per trial, compared with the
-   same cardiac series shifted by at least 60 s (see 4.2). It replicates the method of Candia-Rivera 2022
-   on about 250 participants, against 62.
-4. **The coupling of EEG and cardiac 1/f exponents** (`exponents.py`), per session, from one day to the
-   next and per 3-minute block, never per trial.
-5. **Still to do**: the replication on FACED (Chen et al. 2023), and bringing these four measures together
-   in the article, with the count of all tests (`multiplicity.py`, git tag `archive-2026-11-29`).
-6. **Gaps our data can fill**:
-   - a replication of Borah outside DEAP, at scale;
-   - the exponent and body signals in a single model;
-   - brain–heart coupling controlled for muscle;
-   - a replication outside the Pisa–Milan group.
-
-## 10. The literature that guided the multimodal model
+## 8. The literature that guided the multimodal model
 
 From 12 to 24 November, each lead of the multimodal model was searched in the literature before being
 tested. The full text of these searches (the former parts 10 to 17, with their sources and reading level)
@@ -248,41 +199,10 @@ stays between 56 and 62 % (late-2023 review, arXiv 2312.16036): a few points of 
 result. And every extra test on the same trials weakens the reading of the earlier ones: a gap of less
 than one point cannot be read alone.
 
-## 11. Our two analyses of 25 November against the literature
-
-Targeted search on 25/11, read from abstracts and records ("abstract" level), not full texts.
-
-**A crowd's physiology rates the clip** (`crowd.py`, git tag `archive-2026-11-29`). The idea has precedents, under the name
-*neuroforecasting*:
-
-| Study | What it shows | What we add |
-|---|---|---|
-| [Dmochowski et al. 2014, *Nat. Commun.*](https://pmc.ncbi.nlm.nih.gov/articles/PMC4124862) | The reliability of the EEG of 16 viewers predicts the audience of broadcasts (r = 0.60) and Twitter activity | A rating of felt intensity, not an audience |
-| [Pérez et al. 2021, *Cell Reports*](https://pubmed.ncbi.nlm.nih.gov/34525363/) | Heart rate synchronises across listeners of a story, depending on attention | The heart together with EEG, skin and breathing |
-| [So, Li and Lau 2021, *PLoS ONE*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7904173/) | The synchrony of the heart-rate variability of 21 viewers spots engaging passages | The curve: how many bodies for one rating |
-| [Hammond et al. 2023, *Cogn. Res.*](https://link.springer.com/10.1186/s41235-023-00475-0) | Cardiac synchrony follows declared engagement; skin conductance does not | — |
-
-What seems new with us: the N → r curve against human ratings held apart, and the figure "20 to 30 bodies
-for one rating". These studies measure a synchrony between viewers; we average the output of a model
-trained on other people.
-
-**The brain–heart co-movement and the person's part** (`coupling_personal.py`, git tag `archive-2026-11-29`). No study found tests
-whether trial-by-trial brain–heart coupling carries a person's deviation from the consensus.
-
-- [Candia-Rivera et al. 2022, *PNAS*](https://pmc.ncbi.nlm.nih.gov/articles/PMC9173754): the heart → brain
-  flow follows arousal, but on the raw rating, without separating the clip's part from the person's.
-- [Braun et al. 2025, *J. Neurosci.*](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11996350/): at rest,
-  felt arousal varies within people and is linked neither to heart rate nor to its variability. Only the
-  frontal heartbeat-evoked potential follows it. Our null goes in the same direction on the heart side;
-  our HEP does not follow arousal (section 6 of `RESULTS.md`).
-
-Our null therefore reads as a first answer to a question not yet asked, with the limit of the exponent's
-per-trial reliability.
-
-## 12. Where does the person's part come from? What the literature says
+## 9. Where does the person's part come from? What the literature says
 
 Targeted search on 25/11, read from abstracts and records. It supports the outlook of the README and of
-the common thread: the person's part would be the trace of their history. **It is a hypothesis: our data
+the project: the person's part would be the trace of their history. **It is a hypothesis: our data
 do not test it.**
 
 **1. The theory: emotion is a learned prediction.**
@@ -337,39 +257,10 @@ The other sources are linked in the text, with their reading level.
 - Park et al. (2026). medRxiv (preprint).
 - Fourcade et al. (2024). *Psychophysiology* 61(12), e14696.
 - Kawashima, Shiratori, Amano (2024). *PLoS ONE* 19(3), e0298961.
-- Iimuro et al. (2026). FENS Forum poster (conference abstract).
 - Chen et al. (2023). FACED. *Scientific Data* 10, 740. doi:10.1038/s41597-023-02650-w; Synapse syn50614194.
-- Thapa et al. (2024). SleepFM. arXiv:2405.17766 (abstract).
-- Liang et al. (2023). FactorCL. NeurIPS. arXiv:2306.05268 (abstract).
-- Cheng, Goh, Dogrusoz, Tuzel, Azemi (2020). arXiv:2007.04871 (snippet).
 - Khan et al. (2025). arXiv:2508.02417 (abstract, preprint).
-- Cui et al. (2025). PhysioSync. arXiv:2504.17163 (partial, preprint).
-- Shen et al. (2023). CLISA. *IEEE Trans. Affective Computing* 14(3). arXiv:2109.09559 (abstract).
 - Madsen, Parra (2022). *PNAS Nexus*. [PMC9802497](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC9802497/) (abstract).
-- Dufumier et al. (2025). CoMM. ICLR. arXiv:2409.07402 (abstract).
-- Yannakakis, Cowie, Busso (2017). The ordinal nature of emotions. ACII (abstract).
-- Martínez, Yannakakis, Hallam (2014). *IEEE Trans. Affective Computing* (abstract).
-- Sarkar, Etemad (2022). *IEEE Trans. Affective Computing* 13(3), 1541-1554. arXiv:2002.03898 (abstract).
-- Madsen, Kuppa, Parra (2025). BBBD. bioRxiv. doi:10.1101/2025.04.29.651259; Zenodo
-  doi:10.5281/zenodo.19241964 (repository page).
-- Song, Zheng, Lu et al. (2019). MPED. *IEEE Access* 7, 12177-12191 (repository page).
-- Miranda-Correa, Abadi, Sebe, Patras (2021). AMIGOS. *IEEE Trans. Affective Computing* 12(2), 479-493.
-- Pavlov, Kasanov, Kosachenko, Kotyusov, Busch (2022). *Scientific Data*. doi:10.1038/s41597-022-01414-2.
-- Kumar, Raghunathan, Jones, Ma, Liang (2022). LP-FT. ICLR. arXiv:2202.10054 (abstract).
-- Lee, Chen, Tajwar et al. (2023). Surgical fine-tuning. ICLR. arXiv:2210.11466 (snippet).
-- Wortsman et al. (2022). WiSE-FT. CVPR. arXiv:2109.01903 (snippet).
-- Goyal, Kumar, Garg, Kolter, Raghunathan (2023). FLYP. CVPR. arXiv:2212.00638 (abstract).
-- Lee et al. (2025). Are large brainwave foundation models capable yet? ICML. arXiv:2507.01196 (abstract).
-- Kommineni, Zhou, Avramidis, Feng, Narayanan (2026). arXiv:2605.28563 (abstract).
-- Mousavi et al. (2026). CogAdapt. arXiv:2605.22774 (abstract, preprint).
 - Coppola et al. (2024). HuBERT-ECG. medRxiv. doi:10.1101/2024.11.14.24317328; weights
   `Edoardo-BS/hubert-ecg-base` (CC BY-NC 4.0; model card).
-- Del Pup et al. (2025). arXiv:2505.13021 (abstract, preprint).
-- Cawley, Talbot (2010). *JMLR* 11, 2079-2107 (abstract).
-- Bouthillier et al. (2021). Accounting for variance in machine learning benchmarks. MLSys. arXiv:2103.03098 (abstract).
-- Morin, Willetts (2020). Non-determinism in TensorFlow ResNets. arXiv:2001.11396 (abstract).
-- Zhai, Mustafa, Kolesnikov, Beyer (2023). SigLIP. ICCV. arXiv:2303.15343 (abstract).
-- Kostas, Aroca-Ouellette, Rudzicz (2021). BENDR. arXiv:2101.12037 (snippet).
-- Li et al. (2022). Benchmarking domain generalization on EEG-based emotion recognition. arXiv:2204.09016 (abstract).
 - Dataset: [HABSteam/multimodal-eeg-emotion](https://huggingface.co/datasets/HABSteam/multimodal-eeg-emotion);
   [hackathon.habs.ai](https://hackathon.habs.ai/).

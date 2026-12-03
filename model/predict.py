@@ -39,7 +39,7 @@ from extraction.extract import extract_session, log_failure, read_labels  # noqa
 from extraction.locate import source_of  # noqa: E402
 from extraction.peripheral import peripheral_session  # noqa: E402
 from model import combined, fusion  # noqa: E402
-from extras import EYES, add_extra  # noqa: E402
+from extras import add_extra  # noqa: E402
 from multimodal import BODY, add_signals  # noqa: E402
 
 ID = ["participant_id", "day", "start_marker", "video"]
@@ -68,7 +68,7 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
              settings: list[dict]) -> tuple[pd.DataFrame, np.ndarray]:
     """session_features with the onset of each trial (s), and the R-peak times of the session."""
     eeg = [f for f in features if f.startswith(("exp_", "off_", "emg_"))]
-    more = [f for f in features if f in EYES or f.startswith(("osc_", "pow_"))]     # measures of extraction.extra
+    more = [f for f in features if f.startswith(("osc_", "pow_"))]     # measures of extraction.extra
     if unsupported := [f for f in features if f not in BODY and f not in eeg and f not in more]:
         raise NotImplementedError(f"the prediction path cannot measure {unsupported} yet")
     if more and not settings:
@@ -93,7 +93,7 @@ def _session(data_dir: Path, pid: str, day: int, labels: pd.DataFrame, features:
         regional = [c for c in more if c not in t]
         t = t.merge(extra[["session", "trial_ix", *regional]], on=["session", "trial_ix"], how="left",
                     validate="one_to_one")
-    for c in (*eeg, *(c for c in more if c not in EYES)):
+    for c in (*eeg, *more):
         t[c] = t[c].where(t.keep_eeg.astype(bool))
     return (t.rename(columns={"marker": "start_marker"})[["participant_id", "day", "start_marker", "onset", *features]],
             np.asarray(beats, float))

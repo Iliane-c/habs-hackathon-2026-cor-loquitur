@@ -28,7 +28,7 @@ Two kinds of input, both taken from the recordings of the session:
 | Input | Content | Code |
 |---|---|---|
 | **Trial window** | from 5 s before the start of the video to its end (15 s): EEG band power (one value per second), ECG, breathing and skin conductance (EDA) | `analysis/representation/inputs.py` (`trial_windows`), `model/fusion.py` |
-| **Per-trial measures** | 19 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, plus the place of the trial in the session | `extraction/extra.py`, `model/combined.py` (`place`) |
+| **Per-trial measures** | 22 measures: changes of the skin, heart and breathing during the video, EEG 1/f exponent and offset, theta, alpha and beta oscillations by region, muscle seen in the EEG by region, plus the place of the trial in the session | `extraction/extract.py`, `extraction/extra.py`, `model/combined.py` (`place`) |
 
 All inputs are centred within the person or within the session, from the recording alone. The model uses
 neither the video nor the eye data: the organisers announced that gaze and pupil are not aligned with the
@@ -96,7 +96,7 @@ rule: +0.003 [−0.002 ; +0.008] over the five others on seeds 1 to 5; seeds 6 t
 
 ### `logistic` and `boosting`: the per-trial measures
 
-The 19 measures and the place in the session are fed to a **logistic regression** (`logistic`) and to
+The 22 measures and the place in the session are fed to a **logistic regression** (`logistic`) and to
 **gradient-boosted decision trees** (`boosting`), both with the same trial weighting. The two members read
 the same measures, which makes them partly redundant.
 
@@ -143,12 +143,14 @@ by models trained on the others.
 | | Balanced accuracy |
 |---|---|
 | Chance | 0.500 |
-| **Delivered model**, six members (seeds 1 to 5; `analysis/reproduce/delivered_figures.py`) | **0.574** |
+| **Delivered model**, six members, smoothing and shrunk recentring (seeds 1 to 5; `analysis/readout/postprocess_score.py`) | **0.571** |
+| The same before smoothing and shrunk recentring (`analysis/reproduce/delivered_figures.py`) | 0.574 |
 | Knowing the video (reference, never an input) | 0.697 |
 | Ceiling of a perfect predictor of the reliable part of a rating | about 0.75 |
 
-The model mostly reads **the clip's part**, what the video makes everyone feel (correlation 0.26), and very
-little of the person's own part (0.06). The details are in the notebook
+The model mostly reads **the clip's part**, what the video makes everyone feel (+0.20 [+0.15 ; +0.25]
+standard deviation per rating point), five times more than the person's own part (+0.04 [+0.02 ; +0.06];
+`analysis/reproduce/two_parts.py`). The details are in the notebook
 [5 · What the model reads](../notebooks/05_what_the_model_reads.ipynb).
 
 ## How the architecture was chosen

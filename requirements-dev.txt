@@ -8,9 +8,6 @@ torch==2.15.0
 transformers==5.23.0
 safetensors==0.8.0
 # analysis/representation/body_encoders.py also need requirements-mantis.txt, installed apart
-# the stimulus module (clip features, stimulus/features.py) and its tests (tests/stimulus); its
-# sound features (stimulus/audio.py) also need the ffmpeg executable, installed apart
-opencv-python==5.1.0.95
 # the notebooks of notebooks/ (python -m nbconvert --execute --inplace notebooks/*.ipynb)
 nbconvert==7.17.2
 ipykernel==7.2.0
