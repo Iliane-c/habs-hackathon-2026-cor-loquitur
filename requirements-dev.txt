@@ -11,3 +11,4 @@ safetensors==0.8.0
 # the notebooks of notebooks/ (python -m nbconvert --execute --inplace notebooks/*.ipynb)
 nbconvert==7.17.2
 ipykernel==7.2.0
+opencv-python-headless   # stimulus/ only (clip features and frames for CLIP)
